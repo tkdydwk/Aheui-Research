@@ -1,0 +1,15 @@
+target 23 cells 3 rows: 42 shapes
+target 24 cells 3 rows: 43 shapes
+t 0 new smallest chart n 23: 0 1 -1 20 2 3 15 4 -1 7 5 6 9 7 8 25 9 -1 30 3 -1 8 10 11 1 11 12 2 13 13 0 14 -1 10 15 14 18 14 -1 1 1 12 19 2 16 1 17 18 14 19 -1 20 9 -1 14 15 -1 23 20 -1 2 15 21 24 1 22 27 -1 -1
+t 4 (fails -O2) SOL n 24
+슌샿뺘쎠쌴수
+다뮿쑨뻐서쌓펴하망발
+자텨퓨초싸뼈뱅
+t 6 ev 0.0M valid 0 cubic 96 charts 71 deep 56 guide 8 bad 1 sols 0 n 23=11 24=60 | 0:1 1:6 2:4 3:26 4:20 6:2 7:1 12:1
+t 66 ev 4.7M valid 383617 cubic 321 charts 3278 deep 92 guide 13 bad 1 sols 0 n 23=12 24=3266 | 0:1 1:9 2:21 3:39 4:29 6:84 7:58 8:115
+t 126 ev 10.0M valid 810778 cubic 509 charts 6071 deep 112 guide 15 bad 1 sols 0 n 23=14 24=6057 | 0:1 1:10 2:31 3:44 4:39 6:125 7:108 8:245
+t 186 ev 15.7M valid 1267251 cubic 666 charts 8878 deep 130 guide 17 bad 1 sols 0 n 23=18 24=8860 | 0:1 1:11 2:36 3:49 4:50 6:150 7:145 8:358
+t 246 ev 21.2M valid 1713170 cubic 862 charts 11464 deep 147 guide 21 bad 1 sols 0 n 23=23 24=11441 | 0:1 1:15 2:42 3:52 4:60 6:192 7:178 8:460
+t 306 ev 27.0M valid 2178455 cubic 1030 charts 14071 deep 163 guide 21 bad 1 sols 0 n 23=25 24=14046 | 0:1 1:15 2:46 3:58 4:73 6:212 7:221 8:548
+t 366 ev 32.8M valid 2647805 cubic 1267 charts 16600 deep 172 guide 21 bad 1 sols 0 n 23=32 24=16568 | 0:1 1:15 2:48 3:63 4:81 6:234 7:267 8:637
+t 426 ev 38.6M valid 3119512 cubic 1449 charts 19224 deep 183 guide 21 bad 1 sols 0 n 23=33 24=19191 | 0:1 1:15 2:55 3:65 4:89 6:258 7:307 8:732

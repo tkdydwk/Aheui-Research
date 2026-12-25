@@ -1,0 +1,21 @@
+c0/pt23.cfg eff 23
+t 30 pool 2575 walks 21 ev 2016982
+t 60 pool 5351 walks 49 ev 5092878
+t 90 pool 7033 walks 90 ev 8764680
+t 120 pool 8413 walks 127 ev 12462658
+t 150 pool 10698 walks 157 ev 15549984
+t 182 pool 11571 walks 181 ev 18105465
+t 211 pool 12754 walks 207 ev 20300054
+t 240 pool 14032 walks 227 ev 22580361
+t 271 pool 15197 walks 267 ev 26533135
+t 301 pool 17461 walks 304 ev 30143891
+t 331 pool 17949 walks 326 ev 32189766
+t 361 pool 18704 walks 347 ev 33997512
+t 390 pool 19165 walks 366 ev 35768073
+t 420 pool 20694 walks 387 ev 37585064
+t 450 pool 21868 walks 415 ev 39893097
+t 480 pool 23721 walks 445 ev 42711841
+t 511 pool 24704 walks 482 ev 46121123
+t 540 pool 26124 walks 519 ev 49289709
+t 571 pool 27331 walks 546 ev 51817958
+pool 28103 (loaded 0) walks 561 ev 53587681 below 0

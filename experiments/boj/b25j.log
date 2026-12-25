@@ -1,0 +1,11 @@
+target 23 cells 3 rows: 42 shapes
+t 0 SOL n 24 cells 23 rows 3
+슌샿뺘쎠쌴수
+다뮿쑨뻐서쌓펴하망발
+자텨퓨초싸뼈뱅
+t 0 new smallest chart n 24: 15 1 -1 9 2 3 8 4 5 0 6 -1 0 7 -1 10 8 9 1 5 -1 19 6 -1 1 10 11 19 12 13 20 14 -1 14 8 -1 18 9 -1 14 15 -1 2 16 16 23 17 -1 1 18 -1 2 11 19 20 0 -1 24 20 21 30 22 -1 27 -1 -1 7 23 20 25 12 -1
+t 0 ev 0.0M valid 0 cubic 0 charts 1 deep 0 guide 0 sols 1 n 24=1 | 0:1
+t 60 ev 1.9M valid 158472 cubic 563 charts 5236 deep 92 guide 0 sols 1 n 24=287 25=4949 | 0:1 1:11 2:48 3:15 4:18 6:156 7:304 8:437
+t 120 ev 4.3M valid 348154 cubic 1178 charts 10643 deep 172 guide 0 sols 1 n 24=579 25=10064 | 0:1 1:14 2:79 3:31 4:48 6:247 7:526 8:805
+t 180 ev 7.1M valid 582316 cubic 1770 charts 17077 deep 227 guide 0 sols 1 n 24=881 25=16196 | 0:1 1:14 2:91 3:46 4:76 6:333 7:749 8:1208
+t 240 ev 10.5M valid 854044 cubic 2445 charts 23739 deep 280 guide 0 sols 1 n 24=1203 25=22536 | 0:1 1:14 2:99 3:60 4:107 6:396 7:919 8:1541

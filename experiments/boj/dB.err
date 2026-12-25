@@ -1,0 +1,11 @@
+t 60 charts 162 alts/chart 9.9 sols 0 over 285
+t 120 charts 323 alts/chart 10.2 sols 0 over 745
+t 181 charts 476 alts/chart 10.4 sols 0 over 1408
+t 240 charts 597 alts/chart 10.3 sols 0 over 2053
+t 301 charts 740 alts/chart 10.4 sols 0 over 2626
+t 360 charts 900 alts/chart 10.4 sols 0 over 3008
+t 421 charts 1036 alts/chart 10.4 sols 0 over 3789
+t 481 charts 1181 alts/chart 10.4 sols 0 over 4240
+t 540 charts 1318 alts/chart 10.4 sols 0 over 4724
+t 600 charts 1476 alts/chart 10.4 sols 0 over 5299
+END charts 1574 alts/chart 10.3 sols 0 over 5620 t 639 | bad 4848 | 1:527 2:491 3:480 4:34 5:12 6:21 7:3 13:5 15:1

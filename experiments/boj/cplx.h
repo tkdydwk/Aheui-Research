@@ -1,0 +1,12 @@
+// step counts on larger inputs (both semantics agree on valid charts, so the 1.2.2-24 size rule is used), for the running-time order
+#pragma once
+#include "frunb.h"
+static long long stepsN(const FP&g,const vector<int>&v,long long lim){ static vector<ll> d[5]; static size_t b3; for(auto&x:d)x.clear(); b3=0; int sel=0,pc=0,rd=-1,out=0; int cs=0; const int N=v.size(); long long k=0; vector<int> so=v; sort(so.begin(),so.end()); bool sep=true;
+ for(;;){ if(++k>lim)return -2; const int op=g.o[pc]; auto&D=d[sel]; size_t h=sel==3?D.size()-b3:D.size(); if(cs<need[op]){pc=g.r[pc];continue;} if(h<need[op])return -1; if(sel==3)return -1; cs+=DSZ[op]; switch(op){
+  case RD: if(rd>=N)return -1; D.push_back(rd<0?N:v[rd]); rd++; break; case DUP: D.push_back(D.back()); break; case SWP: swap(D[h-1],D[h-2]); break; case POP: D.pop_back(); break; case P0:D.push_back(0);break;case P2:D.push_back(2);break;case P3:D.push_back(3);break;case P9:D.push_back(9);break; case P4:case P5:case P6:case P7:case P8:D.push_back(op-P4+4);break;
+  case ADD:case SUB:case CMP:case MUL:case DIV:case MOD:{ ll y=D.back();D.pop_back(); ll&x=D.back(); if(op==ADD)x+=y;else if(op==SUB)x-=y;else if(op==CMP)x=x>=y;else if(op==MUL)x*=y;else{ if(!y)return -1; ll q=x/y,m=x%y; if(m&&((m<0)!=(y<0))){q--;m+=y;} x=op==DIV?q:m;} if(llabs(x)>(1ll<<40))return -1; break;}
+  case BR:{ll x=D.back();D.pop_back(); if(!x){pc=g.r[pc];continue;}break;} case S0:case S1:case S2:case SQ:case SP:sel=op-S0;cs=sel==3?d[3].size()-b3:d[sel].size();break; case M0:case M1:case M2:case MQ:case MP:{ll x=D.back();D.pop_back();d[op-M0].push_back(x);break;}
+  case PRN: if(!sep||out>=N||D.back()!=so[out])return -1; D.pop_back(); out++;sep=false;break; case PRC: if(sep||D.back()!=10)return -1; D.pop_back(); sep=true;break; case HLT:return out==N&&(D.empty()||(D.back()&255)==0)?k:-1; case NOP:break; } pc=g.f[pc]; } }
+static vector<vector<int>> bigT; static void initBig(int N){ vector<int> a(N),b(N),c(N),d,e; for(int i=0;i<N;i++){a[i]=i-N/2;b[i]=N/2-i;c[i]=(int)((i*7919ll+13)%(2*N+1))-N;} /* c distinct since 7919 is coprime to 2N+1 */ for(int i=0;i<N/2;i++)d.push_back(i+1); for(int i=0;i<N/2;i++)d.push_back(-i-1); for(int i=0;i<N/2;i++)e.push_back(N-i); for(int i=0;i<N/2;i++)e.push_back(-N+i); bigT={a,b,c,d,e}; }
+// largest steps/N^2 over the patterns, or 999 if it fails or is slower than 60 N^2
+static double cplx(const FP&g){ double m=0; for(auto&v:bigT){ long long N=v.size(),s=stepsN(g,v,60*N*N); if(s<0)return 999; m=max(m,(double)s/(N*N)); } return m; }

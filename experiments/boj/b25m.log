@@ -1,0 +1,27 @@
+target 23 cells 3 rows: 42 shapes
+target 24 cells 3 rows: 43 shapes
+t 0 new smallest chart n 24: 0 1 -1 20 2 -1 15 3 -1 9 4 5 8 6 7 1 7 -1 0 8 -1 10 9 10 19 3 -1 1 11 12 19 13 14 20 15 -1 14 9 -1 16 10 -1 14 16 -1 2 17 17 21 18 -1 1 1 13 2 9 19 24 20 21 30 22 -1 27 -1 -1 7 23 20 25 15 -1
+t 9 ev 0.0M valid 0 cubic 0 charts 83 deep 40 guide 80 bad 0 sols 0 n 24=8 25=75 | 1:78 3:3 6:2
+t 38 (fails -O2) SOL n 24
+슌샿뺘쎠쌴수
+다뮿쑨뻐서쌓펴하망발
+자텨퓨초싸뼈뱅
+t 43 (fails -O2) SOLD n 25
+슌샿뺘쎠쌴수
+다뮿쑨뻐서쌓펴하망발
+자텨표초싸뼈뱅
+t 43 (fails -O2) SOLD n 25
+슌샿뺘쎠쌴수
+다뮿쑌뻐서쌓펴하망발
+자텨퓨초싸뼈뱅
+t 43 (fails -O2) SOLD n 25
+슌샿뺘쎠쌴수
+다뮿쑌뻐서쌓펴하망발
+자텨표초싸뼈뱅
+t 43 (fails -O2) SOLD n 25
+슌샿뺘쎠쌴수
+다뫃쑨뻐서쌓펴하망발
+자텨퓨초싸뼈뱅
+t 69 ev 1.3M valid 102404 cubic 285 charts 3405 deep 147 guide 98 bad 48 sols 0 n 24=170 25=3235 | 0:1 1:96 2:38 3:47 4:30 6:64 7:136 8:217
+t 129 ev 2.6M valid 215590 cubic 689 charts 6983 deep 248 guide 110 bad 48 sols 0 n 24=330 25=6653 | 0:1 1:108 2:80 3:91 4:54 6:156 7:317 8:472
+t 189 ev 4.3M valid 352298 cubic 1237 charts 11365 deep 335 guide 125 bad 48 sols 0 n 24=565 25=10800 | 0:1 1:123 2:111 3:131 4:78 6:268 7:525 8:733

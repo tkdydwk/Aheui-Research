@@ -1,0 +1,150 @@
+def ops : Nd → Op
+  | 0 => .dup
+  | 1 => .readNum
+  | 2 => .sel 4
+  | 3 => .mov 0
+  | 4 => .cmp
+  | 5 => .br
+  | 6 => .sel 0
+  | 7 => .sub
+  | 8 => .dup
+  | 9 => .dup
+  | 10 => .mov 27
+  | 11 => .mov 4
+  | 12 => .readNum
+  | 13 => .mov 4
+  | 14 => .sel 0
+  | 15 => .swap
+  | 16 => .push 5
+  | 17 => .add
+  | 18 => .printNum
+  | 19 => .printChr
+  | 20 => .halt
+  | 21 => .sel 27
+  | 22 => .mov 0
+
+def nxt : Nd → Bool → Nd
+  | 0, true => 1 | 0, false => 2
+  | 1, true => 3 | 1, false => 22
+  | 2, true => 4 | 2, false => 4
+  | 3, true => 5 | 3, false => 6
+  | 4, true => 7 | 4, false => 8
+  | 5, true => 9 | 5, false => 3
+  | 6, true => 10 | 6, false => 5
+  | 7, true => 0 | 7, false => 5
+  | 8, true => 11 | 8, false => 12
+  | 9, true => 13 | 9, false => 14
+  | 10, true => 15 | 10, false => 16
+  | 11, true => 2 | 11, false => 17
+  | 12, true => 9 | 12, false => 10
+  | 13, true => 15 | 13, false => 7
+  | 14, true => 9 | 14, false => 13
+  | 15, true => 8 | 15, false => 18
+  | 16, true => 17 | 16, false => 11
+  | 17, true => 19 | 17, false => 16
+  | 18, true => 17 | 18, false => 20
+  | 19, true => 21 | 19, false => 21
+  | 20, true => 10 | 20, false => 6
+  | 21, true => 22 | 21, false => 18
+  | 22, true => 21 | 22, false => 7
+
+def pos : Nd → Nat × Nat
+  | 0 => (0, 0)
+  | 1 => (0, 1)
+  | 2 => (0, 7)
+  | 3 => (1, 1)
+  | 4 => (2, 7)
+  | 5 => (1, 0)
+  | 6 => (1, 2)
+  | 7 => (2, 0)
+  | 8 => (2, 5)
+  | 9 => (1, 6)
+  | 10 => (1, 4)
+  | 11 => (0, 5)
+  | 12 => (1, 5)
+  | 13 => (2, 6)
+  | 14 => (0, 6)
+  | 15 => (2, 4)
+  | 16 => (0, 4)
+  | 17 => (0, 3)
+  | 18 => (2, 3)
+  | 19 => (0, 2)
+  | 20 => (1, 3)
+  | 21 => (2, 2)
+  | 22 => (2, 1)
+
+theorem grid_fetch (p : Nd) (d s) : fetch (rows code23) ⟨(pos p).1, (pos p).2, d, s⟩ = ops p := by
+  match p with
+  | 0 => rfl
+  | 1 => rfl
+  | 2 => rfl
+  | 3 => rfl
+  | 4 => rfl
+  | 5 => rfl
+  | 6 => rfl
+  | 7 => rfl
+  | 8 => rfl
+  | 9 => rfl
+  | 10 => rfl
+  | 11 => rfl
+  | 12 => rfl
+  | 13 => rfl
+  | 14 => rfl
+  | 15 => rfl
+  | 16 => rfl
+  | 17 => rfl
+  | 18 => rfl
+  | 19 => rfl
+  | 20 => rfl
+  | 21 => rfl
+  | 22 => rfl
+
+theorem grid_next (p : Nd) (f : Bool) (d s) : ∃ d' s',
+    next (rows code23) ⟨(pos p).1, (pos p).2, d, s⟩ f = ⟨(pos (nxt p f)).1, (pos (nxt p f)).2, d', s'⟩ := by
+  match p, f with
+  | 0, true => exact ⟨_, _, rfl⟩
+  | 0, false => exact ⟨_, _, rfl⟩
+  | 1, true => exact ⟨_, _, rfl⟩
+  | 1, false => exact ⟨_, _, rfl⟩
+  | 2, true => exact ⟨_, _, rfl⟩
+  | 2, false => exact ⟨_, _, rfl⟩
+  | 3, true => exact ⟨_, _, rfl⟩
+  | 3, false => exact ⟨_, _, rfl⟩
+  | 4, true => exact ⟨_, _, rfl⟩
+  | 4, false => exact ⟨_, _, rfl⟩
+  | 5, true => exact ⟨_, _, rfl⟩
+  | 5, false => exact ⟨_, _, rfl⟩
+  | 6, true => exact ⟨_, _, rfl⟩
+  | 6, false => exact ⟨_, _, rfl⟩
+  | 7, true => exact ⟨_, _, rfl⟩
+  | 7, false => exact ⟨_, _, rfl⟩
+  | 8, true => exact ⟨_, _, rfl⟩
+  | 8, false => exact ⟨_, _, rfl⟩
+  | 9, true => exact ⟨_, _, rfl⟩
+  | 9, false => exact ⟨_, _, rfl⟩
+  | 10, true => exact ⟨_, _, rfl⟩
+  | 10, false => exact ⟨_, _, rfl⟩
+  | 11, true => exact ⟨_, _, rfl⟩
+  | 11, false => exact ⟨_, _, rfl⟩
+  | 12, true => exact ⟨_, _, rfl⟩
+  | 12, false => exact ⟨_, _, rfl⟩
+  | 13, true => exact ⟨_, _, rfl⟩
+  | 13, false => exact ⟨_, _, rfl⟩
+  | 14, true => exact ⟨_, _, rfl⟩
+  | 14, false => exact ⟨_, _, rfl⟩
+  | 15, true => exact ⟨_, _, rfl⟩
+  | 15, false => exact ⟨_, _, rfl⟩
+  | 16, true => exact ⟨_, _, rfl⟩
+  | 16, false => exact ⟨_, _, rfl⟩
+  | 17, true => exact ⟨_, _, rfl⟩
+  | 17, false => exact ⟨_, _, rfl⟩
+  | 18, true => exact ⟨_, _, rfl⟩
+  | 18, false => exact ⟨_, _, rfl⟩
+  | 19, true => exact ⟨_, _, rfl⟩
+  | 19, false => exact ⟨_, _, rfl⟩
+  | 20, true => exact ⟨_, _, rfl⟩
+  | 20, false => exact ⟨_, _, rfl⟩
+  | 21, true => exact ⟨_, _, rfl⟩
+  | 21, false => exact ⟨_, _, rfl⟩
+  | 22, true => exact ⟨_, _, rfl⟩
+  | 22, false => exact ⟨_, _, rfl⟩

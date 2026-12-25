@@ -1,0 +1,5 @@
+22 shape instances, nodes 23
+t 60 it 6346752 acc 614636 laid 696 layT 10 sols 0 uniq 0 over 0 minNodes 23
+t 120 it 12237824 acc 1180240 laid 1477 layT 23 sols 0 uniq 0 over 0 minNodes 23
+t 180 it 17652992 acc 1694945 laid 2433 layT 42 sols 0 uniq 0 over 0 minNodes 23
+END it 23937024 acc 2292886 distinct 3172 laid 3172 layT 57 nodes 8059316 over 0 sols 0 uniq 0 minNodes 23

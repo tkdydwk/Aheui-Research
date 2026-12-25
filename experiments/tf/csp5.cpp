@@ -1,0 +1,17 @@
+// no-sharing layouts: injective pos, one direction per node. static order. optional wildcard cell.
+#include <bits/stdc++.h>
+using namespace std; int H_,mc_,nc,L_[40],base_[40],rowOf[40],colOf[40],NX[40][8];
+static void mv(int&r,int&c,int ds){int d=ds>>1,s=(ds&1)+1; if(d==0){c+=s;if(c>mc_)c=0;}else if(d==2){c-=s;if(c<0)c=max(0,L_[r]-1);}else if(d==1){r+=s;if(r>=H_){r=0;while(r<H_&&c>=L_[r])r++; if(r>=H_)r=0;}}else{r-=s;if(r<0){r=H_-1;while(r>=0&&c>=L_[r])r--; if(r<0)r=0;}}}
+int F[23]={1,3,4,5,7,9,10,0,11,13,15,2,9,15,9,8,17,19,17,21,-1,22,21}, B[23]={2,-1,-1,6,8,3,-1,5,12,14,-1,-1,-1,-1,-1,18,-1,16,20,-1,-1,-1,7};
+vector<int> ord; long long cnt=0,sols=0; int pos_[23]; int own[40]; int W=-1;
+long long lim=1e18; void rec(size_t i){ cnt++; if(cnt>lim)return; if(i==ord.size()){sols++;return;} int p=ord[i]; if(pos_[p]<0){ for(int z=0;z<nc;z++)if(own[z]<0&&z!=W){pos_[p]=z;own[z]=p;rec(i);own[z]=-1;pos_[p]=-1;} return; }
+ int z=pos_[p]; for(int d=0;d<8;d++){ int a=NX[z][d],b=NX[z][d^4]; int s1=F[p],s2=B[p]; int u1=-1,u2=-1; bool ok=true; if(s1>=0&&a!=W){ if(a<0)ok=false; else if(pos_[s1]>=0)ok=pos_[s1]==a; else if(own[a]>=0)ok=false; else {pos_[s1]=a;own[a]=s1;u1=s1;} } if(ok&&s2>=0&&b!=W){ if(b<0)ok=false; else if(pos_[s2]>=0)ok=pos_[s2]==b; else if(own[b]>=0)ok=false; else {pos_[s2]=b;own[b]=s2;u2=s2;} } if(ok)rec(i+1); if(u1>=0){own[pos_[u1]]=-1;pos_[u1]=-1;} if(u2>=0){own[pos_[u2]]=-1;pos_[u2]=-1;} if(s1<0&&s2<0)break; } }
+void setup(vector<int> R){ H_=R.size(); mc_=0;nc=0; for(int i=0;i<H_;i++){L_[i]=R[i];base_[i]=nc;for(int c=0;c<R[i];c++){rowOf[nc+c]=i;colOf[nc+c]=c;}nc+=R[i];mc_=max(mc_,R[i]);} for(int i=0;i<nc;i++)for(int ds=0;ds<8;ds++){ int r=rowOf[i],c=colOf[i]; mv(r,c,ds); int it=0; while(c>=L_[r]&&++it<100)mv(r,c,ds); NX[i][ds]=c<L_[r]?base_[r]+c:-1; } }
+
+// total cost of one order over all cases: H=2 (a,23-a), H=1 n=23, H=1 n=24 with wildcard W (W=0: start position 1,2,23)
+long long cost(const vector<int>&o,long long L,vector<long long>*det=nullptr){ ord=o; long long t=0; auto run=[&](vector<int> R,int w,int p0){ setup(R); W=w; memset(pos_,-1,sizeof pos_); memset(own,-1,sizeof own); pos_[0]=p0; own[p0]=0; cnt=sols=0; lim=L-t; rec(0); t+=cnt; if(det)det->push_back(cnt); if(sols){printf("SOL\n");exit(1);} };
+ for(int a=0;a<=23&&t<=L;a++)run({a,23-a},-1,0); if(t<=L)run({23},-1,0); for(int w=1;w<24&&t<=L;w++)run({24},w,0); for(int z:{1,2,23})if(t<=L)run({24},0,z); return t; }
+int main(){ mt19937 g(7); vector<vector<int>> O={{0,1,3,5,9,14,2,4,7,8,12,11,13,15,6,10,18,17,16,19,21,22,20},{7,5,3,4,8,12,0,9,13,17,15,10,1,14,6,16,21,22,18,2,11,19,20},{7,5,3,4,0,9,8,1,14,10,6,2,17,19,16,13,21,20,12,15,22,11,18},{7,0,1,5,3,2,4,20,13,8,9,16,12,18,21,11,6,10,19,17,14,22,15}};
+ long long best=1e18; vector<int> bo; for(auto&o:O){ long long c=cost(o,best); printf("start %lld\n",c); if(c<best){best=c;bo=o;} }
+ auto t0=chrono::steady_clock::now(); long long it=0; double T; while((T=chrono::duration<double>(chrono::steady_clock::now()-t0).count())<70){ it++; auto o=bo; int k=1+g()%3; while(k--){ int i=g()%23,j=g()%23; int x=o[i]; o.erase(o.begin()+i); o.insert(o.begin()+j,x);} long long c=cost(o,best); if(c<=best){ if(c<best){printf("%.0f %lld\n",T,c);fflush(stdout);} best=c;bo=o;} }
+ vector<long long> det; cost(bo,1e18,&det); printf("best %lld it %lld order",best,it); for(int x:bo)printf(" n%d,",x); puts(""); for(auto x:det)printf("%lld ",x); puts(""); }

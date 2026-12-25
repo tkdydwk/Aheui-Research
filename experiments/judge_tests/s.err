@@ -1,0 +1,11 @@
+[Warning] It is running without rlib/jit.
+Traceback (most recent call last):
+  File "rpaheui.py", line 19, in <module>
+    sys.exit(entry_point(sys.argv))
+  File "/home/claude/jit/rpaheui/aheui/aheui.py", line 563, in entry_point
+    exitcode = mainloop(program, compiler.debug)
+  File "/home/claude/jit/rpaheui/aheui/aheui.py", line 412, in mainloop
+    write_utf8(r)
+  File "/home/claude/jit/rpaheui/aheui/aheui.py", line 291, in write_utf8
+    os.write(outfp, unichr(value).encode('utf-8'))
+OSError: [Errno 32] Broken pipe

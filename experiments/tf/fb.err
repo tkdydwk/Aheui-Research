@@ -1,0 +1,126 @@
+nodes 23 live edges 33
+nodes 23 live edges 33
+nodes 23 live edges 33
+nodes 23 live edges 33
+nodes 23 live edges 33
+nodes 23 live edges 33
+nodes 23 live edges 33
+nodes 23 live edges 33
+nodes 23 live edges 33
+H 2 n 23 at 8 done 8 found 0 nodes 116795119 36s
+H 2 n 23 at 11 done 11 found 0 nodes 339859404 80s
+H 2 n 23 at 15 done 15 found 0 nodes 478511361 111s
+nodes 23 live edges 33
+nodes 23 live edges 33
+nodes 23 live edges 33
+nodes 23 live edges 33
+nodes 23 live edges 33
+nodes 23 live edges 33
+nodes 23 live edges 33
+H 4 n 21 at 318 done 318 found 0 nodes 201996360 30s
+H 4 n 21 at 518 done 518 found 0 nodes 389755981 61s
+H 4 n 21 at 596 done 596 found 0 nodes 567551983 91s
+H 4 n 21 at 658 done 658 found 0 nodes 692037062 123s
+H 4 n 21 at 674 done 674 found 0 nodes 808927130 154s
+H 4 n 21 at 689 done 689 found 0 nodes 956422398 185s
+H 4 n 21 at 704 done 704 found 0 nodes 1137718914 219s
+H 4 n 21 at 717 done 717 found 0 nodes 1295623162 249s
+H 4 n 21 at 730 done 730 found 0 nodes 1484606914 284s
+H 4 n 21 at 742 done 742 found 0 nodes 1647366176 316s
+H 4 n 21 at 753 done 753 found 0 nodes 1771541135 347s
+H 4 n 21 at 770 done 770 found 0 nodes 1916697793 378s
+H 4 n 21 at 810 done 810 found 0 nodes 2060570606 409s
+H 4 n 21 at 828 done 828 found 0 nodes 2177544404 440s
+H 4 n 21 at 843 done 843 found 0 nodes 2319440939 475s
+H 4 n 21 at 850 done 850 found 0 nodes 2405033166 505s
+H 4 n 21 at 857 done 857 found 0 nodes 2493549588 540s
+H 4 n 21 at 863 done 863 found 0 nodes 2602457474 571s
+H 4 n 21 at 871 done 871 found 0 nodes 2711353844 601s
+H 4 n 21 at 883 done 883 found 0 nodes 2890577671 634s
+H 4 n 21 at 894 done 894 found 0 nodes 3042233158 668s
+H 4 n 21 at 898 done 898 found 0 nodes 3131792476 702s
+H 4 n 21 at 906 done 906 found 0 nodes 3223494989 732s
+H 4 n 21 at 917 done 917 found 0 nodes 3373113458 764s
+H 4 n 21 at 936 done 936 found 0 nodes 3519869560 795s
+H 4 n 21 at 966 done 966 found 0 nodes 3659546723 829s
+H 4 n 21 at 978 done 978 found 0 nodes 3740393754 866s
+H 4 n 21 at 982 done 982 found 0 nodes 3809357993 900s
+H 4 n 21 at 992 done 992 found 0 nodes 3895658823 939s
+H 4 n 21 at 996 done 996 found 0 nodes 4017430159 971s
+H 4 n 21 at 1007 done 1007 found 0 nodes 4179262825 1009s
+H 4 n 21 at 1016 done 1016 found 0 nodes 4325093507 1042s
+H 4 n 21 at 1021 done 1021 found 0 nodes 4470684077 1073s
+H 4 n 21 at 1030 done 1030 found 0 nodes 4624715514 1105s
+H 4 n 21 at 1039 done 1039 found 0 nodes 4797954376 1138s
+H 4 n 21 at 1048 done 1048 found 0 nodes 4960264266 1168s
+H 4 n 21 at 1057 done 1057 found 0 nodes 5113798115 1200s
+H 4 n 21 at 1067 done 1067 found 0 nodes 5254780032 1232s
+H 4 n 21 at 1088 done 1088 found 0 nodes 5388357090 1262s
+H 4 n 21 at 1114 done 1114 found 0 nodes 5535584801 1294s
+H 4 n 21 at 1125 done 1125 found 0 nodes 5619125925 1324s
+H 4 n 21 at 1130 done 1130 found 0 nodes 5699816318 1358s
+H 4 n 21 at 1140 done 1140 found 0 nodes 5795848274 1390s
+H 4 n 21 at 1151 done 1151 found 0 nodes 5932228488 1421s
+H 4 n 21 at 1159 done 1159 found 0 nodes 6036783663 1455s
+H 4 n 21 at 1166 done 1166 found 0 nodes 6125104271 1489s
+H 4 n 21 at 1177 done 1177 found 0 nodes 6233624941 1520s
+H 4 n 21 at 1190 done 1190 found 0 nodes 6369745703 1552s
+H 4 n 21 at 1209 done 1209 found 0 nodes 6472206920 1582s
+H 4 n 21 at 1232 done 1232 found 0 nodes 6574082989 1613s
+H 4 n 21 at 1251 done 1251 found 0 nodes 6718661507 1643s
+H 4 n 21 at 1269 done 1269 found 0 nodes 6872311912 1673s
+H 4 n 21 at 1290 done 1290 found 0 nodes 7022597207 1704s
+H 4 n 21 at 1313 done 1313 found 0 nodes 7147559071 1734s
+H 4 n 21 at 1351 done 1351 found 0 nodes 7285962477 1765s
+H 4 n 21 at 1377 done 1377 found 0 nodes 7426869284 1795s
+H 4 n 21 at 1423 done 1423 found 0 nodes 7558977382 1826s
+H 4 n 21 at 1456 done 1456 found 0 nodes 7674377639 1857s
+H 4 n 21 at 1492 done 1492 found 0 nodes 7762157824 1888s
+H 4 n 21 at 1520 done 1520 found 0 nodes 7824395064 1919s
+H 4 n 21 at 1562 done 1562 found 0 nodes 7910574403 1949s
+H 4 n 21 at 1620 done 1620 found 0 nodes 8006501105 1979s
+H 4 n 21 at 1720 done 1720 found 0 nodes 8107490067 2009s
+nodes 23 live edges 33
+H 4 n 20 at 747 done 747 found 0 nodes 151331683 30s
+H 4 n 20 at 886 done 886 found 0 nodes 248020770 60s
+H 4 n 20 at 1073 done 1073 found 0 nodes 352577924 91s
+nodes 23 live edges 33
+nodes 23 live edges 33
+nodes 23 live edges 33
+nodes 23 live edges 33
+H 5 n 20 at 2460 done 2460 found 0 nodes 134478100 30s
+H 5 n 20 at 3672 done 3672 found 0 nodes 252841997 60s
+H 5 n 20 at 4119 done 4119 found 0 nodes 361813169 90s
+H 5 n 20 at 4238 done 4238 found 0 nodes 448065025 121s
+H 5 n 20 at 4317 done 4317 found 0 nodes 538672798 151s
+H 5 n 20 at 4432 done 4432 found 0 nodes 677830611 181s
+H 5 n 20 at 4565 done 4565 found 0 nodes 831278672 211s
+H 5 n 20 at 4691 done 4691 found 0 nodes 984835077 241s
+H 5 n 20 at 4792 done 4792 found 0 nodes 1083190216 271s
+H 5 n 20 at 4905 done 4905 found 0 nodes 1176956684 301s
+H 5 n 20 at 5159 done 5159 found 0 nodes 1307986344 331s
+H 5 n 20 at 5227 done 5227 found 0 nodes 1388255776 361s
+H 5 n 20 at 5318 done 5318 found 0 nodes 1482070376 391s
+H 5 n 20 at 5465 done 5465 found 0 nodes 1619186116 422s
+H 5 n 20 at 5617 done 5617 found 0 nodes 1775023809 452s
+H 5 n 20 at 5884 done 5884 found 0 nodes 1922817912 482s
+H 5 n 20 at 6088 done 6088 found 0 nodes 2069651916 512s
+H 5 n 20 at 6294 done 6294 found 0 nodes 2233265553 542s
+H 5 n 20 at 6584 done 6584 found 0 nodes 2385914059 572s
+H 5 n 20 at 6892 done 6892 found 0 nodes 2535703145 602s
+H 5 n 20 at 7304 done 7304 found 0 nodes 2679580232 632s
+H 5 n 20 at 7794 done 7794 found 0 nodes 2816182764 662s
+H 5 n 20 at 8504 done 8504 found 0 nodes 2943634480 692s
+nodes 23 live edges 33
+nodes 23 live edges 33
+nodes 23 live edges 33
+nodes 23 live edges 33
+H 6 n 19 at 19432 done 19432 found 0 nodes 181845855 30s
+H 6 n 19 at 21295 done 21295 found 0 nodes 349670244 60s
+H 6 n 19 at 24976 done 24976 found 0 nodes 517363176 90s
+H 6 n 19 at 33044 done 33044 found 0 nodes 655204038 120s
+nodes 23 live edges 33
+nodes 23 live edges 33
+nodes 23 live edges 33
+nodes 23 live edges 33
+nodes 23 live edges 33

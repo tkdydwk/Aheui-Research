@@ -1,0 +1,32 @@
+/-! ## 실행 -/
+
+variable {old : Bool} {w : Int → Int} {out : List Char}
+
+local macro "tau" : tactic => `(tactic| refine CRun.tau rfl rfl ?_)
+
+abbrev RB (old : Bool) (w : Int → Int) (p : NB) (t : St) (c : Nat) (out : List Char) : Prop :=
+  CRun old FB w p t c out
+
+theorem stepC_br {v : Int} {t : St} {c : Nat} {l : List Int} (hg : t.get t.r = v :: l) (hc : 1 ≤ c) :
+    stepC old w .br t c = some (decide (v ≠ 0), [], t.put t.r l, Op.count .br old c ((t.put t.r l).get t.r).length) := by
+  unfold stepC
+  have h1 : ¬ c < (AOp.br).op.need := by show ¬ c < 1; omega
+  rw [if_neg h1, hg]
+  have h2 : ¬ (v :: l).length < (AOp.br).op.need := by show ¬ l.length + 1 < 1; omega
+  rw [if_neg h2]
+  simp only [AOp.run, hg, put_r, AOp.op]
+
+/-! ### 되돌리기 -/
+
+theorem backB : ∀ (P A : List Int) (i : List Char),
+    RB old w m13 ⟨.A, P.reverse ++ A, [], [], i⟩ (P.reverse ++ A).length out →
+    RB old w m9 ⟨.P, A, [], P, i⟩ P.length out := by
+  intro P
+  induction P with
+  | nil => intro A i h; cases old <;> (tau; tau; tau; exact h)
+  | cons x P ih =>
+    intro A i h
+    have h' := ih (x :: A) i (by simpa using h)
+    cases old <;> (tau; tau; exact h')
+
+end Aheui

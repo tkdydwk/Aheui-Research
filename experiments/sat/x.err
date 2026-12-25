@@ -1,0 +1,26 @@
+{Start,} L=2 beliefs 1 mintree 1
+{R1AS,R2AS,} L=10 beliefs 2901 mintree 9
+{T0A,} L=6 beliefs 26 mintree 2
+{T0A,T1A,U1A,U2A,} L=14 beliefs 526 mintree 4
+{T0A,T1A,U1A,U2A,DA,} L=14 beliefs 466 mintree 5
+{T1S,U1S,} L=14 beliefs 5094 mintree 3
+{T1S,U1S,U2S,} L=14 beliefs 673 mintree 3
+{T0S,T1S,U1S,U2S,} L=14 beliefs 673 mintree 3
+{T0S,T1S,U1S,U2S,DS,} L=14 beliefs 613 mintree 4
+{PeSA0,PiSA0,PoSA0,} L=14 beliefs 7685 mintree 13
+{PeSA0,PiSA0,PoSA0,PeSA1,PiSA1,PoSA1,} L=14 beliefs 5080 mintree 15
+{T1S,U2S,} L=14 beliefs 673 mintree 3
+{PeSA0,} L=14 beliefs 5312 mintree 3
+{PiAS1,PoAS1,PeAS1,} L=14 beliefs 4469 mintree 14
+{PiAS1,PoAS1,PeAS1,PeAS0,PiAS0,PoAS0,} L=14 beliefs 4469 mintree 14
+{PeSA1,PiSA1,PoSA1,} L=14 beliefs 5080 mintree 15
+{PiSS1,PoSS1,PeSS1,} L=14 beliefs 4736 mintree 15
+{PeSS0,PiSS0,PoSS0,PiSS1,PoSS1,PeSS1,} L=14 beliefs 4736 mintree 15
+{T0S,DS,} L=6 beliefs 47 mintree 2
+{T0A,DA,} L=6 beliefs 35 mintree 3
+{PiAA1,PoAA1,PeAA1,} L=14 beliefs 6382 mintree 13
+{PiAA1,PoAA1,PeAA1,PeAA0,PiAA0,PoAA0,} L=14 beliefs 6382 mintree 13
+{PiSA0,PoSA0,} L=14 beliefs 2568 mintree 11
+{DS,} L=3 beliefs 7 mintree 1
+{T0S,} L=6 beliefs 33 mintree 1
+Q 1183

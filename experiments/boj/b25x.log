@@ -1,0 +1,34 @@
+target 23 cells 3 rows: 42 shapes
+target 23 cells 3 rows: 42 shapes
+target 24 cells 3 rows: 43 shapes
+t 0 new smallest chart n 24: 0 1 -1 20 2 -1 15 3 -1 9 4 5 8 6 7 1 8 9 0 10 -1 10 2 11 20 12 -1 14 5 -1 19 13 -1 19 14 15 2 16 16 1 7 -1 18 11 -1 14 17 -1 1 1 -1 23 18 -1 2 13 19 24 20 21 30 22 -1 27 -1 -1 7 23 20 25 23 14
+t 0 new smallest chart n 23: 0 1 -1 20 2 3 15 4 -1 7 5 6 9 7 8 25 9 -1 30 3 -1 8 10 11 1 11 12 2 13 13 0 14 -1 10 15 14 18 14 -1 1 1 12 19 2 16 1 17 18 14 19 -1 20 9 -1 14 15 -1 23 20 -1 2 15 21 24 1 22 27 -1 -1
+t 7 (fails -O2) SOL n 24
+슌샿뺘쎠쌴수
+다뮿쑨뻐서쌓펴하망발
+자텨퓨초싸뼈뱅
+t 25 ev 0.0M valid 0 cubic 0 charts 198 deep 169 guide 39 bad 1 sols 0 n 23=12 24=186 | 0:1 1:29 2:14 3:40 4:91 6:6 7:1 8:3
+t 85 ev 5.0M valid 401068 cubic 0 charts 3667 deep 206 guide 40 bad 1 sols 0 n 23=16 24=3651 | 0:1 1:30 2:36 3:51 4:98 6:164 7:130 8:276
+t 145 ev 10.5M valid 841404 cubic 0 charts 6723 deep 231 guide 40 bad 1 sols 0 n 23=19 24=6704 | 0:1 1:30 2:47 3:60 4:105 6:234 7:220 8:471
+t 205 ev 16.0M valid 1286855 cubic 0 charts 9655 deep 247 guide 41 bad 1 sols 0 n 23=21 24=9634 | 0:1 1:31 2:56 3:62 4:118 6:301 7:301 8:675
+t 265 ev 21.7M valid 1742220 cubic 0 charts 12424 deep 264 guide 41 bad 1 sols 0 n 23=26 24=12398 | 0:1 1:31 2:61 3:68 4:126 6:355 7:381 8:840
+t 325 ev 27.6M valid 2211605 cubic 0 charts 15246 deep 273 guide 41 bad 1 sols 0 n 23=26 24=15220 | 0:1 1:31 2:64 3:71 4:136 6:425 7:433 8:971
+t 385 ev 33.4M valid 2676882 cubic 0 charts 17811 deep 287 guide 41 bad 1 sols 0 n 23=31 24=17780 | 0:1 1:31 2:64 3:76 4:151 6:474 7:495 8:1129
+t 445 ev 39.0M valid 3132366 cubic 0 charts 20379 deep 309 guide 41 bad 1 sols 0 n 23=34 24=20345 | 0:1 1:31 2:68 3:82 4:175 6:527 7:565 8:1289
+t 505 ev 44.9M valid 3599646 cubic 0 charts 22940 deep 324 guide 41 bad 1 sols 0 n 23=43 24=22897 | 0:1 1:31 2:70 3:89 4:187 6:592 7:634 8:1438
+t 565 ev 50.8M valid 4073124 cubic 0 charts 25346 deep 340 guide 41 bad 1 sols 0 n 23=48 24=25298 | 0:1 1:31 2:74 3:95 4:194 6:636 7:709 8:1566
+t 625 ev 56.7M valid 4551240 cubic 0 charts 27952 deep 356 guide 41 bad 1 sols 0 n 23=54 24=27898 | 0:1 1:31 2:77 3:102 4:200 6:680 7:773 8:1685
+t 685 ev 62.6M valid 5022380 cubic 0 charts 30592 deep 374 guide 41 bad 1 sols 0 n 23=54 24=30538 | 0:1 1:31 2:82 3:107 4:211 6:726 7:835 8:1830
+t 745 ev 68.6M valid 5502440 cubic 0 charts 33106 deep 389 guide 41 bad 1 sols 0 n 23=56 24=33050 | 0:1 1:31 2:87 3:110 4:223 6:767 7:901 8:1950
+t 805 ev 74.5M valid 5980248 cubic 0 charts 35601 deep 403 guide 41 bad 1 sols 0 n 23=69 24=35532 | 0:1 1:31 2:87 3:116 4:236 6:806 7:971 8:2083
+t 865 ev 80.6M valid 6465116 cubic 0 charts 37943 deep 414 guide 41 bad 1 sols 0 n 23=74 24=37869 | 0:1 1:31 2:89 3:123 4:239 6:837 7:1026 8:2223
+t 925 ev 86.5M valid 6940863 cubic 0 charts 40345 deep 422 guide 41 bad 1 sols 0 n 23=78 24=40267 | 0:1 1:31 2:90 3:127 4:251 6:873 7:1078 8:2334
+t 985 ev 92.5M valid 7421717 cubic 0 charts 42691 deep 435 guide 41 bad 1 sols 0 n 23=83 24=42608 | 0:1 1:31 2:92 3:131 4:262 6:911 7:1147 8:2446
+t 1045 ev 98.6M valid 7910325 cubic 0 charts 44901 deep 442 guide 41 bad 1 sols 0 n 23=86 24=44815 | 0:1 1:31 2:93 3:132 4:271 6:947 7:1205 8:2546
+t 1105 ev 104.6M valid 8396287 cubic 0 charts 47353 deep 447 guide 41 bad 1 sols 0 n 23=87 24=47266 | 0:1 1:31 2:93 3:135 4:278 6:983 7:1264 8:2666
+t 1165 ev 110.8M valid 8890289 cubic 0 charts 49598 deep 459 guide 41 bad 1 sols 0 n 23=87 24=49511 | 0:1 1:31 2:94 3:137 4:288 6:1022 7:1317 8:2771
+t 1225 ev 116.9M valid 9382698 cubic 0 charts 51749 deep 472 guide 41 bad 1 sols 0 n 23=87 24=51662 | 0:1 1:31 2:94 3:138 4:302 6:1055 7:1365 8:2888
+t 1285 ev 122.3M valid 9811114 cubic 0 charts 53736 deep 479 guide 41 bad 1 sols 0 n 23=92 24=53644 | 0:1 1:31 2:94 3:139 4:313 6:1076 7:1407 8:2979
+t 1345 ev 125.5M valid 10068289 cubic 0 charts 54880 deep 485 guide 41 bad 1 sols 0 n 23=92 24=54788 | 0:1 1:31 2:94 3:140 4:318 6:1093 7:1429 8:3051
+t 1405 ev 128.6M valid 10317121 cubic 0 charts 56107 deep 496 guide 41 bad 1 sols 0 n 23=94 24=56013 | 0:1 1:31 2:94 3:143 4:328 6:1114 7:1458 8:3114
+t 1465 ev 131.9M valid 10582516 cubic 0 charts 57272 deep 501 guide 41 bad 1 sols 0 n 23=95 24=57177 | 0:1 1:31 2:94 3:143 4:334 6:1125 7:1486 8:3187

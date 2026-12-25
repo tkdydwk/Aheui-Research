@@ -1,0 +1,2 @@
+#include "fruns.h"
+int main(int ac,char**av){ initFastB(); u64 tot=0,a=0,b=0,both=0; ofstream fo(av[1]); for(int k=2;k<ac;k++){ ifstream f(av[k]); string l; while(getline(f,l)){ stringstream s(l); int n; if(!(s>>n))continue; FP g; g.n=n; for(int i=0;i<n;i++){int o,t,r; s>>o>>t>>r; g.o[i]=o;g.f[i]=t<0?0:t;g.r[i]=r<0?0:r;} tot++; bool x=okSmall(g,1)&&okFull(g),y=okS(g); a+=x;b+=y;both+=x&&y; if(x&&y)fo<<l<<"\n"; } } printf("charts %llu valid(1.2.5) %llu valid(1.2.2-24) %llu both %llu\n",tot,a,b,both); }

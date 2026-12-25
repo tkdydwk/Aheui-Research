@@ -1,0 +1,1 @@
+instances 1426 nodes 44954 over 0 sols 0 time 0.22

@@ -1,0 +1,3 @@
+8,8,9 nodes 1528 sols 6 t 0.3
+8,9,8 nodes 1528 sols 6 t 0.3
+instances 4519 nodes 115119 over 0 sols 12 time 0.65

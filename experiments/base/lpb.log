@@ -1,0 +1,9 @@
+spec 23:2:0:0: 22 instances
+spec 23:3:0:0: 231 instances
+t 60 laid 137 at 137/28103 uniq 0 over 0
+t 121 laid 287 at 287/28103 uniq 0 over 0
+t 180 laid 380 at 380/28103 uniq 0 over 0
+t 240 laid 449 at 449/28103 uniq 0 over 0
+t 301 laid 512 at 512/28103 uniq 0 over 0
+t 360 laid 656 at 656/28103 uniq 0 over 0
+t 420 laid 825 at 825/28103 uniq 0 over 0

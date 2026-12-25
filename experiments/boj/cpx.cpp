@@ -1,0 +1,2 @@
+#include "cplx.h"
+int main(int ac,char**av){ initFastB(); int N=atoi(av[1]); initBig(N); ofstream fo(av[2]); map<int,int> h; for(int k=3;k<ac;k++){ ifstream f(av[k]); string l; while(getline(f,l)){ stringstream s(l); int n; if(!(s>>n))continue; FP g; g.n=n; for(int i=0;i<n;i++){int o,t,r; s>>o>>t>>r; g.o[i]=o;g.f[i]=t<0?0:t;g.r[i]=r<0?0:r;} double c=cplx(g); h[(int)c/3*3]++; if(c<60)fo<<l<<"\n"; } } for(auto&x:h)printf("%d:%d ",x.first,x.second); puts(""); }
