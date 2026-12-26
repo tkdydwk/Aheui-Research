@@ -37,5 +37,5 @@ g++ -O3 -march=native -std=c++20 -o hunt hunt.cpp
 | `start_68.pool.xz` | 68바이트 코드를 찾은 탐색의 출발점 |
 | `solved22.pool` | 앞서 찾은 22자 코드의 흐름도 |
 | `start_21.pool.xz` | 첫 21자 코드를 찾은 탐색의 출발점 |
-| `solved21_spec.pool` | 명세대로 도는 기계에서 21자에 놓이는 흐름도 297가지 |
+| `solved21_spec.pool` | 명세대로 도는 기계에서 21자에 놓이는 흐름도 350가지 |
 | `screened21.pool` | 21자 배치가 깊이 들어가는 흐름도 200가지. 여기서는 코드가 나오지 않았다 |
