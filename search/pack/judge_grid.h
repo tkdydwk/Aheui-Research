@@ -1,0 +1,14 @@
+// 격자(아희 코드)를 백준 판의 방식으로 컴파일한다
+#pragma once
+#include "judge.h"
+namespace jd {
+// serialize a grid exactly like the judge build
+struct GG{ vector<vector<array<int,2>>> g; /* {op or -1 none / -2 outside, vowel index 0..20} */ };
+static bool parse(const string&t,GG&o){ o.g.clear(); for(auto&row:aheui::letters(t)){ o.g.emplace_back(); for(int cp:row){ int k=cp-0xAC00; if(k<0||k>=11172){o.g.back().push_back({-1,1});continue;} int L=k/588,v=k/28%21,f=k%28; int op=-1; if(aheui::nothing(L))op=-1; else { bool tail=L==aheui::M||L==aheui::B||L==aheui::S||L==aheui::SS; if(L==aheui::B&&f!=21&&f!=27)op=K0+aheui::STROKES[f]; else { string nm=aheui::utf8(0xAC00+L*588+(tail?f:0)); for(int i=0;i<NOPS;i++)if(nm==NAME[i]){op=i;break;} if(op<0)return false; } } o.g.back().push_back({op,v}); } } return true; }
+static bool serialize(const GG&G,Code&c){ c.L.clear();c.lab.clear(); auto&g=G.g; int H=g.size(),W=0; for(auto&r:g)W=max<int>(W,r.size()); struct P{int r,c,d,s,m;}; deque<P> q; q.push_back({0,0,1,1,-1}); map<array<int,4>,int> cm; auto adv=[&](int&r,int&x,int d,int s){ if(d==0){x+=s;if(x>W)x=0;} else if(d==2){x-=s;if(x<0)x=max<int>(0,(int)g[r].size()-1);} else if(d==1){r+=s;if(r>=H){r=0;while(r<H&&x>=(int)g[r].size())r++;if(r==H)r=0;}} else {r-=s;if(r<0){r=H-1;while(r>=0&&x>=(int)g[r].size())r--;if(r<0)r=0;}} };
+  int guard=0; while(!q.empty()){ P p=q.front(); q.pop_front(); if(p.m>=0)c.lab[p.m]=c.L.size(); int r=p.r,x=p.c,d=p.d,s=p.s; while(true){ if(++guard>5000)return false; if(x>=(int)g[r].size()){ adv(r,x,d,s); continue; } auto [op,v]=g[r][x]; int nd=d,ns=s; bool det=true; switch(v){ case 0:nd=0;ns=1;break;case 2:nd=0;ns=2;break;case 4:nd=2;ns=1;break;case 6:nd=2;ns=2;break;case 8:nd=3;ns=1;break;case 12:nd=3;ns=2;break;case 13:nd=1;ns=1;break;case 17:nd=1;ns=2;break; case 18: det=false; if(d&1)nd=d^2; break; case 20: det=false; if(!(d&1))nd=d^2; break; case 19: det=false; nd=d^2; break; default: det=false; } if(det){d=nd;s=ns;}
+      auto it=cm.find({r,x,d,s}); if(it!=cm.end()){ int idx=it->second; auto pd=cm.find({r,x,d+10,s}); int t=pd!=cm.end()?pd->second:idx; int id=c.L.size(); c.lab[id]=t; c.L.push_back({JMP,id}); break; }
+      cm[{r,x,d,s}]=c.L.size(); d=nd;s=ns; if(op>=0){ int jo=OPJ[op],val=VALJ[op]; if(jo==PUSH_)c.L.push_back({jo,val}); else { int rq=REQ[jo]; if(rq>0){ int idx=c.L.size(); cm[{r,x,d+10,s}]=idx; c.L.push_back({rq==1?B1:B2,idx}); cm[{r,x,d,s}]=idx+1; int ar=r,ax=x; adv(ar,ax,d^2,s); if(jo==BRZ){ c.L.push_back({BRZ,idx}); q.push_back({ar,ax,d^2,s,idx}); } else c.L.push_back({jo,val}); q.push_back({ar,ax,d^2,s,idx}); } else { c.L.push_back({jo,val}); if(jo==J_HALT)break; } } }
+      adv(r,x,d,s); } } return true; }
+static bool gridOK(const string&t,const vector<Case>&T,int opt=2,int mul=1){ GG g; if(!parse(t,g))return false; Code c; if(!serialize(g,c))return false; if(opt==2&&!optimize2(c))return false; Fst f; flat(c,f); for(auto&x:T)if(!run(f,x,mul))return false; return true; }
+}

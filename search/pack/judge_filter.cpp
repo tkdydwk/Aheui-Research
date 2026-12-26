@@ -1,0 +1,3 @@
+// 사용: ./judge_filter 흐름도.pool     백준 판의 -O2 최적화를 거쳐도 옳은 흐름도만 남긴다
+#include "judge_chart.h"
+int main(int ac,char**av){ jd::init(); for(auto x:vector<vector<int>>{{5},{0},{2,1},{1,2},{3,1,2},{0,-3,7,2},{1,0},{12,-4,5,0,9,33,-7,1,2}})addCase(x); ifstream f(av[1]); string l; map<int,array<int,2>> h; while(getline(f,l)){ stringstream s(l); int n; if(!(s>>n)||n>30)continue; Fast g; g.n=n; for(int i=0;i<n;i++){ string o; int a,b; s>>o>>a>>b; int k=0; while(string(NAME[k])!=o)k++; g.op[i]=k; g.yes[i]=a; g.no[i]=b; } bool ok=false; for(int t=0;t<3&&!ok;t++)ok=jd::chartOK(g,tests,t*7%n); h[n][ok]++; if(ok)puts(l.c_str()); } for(auto&x:h)fprintf(stderr,"n %d: ok %d of %d\n",x.first,x.second[1],x.second[0]+x.second[1]); }

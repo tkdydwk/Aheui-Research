@@ -1,0 +1,3 @@
+// 사용: ./judge_test 2 코드목록.txt ...     빈 줄로 나눈 아희 코드들을 백준 판(-O2)을 옮긴 기계로 시험한다
+#include "judge_grid.h"
+int main(int ac,char**av){ jd::init(); for(auto x:vector<vector<int>>{{5},{2,1},{1,2},{3,1,2},{0,-3,7,2},{1,0},{12,-4,5,0,9,33,-7,1,2}})addCase(x); int opt=atoi(av[1]); for(int a=2;a<ac;a++){ string all=aheui::slurp(string(av[a])); int n=0,k=0; for(size_t i=0,b;i<all.size();i=b+2){ b=min(all.find("\n\n",i),all.size()); string t=all.substr(i,b-i); while(!t.empty()&&t.back()=='\n')t.pop_back(); if(t.empty())continue; n++; bool ok=jd::gridOK(t,tests,opt); k+=ok; if(ac==3)printf("%d",ok); } printf("\n%s: %d of %d ok at -O%d\n",av[a],k,n,opt); } }
