@@ -9,6 +9,7 @@
 | `codeB_solves` `codeB_both` | 코드 2의 정당성. 크기를 옛 방식으로 세는 판도 포함 |
 | `codeC_solves` `codeC_both` | 코드 3의 정당성. 크기를 옛 방식으로 세는 판도 포함 |
 | `code22_solves` `code22_both` | 코드 4(한글 22자)의 정당성. 크기를 옛 방식으로 세는 판도 포함 |
+| `code21_solves` `code21_exit` | 코드 5(한글 21자)의 정당성. 명세대로 세는 기계만 |
 | `kinds_exact6` `kinds_exact7` | 필요한 명령 종류의 최솟값 |
 | `flow_exact` | 코드 1의 흐름도 안에서 25자가 최소 |
 

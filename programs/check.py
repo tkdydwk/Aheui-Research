@@ -4,7 +4,7 @@
 import random, sys
 import aheui, sort1, sort2, sort3
 
-PAIRS = [("sort23.aheui", sort1, False), ("sort23_boj.aheui", sort2, True), ("sort24_boj.aheui", sort3, True), ("sort22.aheui", sort3, True)]
+PAIRS = [("sort23.aheui", sort1, False), ("sort23_boj.aheui", sort2, True), ("sort24_boj.aheui", sort3, True), ("sort22.aheui", sort3, True), ("sort21.aheui", sort3, False)]
 
 
 def tests(count):

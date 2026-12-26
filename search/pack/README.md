@@ -1,6 +1,6 @@
-# 22자 코드를 찾은 프로그램
+# 22자와 21자 코드를 찾은 프로그램
 
-무엇을 왜 했는지는 [22자 코드를 찾은 과정](../../docs/search.md)에 적었다. 절 번호는 그 글의 것이다. C++20만 있으면 된다.
+무엇을 왜 했는지는 [22자와 21자 코드를 찾은 과정](../../docs/search.md)에 적었다. 절 번호는 그 글의 것이다. C++20만 있으면 된다.
 
 ```
 g++ -O3 -march=native -std=c++20 -o hunt hunt.cpp
@@ -20,7 +20,9 @@ g++ -O3 -march=native -std=c++20 -o hunt hunt.cpp
 | `speed.cpp` | 걸음 수 재기 | 5.5 |
 | `density.cpp` | 격자 모양마다 배치가 나오는 빈도 재기 | 5.7 |
 | `all_orders.cpp` | 모든 순서로 시험하기 | 7 |
-| `screen.cpp` | 흐름도 수만 개를 추리기 | 8 |
+| `ladder.cpp` | 사다리 점수로 코드 찾기 | 8 |
+| `probe.cpp` | 흐름도를 그대로 두고 배치만 거듭 찾기 | 8 |
+| `screen.cpp` | 흐름도 수만 개를 추리기 | |
 | `machine.h` `machine_step.h` | 흐름도를 빠르게 실행하는 기계 | |
 | `to_charts.py` | 아희 코드를 흐름도 목록으로 바꾸기 | |
 
@@ -34,4 +36,6 @@ g++ -O3 -march=native -std=c++20 -o hunt hunt.cpp
 | `lowcost.pool.xz` | 외길 글자의 되풀이를 공짜로 쳐서 모은 흐름도 25,756가지 |
 | `start_68.pool.xz` | 68바이트 코드를 찾은 탐색의 출발점 |
 | `solved22.pool` | 앞서 찾은 22자 코드의 흐름도 |
-| `screened21.pool` | 21자 배치가 깊이 들어가는 흐름도 200가지 |
+| `start_21.pool.xz` | 첫 21자 코드를 찾은 탐색의 출발점 |
+| `solved21_spec.pool` | 명세대로 도는 기계에서 21자에 놓이는 흐름도 297가지 |
+| `screened21.pool` | 21자 배치가 깊이 들어가는 흐름도 200가지. 여기서는 코드가 나오지 않았다 |
