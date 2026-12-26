@@ -11,16 +11,17 @@ struct Case{ string in,out; vector<short> val,nxt; int n; };
 static vector<Case> tests; static int LOOSE=0; // 1: ignore trailing newlines / exit code
 static void addCase(const vector<int>&x){ Case c; c.n=x.size(); c.in=to_string(x.size())+"\n"; for(int v:x)c.in+=to_string(v)+"\n"; auto s=x; sort(s.begin(),s.end()); for(int v:s)c.out+=to_string(v)+"\n"; int L=c.in.size(); c.val.assign(L+1,0); c.nxt.assign(L+1,-1); for(int p=0;p<L;p++){ int q=p; bool neg=c.in[q]=='-'; if(neg)q++; if(q>=L||!isdigit(c.in[q]))continue; int v=0; while(q<L&&isdigit(c.in[q]))v=v*10+c.in[q++]-'0'; if(q<L)q++; c.val[p]=neg?-v:v; c.nxt[p]=q; } tests.push_back(c); }
 static const int CAP=96;
+static inline bool recenter(int*q,int&h,int&t){ int l=t-h; if(l>CAP-16)return false; int nh=(CAP-l)/2; memmove(q+nh,q+h,l*sizeof(int)); h=nh; t=nh+l; return true; }
 struct Sto{ int a[CAP]; int h,t; }; // stack uses a[0..t); queue uses a[h..t)
 template<bool OLD> static bool runF(Fast&f,const Case&T,array<unsigned char,64>&used,int stepsMul=1){
-  int a[5][CAP]; int h=CAP/2,t[5]={0,0,0,CAP/2,0}; int sel=0,sz=0,last=0; int in=0; size_t out=0; const int L=T.in.size(); int lim=(6*T.n*T.n*T.n+24*T.n*T.n+70*T.n+80)*stepsMul; const char*O=T.out.data(); const size_t OL=T.out.size();
+  int a[5][CAP]; int h=CAP/2,t[5]={0,0,0,CAP/2,0}; int sel=0,sz=0,last=0; int in=0; size_t out=0; const int L=T.in.size(); int lim=(6*T.n*T.n*T.n+60*T.n*T.n+90*T.n+90)*stepsMul; const char*O=T.out.data(); const size_t OL=T.out.size();
   #define LEN (sel==3?t[3]-h:t[sel])
-  #define PUSH(s,v) {int S_=s; int V_=v; if(t[S_]>=CAP)return false; a[S_][t[S_]++]=V_; if(S_==4)last=V_;}
+  #define PUSH(s,v) {int S_=s; int V_=v; if(t[S_]>=CAP&&(S_!=3||!recenter(a[3],h,t[3])))return false; a[S_][t[S_]++]=V_; if(S_==4)last=V_;}
   for(int i=0;lim--;){ int op=f.op[i]; int len=OLD?sz:LEN; bool ok=len>=NEEDS[op];
     if(ok){ switch(op){
       case RD: if(in>=L||T.nxt[in]<0)return false; PUSH(sel,T.val[in]); in=T.nxt[in]; sz++; break;
       case RC: PUSH(sel,in<L?T.in[in]:-1); in++; if(in>L+40)return false; sz++; break;
-      case DUP: if(sel==3){ if(h==0)return false; a[3][h-1]=a[3][h]; h--; } else { int v=sel==4?last:a[sel][t[sel]-1]; PUSH(sel,v); } sz++; break;
+      case DUP: if(sel==3){ if(h==0&&!recenter(a[3],h,t[3]))return false; a[3][h-1]=a[3][h]; h--; } else { int v=sel==4?last:a[sel][t[sel]-1]; PUSH(sel,v); } sz++; break;
       case SWP: if(sel==3)swap(a[3][h],a[3][h+1]); else swap(a[sel][t[sel]-1],a[sel][t[sel]-2]); break;
       case ADD: case SUB: case CMP: case MUL: case DIV: case MOD: { int x,y; if(sel==3){x=a[3][h++];y=a[3][h++];} else {x=a[sel][--t[sel]];y=a[sel][--t[sel]];} long long r; switch(op){case ADD:r=(long long)y+x;break;case SUB:r=(long long)y-x;break;case CMP:r=y>=x;break;case MUL:r=(long long)y*x;break; default: if(!x)return false; long long m=((long long)y%x+x)%x; r=op==MOD?m:((long long)y-m)/x;} if(r>1000000||r<-1000000)return false; if(sel==3){PUSH(3,(int)r);} else { a[sel][t[sel]++]=(int)r; if(sel==4){} } sz--; break; }
       case BR: { int v=sel==3?a[3][h++]:a[sel][--t[sel]]; sz--; ok=v!=0; break; }
