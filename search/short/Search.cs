@@ -3,12 +3,12 @@ using static Ops; using System.Numerics;
 public sealed class Search2 {
     public readonly Shape G; public readonly Test[] Tests; public readonly int Budget; public readonly bool SelLemma, KindLemma; public readonly int[] MinIn;
     public Stats St=new(); public Action<Search2,string,Conf> OnSurv, OnHold; public Func<bool> Claim; public int SplitDepth=-1; public bool Primary=true;
-    public ulong[] Dom; public int[] Mask, Stat, Src0, Kt; public int Undef, NStack=1, CurTest; public static long DbgN=long.Parse(Environment.GetEnvironmentVariable("DBGN")??"0"); public long AccT, AbsOk, AbsFail, DecT; public Decider Dec;
+    public ulong[] Dom; public int[] Mask, Stat, Src0, Kt; public int Undef, NStack=1, CurTest; public static long DbgN=long.Parse(Environment.GetEnvironmentVariable("DBGN")??"0"); public long GrmT,GrmN,AccT, AbsOk, AbsFail, DecT; public Decider Dec;
     readonly List<Conf> pool=new(), cps=new(); bool enter=true; readonly ulong full;
     public Search2(Shape g,Test[] t,int budget,bool sel,bool kind,int[] opset=null,int[] minIn=null){ G=g;Tests=t;Budget=budget;SelLemma=sel;KindLemma=kind;MinIn=minIn??new int[t.Length];
         full=0; if(opset!=null) foreach(int o in opset) full|=1UL<<o; else { for(int o=0;o<=SWAP;o++) full|=1UL<<o; for(int k=0;k<10;k++) if(k!=1) full|=1UL<<(PUSH+k); for(int i=0;i<16;i++) full|=1UL<<(SEL+i); }
-        free=opset!=null; int n=g.N; Dom=new ulong[n];Array.Fill(Dom,full);Mask=new int[n];Array.Fill(Mask,255);Stat=new int[n];Src0=new int[n];Array.Fill(Src0,-1);Kt=new int[n];Undef=n; Dec=new Decider(this); Acc=new Accel(this); Aff=new Affine(this); Tf=new int[2*n]; Tp=new int[8*n]; Array.Fill(Tf,-2); Array.Fill(Tp,-2); }
-    readonly int[] sk=new int[48], so=new int[48]; readonly long[] sv=new long[48]; readonly bool free; public bool Relax; public int[] Tf, Tp; Accel Acc; Affine Aff; public int AccBudget=30000; // opset 이 주어지면 스택 번호를 정규화하지 않는다
+        free=opset!=null; int n=g.N; Dom=new ulong[n];Array.Fill(Dom,full);Mask=new int[n];Array.Fill(Mask,255);Stat=new int[n];Src0=new int[n];Array.Fill(Src0,-1);Kt=new int[n];Undef=n; Dec=new Decider(this); Acc=new Accel(this); Aff=new Affine(this); Grm=new Grams(this); Res=new Resid(this); Lin=new LinLoop(this); Ssm=new StackSum(this); Tf=new int[2*n]; Tp=new int[8*n]; SrcM=new int[n]; Ge=new Geo(n); Array.Fill(Tf,-2); Array.Fill(Tp,-2); }
+    readonly int[] sk=new int[48], so=new int[48]; readonly long[] sv=new long[48]; readonly bool free; public bool Relax; public int[] Tf, Tp; Accel Acc; Affine Aff; Grams Grm; Resid Res; LinLoop Lin; StackSum Ssm; public bool More; public int AccBudget=30000; // opset 이 주어지면 스택 번호를 정규화하지 않는다
     Conf Get(List<Conf> l,int d){ while(l.Count<=d) l.Add(new Conf()); return l[d]; }
     // ---- 필수 명령: 어느 시나리오로도 남은 칸으로 채울 수 없으면 가지를 친다 ----
     const ulong bH=1UL<<HALT,bC=1UL<<PCHR,bB=1UL<<BR,bD=1UL<<DUP,bRC=1UL<<RCHR,bRN=1UL<<RNUM,bAr=(1UL<<ADD)|(1UL<<MUL)|(1UL<<SUB)|(1UL<<DIV)|(1UL<<MOD)|(1UL<<CMP),bPs=0x3FFUL<<PUSH,bSel=0xFFUL<<SEL,bSQ=1UL<<(SEL+Q);
@@ -35,21 +35,35 @@ public sealed class Search2 {
     public static int F(int k,int x){ bool vert=(x&2)!=0; return k==0?x: k==2?x^1: k==1?(vert?x^1:x):(vert?x:x^1); }
     void Fix(int s,int lab){ if(s>=8){ int f=(s-8)&1; Mask[(s-8)>>1]=1<<(lab^f);} }
     public void Run(){ CurTest=0; if(G.Start<0) return; var c=Get(pool,0); StartTest(c); enter=true; Go(0); }
-    void StartTest(Conf c){ c.Reset(); c.Cell=G.Start; c.Src=Shape.StartLab; if(Relax){ c.Cell=0; c.Src=0; } }
+    void StartTest(Conf c){ c.Reset(); c.Cell=G.Start; c.Src=Shape.StartLab; if(Relax){ c.Cell=0; c.Src=3; } }
     void Child(int d,Conf c,bool ent){ var n=Get(pool,d+1); n.CopyFrom(c); if(d+1==SplitDepth&&Claim!=null&&!Claim()) return; enter=ent; Go(d+1); }
-    // 완화 탐색의 방향 이름: 종류 4가지(가로·세로 × 한 칸·두 칸) × 앞뒤. 처음 쓰는 종류는 번호와 앞뒤를 고정해도 된다(대칭).
-    public int NC=1; public static int Pass=int.Parse(Environment.GetEnvironmentVariable("PASS")??"99"); bool MorePass(){ int k=0; foreach(int x in Stat) if(x==2) k++; return k<Pass; }
+    // ---- 배치 무관 탐색: 글자마다 들어온 출구의 목록(SrcM)만 기억하고, 방향 이름은 꼭 필요할 때 정한다 ----
+    // 출구 번호: 0-7 은 이름이 정해진 방향, 8+2c+f 는 글자 c 의 (성공/실패) 출구
+    public int[] SrcM; public bool HU; public Geo Ge; public static bool UseGeo=Environment.GetEnvironmentVariable("GEO")!="0"; public static int Pass=int.Parse(Environment.GetEnvironmentVariable("PASS")??"99"); bool MorePass(){ int k=0; foreach(int x in Stat) if(x==2) k++; return k<Pass; }
     int Conc(int s){ if(s<8) return s; int m=Mask[(s-8)>>1]; return (m&(m-1))==0?BitOperations.TrailingZeroCount(m)^((s-8)&1):-1; }
     int Emit(int cell,int fail){ int m=Mask[cell]; return (m&(m-1))==0?BitOperations.TrailingZeroCount(m)^fail:8+2*cell+fail; }
-    bool CanBe(int s,int x){ int g=Conc(s); if(g>=0) return g==x; return x>>1<NC||(x>>1==NC&&(x&1)==((s-8)&1)); }
-    int SetL(int s,int x){ if(s<8) return 0; int i=(s-8)>>1,o=Mask[i]; Mask[i]=1<<(x^((s-8)&1)); if(x>>1==NC) NC++; return o; }
+    // 가로 방향은 처음 쓸 때 오른쪽이라고 놓아도 된다 (좌우 대칭)
+    bool SetL(int s,int x){ int g=Conc(s); if(g>=0) return g==x; if((x&2)==0&&!HU){ if((x&1)!=0) return false; HU=true; } Mask[(s-8)>>1]=1<<(x^((s-8)&1)); return true; }
+    bool Listed(int t,int s){ int m=SrcM[t]; if((m>>s&1)!=0) return true; int g=Conc(s); if(g<0) return false; for(int z=m;z!=0;z&=z-1) if(Conc(BitOperations.TrailingZeroCount(z))==g) return true; return false; }
+    int PassMode(int t,int s){ int g=Conc(s); if(g<0) return -1; int o=-1; for(int k=0;k<4;k++) if((Kt[t]>>k&1)!=0){ int f=F(k,g); if(o<0) o=f; else if(o!=f) return -1; } return o; }
+    bool GeoOk(){ if(!UseGeo) return true; Ge.Clear(); for(int a=0;a<G.N;a++){ if(Src0[a]<0) continue; if(Stat[a]==2){ for(int y=0;y<8;y++) if(Tp[8*a+y]>=0) Ge.Add(a,y,Tp[8*a+y]); } else { int m=Mask[a]; if((m&(m-1))==0){ int y=BitOperations.TrailingZeroCount(m); if(Tf[2*a]>=0) Ge.Add(a,y,Tf[2*a]); if(Tf[2*a+1]>=0) Ge.Add(a,y^1,Tf[2*a+1]); } } } return Ge.Ok(); }
+    void EnterNew(int d,Conf c,int t){ int src=c.Src, lst=SrcM[t]; c.Mode=-1; SrcM[t]=lst|1<<src; Child(d,c,false); SrcM[t]=lst; if(!MorePass()) return;
+        // 되튕기거나 통과시키는 모음: 지금까지의 출구는 모두 같은 이름 x0, 이번 것은 다른 이름 x1
+        Span<int> m0=stackalloc int[G.N]; Span<int> m1=stackalloc int[G.N]; Mask.CopyTo(m0); bool h0=HU; Stat[t]=2;
+        for(int x0=0;x0<8;x0++) for(int f0=0;f0<2;f0++){ m0.CopyTo(Mask); HU=h0; int y0=x0^f0; if((Mask[t]>>y0&1)==0) continue; if((y0&2)==0&&!HU){ if((y0&1)!=0) continue; HU=true; } Mask[t]=1<<y0;
+            bool ok=true; for(int z=lst;ok&&z!=0;z&=z-1) ok=SetL(BitOperations.TrailingZeroCount(z),x0); if(!ok) continue; Mask.CopyTo(m1); bool h1=HU; for(int z=0;z<8;z++) Tp[8*t+z]=-2; Tp[8*t+y0]=Tf[2*t]; Tp[8*t+(y0^1)]=Tf[2*t+1]; if(!GeoOk()) continue;
+            for(int x1=0;x1<8;x1++){ if(x1==x0) continue; m1.CopyTo(Mask); HU=h1; if(!SetL(src,x1)) continue; if(!GeoOk()) continue; Span<int> mm=stackalloc int[1]; 
+                for(int f1=0;f1<2;f1++){ int kt=0; for(int k=0;k<4;k++) if(F(k,x0)==y0&&F(k,x1)==(x1^f1)) kt|=1<<k; if(kt==0) continue; Kt[t]=kt; c.Mode=x1^f1; Child(d,c,false); } } }
+        m0.CopyTo(Mask); HU=h0; Stat[t]=0; }
+    void EnterPass(int d,Conf c,int t){ int src=c.Src,kt=Kt[t]; bool conc=Conc(src)>=0; Span<int> m0=stackalloc int[G.N]; Mask.CopyTo(m0); bool h0=HU;
+        for(int x=0;x<8;x++){ m0.CopyTo(Mask); HU=h0; if(!SetL(src,x)) continue; if(!conc&&!GeoOk()) continue; for(int f=0;f<2;f++){ int k2=0; for(int k=0;k<4;k++) if((kt>>k&1)!=0&&F(k,x)==(x^f)) k2|=1<<k; if(k2==0) continue; Kt[t]=k2; c.Mode=x^f; Child(d,c,false); } }
+        Kt[t]=kt; m0.CopyTo(Mask); HU=h0; }
     public bool SkipFresh(int o,int nd,int hn)=> !free&&Fresh(o)&&(nd==0||nd<=hn);
     // 다음 칸. -1: 밖으로 못 나감(영원히 제자리), -2: 아직 안 정해짐
     public int Nx(int cell,int mode,int fail){ if(mode>=0) return G.Next[cell,mode^fail];
         int mask=Mask[cell],tgt=-2; for(int y=0;y<8;y++) if((mask>>y&1)!=0){ int t=G.Next[cell,y^fail]; if(tgt==-2) tgt=t; else if(t!=tgt) return -2; } return tgt; }
     // 정해진 것만으로 한 걸음: 0 옮김, 1 끝나지 않음, 2 갈림길
-    public int Step(ref int cell,ref int mode,ref int src,int fail){ int t; if(Relax){ t=mode>=0?Tp[8*cell+(mode^fail)]:Tf[2*cell+fail]; if(t<0) return 2; int s1=mode>=0?mode^fail:Emit(cell,fail); int m1; if(Src0[t]<0) return 2;
-            if(Stat[t]==1) m1=-1; else if(Stat[t]==0){ if(Src0[t]!=s1&&(Conc(s1)<0||Conc(Src0[t])!=Conc(s1))) return 2; m1=-1; } else { int g=Conc(s1); if(g<0) return 2; int k=Kt[t]>>(g>>1)*2&3; if(k==3) return 2; m1=g^(k==1?0:1); } cell=t; mode=m1; src=s1; return 0; } t=Nx(cell,mode,fail); if(t==-1) return 1; if(t<0) return 2; int ns=mode>=0?mode^fail:SrcOf(cell,-1,fail); if(Src0[t]<0) return 2; int nm;
+    public int Step(ref int cell,ref int mode,ref int src,int fail){ int t; if(Relax){ t=mode>=0?Tp[8*cell+(mode^fail)]:Tf[2*cell+fail]; if(t<0) return 2; int s1=mode>=0?mode^fail:Emit(cell,fail); int m1; if(Src0[t]<0) return 2; if(Stat[t]==0){ if(!Listed(t,s1)) return 2; m1=-1; } else { m1=PassMode(t,s1); if(m1<0) return 2; } cell=t; mode=m1; src=s1; return 0; } t=Nx(cell,mode,fail); if(t==-1) return 1; if(t<0) return 2; int ns=mode>=0?mode^fail:SrcOf(cell,-1,fail); if(Src0[t]<0) return 2; int nm;
         if(Stat[t]==1) nm=-1; else if(Stat[t]==0){ int s0=Src0[t]; int L0=Labs(s0); if(s0!=ns&&!(L0==Labs(ns)&&(L0&(L0-1))==0)) return 2; nm=-1; }
         else { int L=Labs(ns); if((L&(L-1))!=0) return 2; int x=BitOperations.TrailingZeroCount(L); nm=-1; for(int k=0;k<4;k++) if((Kt[t]>>k&1)!=0){ int f=F(k,x); if(nm<0) nm=f; else if(nm!=f) return 2; } }
         cell=t; mode=nm; src=ns; return 0; }
@@ -67,25 +81,13 @@ public sealed class Search2 {
     bool Match(Conf c,long v,bool num){ if(c.In<MinIn[CurTest]) return false; var O=Tests[CurTest].Out; if(!num) return c.Out<O.Length&&v==O[c.Out]; Span<char> b=stackalloc char[24]; v.TryFormat(b,out int n); if(c.Out+n>O.Length) return false; for(int i=0;i<n;i++) if(O[c.Out+i]!=b[i]) return false; return true; }
     void Go(int d){
         bool own=Primary||d>=SplitDepth; if(own){ St.Nodes++; if(DbgN>0&&St.Nodes%DbgN==0) Console.WriteLine($"d{d} n{St.Nodes} hold{St.Hold} acc{AccT/10000000.0:F1}s dec{DecT/10000000.0:F1}s step{pool[d].Steps} t{CurTest} {Save()}"); }
-        var c=pool[d]; var cp=Get(cps,d); bool haveCp=false; int cpAt=c.Steps, cpNext=c.Steps+8; Span<int> mn=stackalloc int[8]; bool qRead=false; int failMask=0; bool needEnter=enter; int absAt=Math.Max(c.Steps+60,100), absK=1; int affAt=Math.Max(c.Steps+150,600), affN=0; int accAt=Math.Max(c.Steps+200,700), accN=0;
+        var c=pool[d]; var cp=Get(cps,d); bool haveCp=false; int cpAt=c.Steps, cpNext=c.Steps+8; Span<int> mn=stackalloc int[8]; bool qRead=false; int failMask=0; bool needEnter=enter; int absAt=Math.Max(c.Steps+60,100), absK=1; int grmAt=Math.Max(c.Steps+500,1000); int affAt=Math.Max(c.Steps+150,600), affN=0; int accAt=Math.Max(c.Steps+200,700), accN=0;
         while(true){
             int cell=c.Cell; bool first=false;
             if(needEnter&&Relax){
-                if(Src0[cell]<0){ Src0[cell]=c.Src; Undef--; first=true; c.Mode=-1; }
-                else if(Stat[cell]==1) c.Mode=-1;
-                else if(Stat[cell]==0){ int s0=Src0[cell],src=c.Src; int g0=Conc(s0),g1=Conc(src); if(s0==src||(g0>=0&&g0==g1)) c.Mode=-1;
-                    else { Stat[cell]=1; c.Mode=-1; Child(d,c,false); Stat[cell]=0; if(!MorePass()) return;
-                        for(int x0=0;x0<8;x0++){ if(!CanBe(s0,x0)) continue; int nc0=NC,m0=SetL(s0,x0);
-                            for(int x1=0;x1<8;x1++){ if(!CanBe(src,x1)) continue; int nc1=NC,m1=SetL(src,x1); int mc=Mask[cell];
-                                for(int f0=0;f0<2;f0++) for(int f1=0;f1<2;f1++){ if(x0>>1==x1>>1&&f0!=f1) continue; int y0=x0^f0; if((mc&(mc-1))==0? mc!=1<<y0 : false) continue;
-                                    Stat[cell]=2; Kt[cell]=255&~(1<<((x0>>1)*2+(f0^1)))&~(1<<((x1>>1)*2+(f1^1))); Mask[cell]=1<<y0; for(int z=0;z<8;z++) Tp[8*cell+z]=-2; Tp[8*cell+y0]=Tf[2*cell]; Tp[8*cell+(y0^1)]=Tf[2*cell+1];
-                                    c.Mode=x1^f1; Child(d,c,false); Mask[cell]=mc; Stat[cell]=0; }
-                                NC=nc1; if(src>=8) Mask[(src-8)>>1]=m1; }
-                            NC=nc0; if(s0>=8) Mask[(s0-8)>>1]=m0; }
-                        return; } }
-                else { int src=c.Src,kt=Kt[cell],g=Conc(src); if(g>=0&&((kt>>(g>>1)*2)&3)!=3) c.Mode=g^(((kt>>(g>>1)*2)&1)!=0?0:1);
-                    else { for(int x=0;x<8;x++){ if(!CanBe(src,x)) continue; int nc=NC,m=SetL(src,x); for(int f=0;f<2;f++){ int bit=(x>>1)*2; if((kt>>(bit+f)&1)==0) continue; Kt[cell]=kt&~(1<<(bit+(f^1))); c.Mode=x^f; Child(d,c,false); Kt[cell]=kt; } NC=nc; if(src>=8) Mask[(src-8)>>1]=m; }
-                        return; } } }
+                if(Src0[cell]<0){ Src0[cell]=0; SrcM[cell]=1<<c.Src; Undef--; first=true; c.Mode=-1; }
+                else if(Stat[cell]==0){ if(Listed(cell,c.Src)) c.Mode=-1; else { EnterNew(d,c,cell); return; } }
+                else { int m=PassMode(cell,c.Src); if(m>=0) c.Mode=m; else { EnterPass(d,c,cell); return; } } }
             else if(needEnter){
                 int st=Stat[cell]; if(Src0[cell]<0){ Src0[cell]=c.Src; Undef--; first=true; st=1; }
                 if(st==1) c.Mode=-1;
@@ -136,12 +138,15 @@ public sealed class Search2 {
                         if(ck[j]==3){ int L=Tests[CurTest].Out.Length; if(c.Out!=L&&c.Out!=L-1) { if(own){St.Halted++;St.Leaves++;} continue; } }
                         int ns=NStack; if((cls&(cls-1))==0){ int o=BitOperations.TrailingZeroCount(cls); int i=(o&7); if(o>=SEL&&i<MAXST&&i==NStack) NStack++; }
                         Dom[cell]=cls; if(KindsOk()) Child(d,c,false); Dom[cell]=dom; NStack=ns; }
-                    if(first){ Src0[cell]=-1; Undef++; }
+                    if(first){ Src0[cell]=-1; SrcM[cell]=0; Undef++; }
                     return; }
             }
             if(c.Steps>=absAt){ absAt=c.Steps>=100_000_000?int.MaxValue:c.Steps*4; long t0=System.Diagnostics.Stopwatch.GetTimestamp(); bool nh=Dec.NeverHalts(c,absK); DecT+=System.Diagnostics.Stopwatch.GetTimestamp()-t0; if(nh){ AbsOk++; if(own){St.Loop++;St.Leaves++;} return; } AbsFail++; absK++; }
+            if(c.Steps>=grmAt){ var vc=Verify>0?Clone(c):null; long tg=System.Diagnostics.Stopwatch.GetTimestamp(); int z=Grm.Run(c,More&&grmAt>2000); GrmT+=System.Diagnostics.Stopwatch.GetTimestamp()-tg; GrmN++; if(vc!=null) Check(vc,c,z,3); if(z!=0){ if(own){ if(z==1) St.Mem++; else St.Loop++; St.Leaves++; } return; } grmAt=grmAt>int.MaxValue/8?int.MaxValue:grmAt*8; }
+            if(c.Steps>=affAt&&More){ var vr=Verify>0?Clone(c):null; bool nv=Res.Never(c); if(nv){ if(vr!=null) Check(vr,c,3,1); if(own){St.Loop++;St.Leaves++;} return; } int zs=Ssm.Run(c); if(zs!=0){ if(vr!=null) Check(vr,c,zs,1); if(own){ if(zs==1) St.Slow++; else St.Loop++; St.Leaves++; } return; } if(Lin.Slow(c)){ if(vr!=null) Check(vr,c,1,1); if(own){St.Slow++;St.Leaves++;} return; } }
             if(c.Steps>=affAt){ var vc=Verify>0?Clone(c):null; int z=Aff.Run(c); if(vc!=null) Check(vc,c,z,1); if(z==1||z==3){ if(own){ if(z==1) St.Slow++; else St.Loop++; St.Leaves++; } return; } if(z==2&&++affN<2000){ affAt=c.Steps+20; haveCp=false; cpAt=c.Steps; cpNext=c.Steps+8; needEnter=false; continue; } affAt=c.Steps<20000?c.Steps*2:int.MaxValue; }
             if(c.Steps>=accAt){ var vc=Verify>0?Clone(c):null; long ta=System.Diagnostics.Stopwatch.GetTimestamp(); int z=Acc.Run(c,AccBudget); AccT+=System.Diagnostics.Stopwatch.GetTimestamp()-ta; if(vc!=null) Check(vc,c,z,2); if(z==1||z==3){ if(own){ if(z==1) St.Mem++; else St.Loop++; St.Leaves++; } return; } accAt=z==2&&++accN<50?c.Steps+500:int.MaxValue; if(z==2){ haveCp=false; cpAt=c.Steps; cpNext=c.Steps+8; needEnter=false; continue; } }
+            if(OnEof!=null&&(c.Sel==Q||AnySel)&&c.In>=Tests[CurTest].In.Length){ var h=OnEof; OnEof=null; h(this,c); }
             int r=Exec(c,rep,mn,ref qRead,ref failMask);
             if(touch>0){ if(s==Q) qRead=true; else { int h=c.Hi[s]; } }
             if(touch>Need(rep)&&r!=1&&s!=Q){ int hb=c.Hi[s]-Delta(rep,r); if(hb-touch<mn[s]) mn[s]=Math.Max(0,hb-touch); }
@@ -154,7 +159,7 @@ public sealed class Search2 {
             if(r==4){ if(own){St.Wrong++; St.Leaves++;} return; }
             int fail=r;
             if(Relax){ int sl=c.Mode>=0?8*cell+(c.Mode^fail):2*cell+fail; var TT=c.Mode>=0?Tp:Tf; int t=TT[sl]; c.Src=c.Mode>=0?c.Mode^fail:Emit(cell,fail); if(t>=0){ c.Cell=t; continue; }
-                int nv=G.N-Undef; for(int z=0;z<nv+(Undef>0?1:0);z++){ TT[sl]=z; c.Cell=z; Child(d,c,true); } TT[sl]=-2; return; } // 이 출구가 어느 글자로 가는지 고른다
+                int nv=G.N-Undef; for(int z=0;z<nv+(Undef>0?1:0);z++){ TT[sl]=z; if(c.Src<8&&!GeoOk()) continue; c.Cell=z; Child(d,c,true); } TT[sl]=-2; return; } // 이 출구가 어느 글자로 가는지 고른다
             if(c.Mode>=0){ int y=c.Mode^fail; int t=G.Next[cell,y]; if(t<0){if(own){St.Loop++;St.Leaves++;}return;} c.Src=y; c.Cell=t; continue; }
             int mask=Mask[cell]; int tgt=-2; bool multi=false;
             for(int y=0;y<8;y++) if((mask>>y&1)!=0){ int t=G.Next[cell,y^fail]; if(tgt==-2) tgt=t; else if(t!=tgt){multi=true;break;} }
@@ -167,7 +172,7 @@ public sealed class Search2 {
     }
     bool Fresh(int o)=> o>=SEL&&(o&7)<MAXST&&(o&7)>NStack;   // 아직 쓰면 안 되는 번호 (정규화)
     // ---- 가속기 검사: 한 걸음씩 돌린 결과와 비교 ----
-    public static int Verify=int.Parse(Environment.GetEnvironmentVariable("VERIFY")??"0"); public static long VOk,VLong,VBad; public static long[] VK=new long[8];
+    public static int Verify=int.Parse(Environment.GetEnvironmentVariable("VERIFY")??"0"); public static long VOk,VLong,VBad; public static long[] VK=new long[12];
     static Conf Clone(Conf c){ var n=new Conf(); n.CopyFrom(c); return n; }
     static bool SameSt(Conf x,Conf y){ if(x.Cell!=y.Cell||x.Mode!=y.Mode||x.Sel!=y.Sel||x.Last!=y.Last||x.In!=y.In||x.Out!=y.Out) return false; for(int i=0;i<8;i++){ int lx=i==Q?x.Lo[i]:0,ly=i==Q?y.Lo[i]:0; if(x.Hi[i]-lx!=y.Hi[i]-ly) return false; if(!x.S[i].AsSpan(lx,x.Hi[i]-lx).SequenceEqual(y.S[i].AsSpan(ly,y.Hi[i]-ly))) return false; } return true; }
     void Check(Conf v,Conf c,int z,int who){ if(z==0) return; Interlocked.Increment(ref VK[z+(who-1)*4]); Span<int> mn=stackalloc int[8]; bool q=false; int fm=0; int cell=v.Cell,mode=v.Mode,src=v.Src;
@@ -208,6 +213,12 @@ public sealed class Search2 {
     }
     public string Dump(){ var sb=new System.Text.StringBuilder(); sb.Append(G).Append(" | "); for(int i=0;i<G.N;i++){ if(Src0[i]<0){ sb.Append("? "); continue; } ulong x=Dom[i]; sb.Append(BitOperations.PopCount(x)>4?"("+BitOperations.PopCount(x)+")":string.Join("/",Enumerable.Range(0,48).Where(o=>(x>>o&1)!=0).Select(Name))).Append(Stat[i]==2?"~k"+Kt[i]:":"+Convert.ToString(Mask[i],16)).Append(' ');} return sb.ToString(); }
     // 이어서 돌릴 수 있는 상태 저장/복원 (모양;명령집합;모음집합;종류;처음들어온방향;Kt;스택번호수)
-    public string Save()=> $"{G};{string.Join(",",Dom.Select(x=>x.ToString("x")))};{string.Join(",",Mask)};{string.Join(",",Stat)};{string.Join(",",Src0)};{string.Join(",",Kt.Select((x,i)=>Stat[i]==2?x:0))};{NStack}"+(Relax?$";{string.Join(",",Tf)};{string.Join(",",Tp)};{NC}":"");
-    public void Load(string z){ var p=z.Split(';'); Dom=p[1].Split(',').Select(x=>Convert.ToUInt64(x,16)).ToArray(); int[] I(string x)=>x.Split(',').Select(int.Parse).ToArray(); I(p[2]).CopyTo(Mask,0); I(p[3]).CopyTo(Stat,0); I(p[4]).CopyTo(Src0,0); I(p[5]).CopyTo(Kt,0); NStack=int.Parse(p[6]); if(p.Length>7){ Relax=true; I(p[7]).CopyTo(Tf,0); I(p[8]).CopyTo(Tp,0); NC=int.Parse(p[9]); } Undef=Src0.Count(x=>x<0); }
+    public Action<Search2,Conf> OnEof; public bool AnySel;
+    // 이 뒤의 움직임을 결정하는 것만 적는다: 명령과 이동의 그래프(아무 일도 안 하는 칸은 건너뜀)와 큐의 내용. 같으면 앞으로의 실행이 같다.
+    public string Future(Conf c){ var id=new Dictionary<(int,int),int>(); var q=new Queue<(int,int)>(); var sb=new System.Text.StringBuilder(); int Id((int,int) x){ if(!id.TryGetValue(x,out int i)){ id[x]=i=id.Count; q.Enqueue(x); } return i; }
+        ulong Eff(ulong d){ return d; } (int,int)? Skip(int cell,int mode){ for(int n=0;n<60;n++){ ulong d=Eff(Dom[cell]); bool nop=(d&~(1UL<<NOP|1UL<<(SEL+c.Sel)))==0; if(!nop) return (cell,mode); int src=0; if(Step(ref cell,ref mode,ref src,0)!=0) return null; } return null; }
+        var st=Skip(c.Cell,c.Mode); if(st==null) return "?"+Save(); Id(st.Value); while(q.Count>0){ var (cell,mode)=q.Dequeue(); ulong d=Dom[cell]; sb.Append(d.ToString("x")); for(int f=0;f<2;f++){ if(f==1&&(d&~(1UL<<RCHR|1UL<<HALT))==0) continue; int a=cell,b=mode,src=0; var nx=Step(ref a,ref b,ref src,f)!=0?null:Skip(a,b); sb.Append(nx==null?",?":","+Id(nx.Value)); } sb.Append('/'); }
+        sb.Append('|').Append(c.Sel); if(c.Sel!=Q) for(int k=0;k<8;k++){ sb.Append(';'); for(int i=k==Q?c.Lo[Q]:0;i<c.Hi[k];i++) sb.Append(c.S[k][i]).Append(' '); } else for(int i=c.Lo[Q];i<c.Hi[Q];i++) sb.Append(c.S[Q][i]).Append(' '); return sb.ToString(); }
+    public string Save()=> $"{G};{string.Join(",",Dom.Select(x=>x.ToString("x")))};{string.Join(",",Mask)};{string.Join(",",Stat)};{string.Join(",",Src0)};{string.Join(",",Kt.Select((x,i)=>Stat[i]==2?x:0))};{NStack}"+(Relax?$";{string.Join(",",Tf)};{string.Join(",",Tp)};{string.Join(",",SrcM)};{(HU?1:0)}":"");
+    public void Load(string z){ var p=z.Split(';'); Dom=p[1].Split(',').Select(x=>Convert.ToUInt64(x,16)).ToArray(); int[] I(string x)=>x.Split(',').Select(int.Parse).ToArray(); I(p[2]).CopyTo(Mask,0); I(p[3]).CopyTo(Stat,0); I(p[4]).CopyTo(Src0,0); I(p[5]).CopyTo(Kt,0); NStack=int.Parse(p[6]); if(p.Length>7){ Relax=true; I(p[7]).CopyTo(Tf,0); I(p[8]).CopyTo(Tp,0); I(p[9]).CopyTo(SrcM,0); HU=p[10]=="1"; } Undef=Src0.Count(x=>x<0); }
 }

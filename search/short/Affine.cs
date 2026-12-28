@@ -24,8 +24,10 @@ public sealed class Affine {
     List<long> Vals(){ var r=new List<long>(); foreach(var v in V) foreach(var x in v) r.Add(x.a); r.Add(last.a); return r; }
     void SetB(List<long> d){ int p=0; foreach(var v in V) for(int i=0;i<v.Count;i++) v[i]=(v[i].a,d[p++]); last=(last.a,d[p]); }
     // 0 결론 없음, 1 시간 초과(1조 걸음 넘음), 2 c 를 앞으로 옮김, 3 끝나지 않음
-    public int Run(Conf c){ C0=c; int tot=0; for(int i=0;i<8;i++) tot+=c.Hi[i]-(i==Q?c.Lo[Q]:0); if(tot>MAXN) return 0; for(int i=0;i<8;i++){ V[i].Clear(); for(int j=i==Q?c.Lo[Q]:0;j<c.Hi[i];j++) V[i].Add((c.S[i][j],0)); }
-        last=(c.Last,0); cell=c.Cell;mode=c.Mode;src=c.Src;sel=c.Sel; var k0=Key(); int p=0; var v0=Vals(); do{ if(!Do()||++p>MAXP||Size()>MAXN) return 0; }while(!Key().Equals(k0)); 
+    // 값의 자리가 여러 번 돌아야 제자리에 오는 경우가 있어, 모양이 m 번째로 되돌아올 때까지를 한 회차로 본다
+    public int Run(Conf c){ for(int m=1;m<=12;m++){ int r=Run(c,m); if(r!=0) return r; } return 0; }
+    int Run(Conf c,int m){ C0=c; int tot=0; for(int i=0;i<8;i++) tot+=c.Hi[i]-(i==Q?c.Lo[Q]:0); if(tot>MAXN) return 0; for(int i=0;i<8;i++){ V[i].Clear(); for(int j=i==Q?c.Lo[Q]:0;j<c.Hi[i];j++) V[i].Add((c.S[i][j],0)); }
+        last=(c.Last,0); cell=c.Cell;mode=c.Mode;src=c.Src;sel=c.Sel; var k0=Key(); int p=0; var v0=Vals(); do{ if(!Do()||++p>MAXP||Size()>MAXN) return 0; }while(!Key().Equals(k0)||--m>0); 
         // 두 번째 회차에서 차이를 재고, 세 번째 회차를 식으로 돌려 확인한다
         var v1=Vals(); int csrc=src; for(int i=0;i<p;i++) if(!Do()) return 0; if(!Key().Equals(k0)) return 0; var v2=Vals(); var d=v2.Zip(v1,(x,y)=>unchecked(x-y)).ToList();
         var save=V.Select(x=>x.Select(y=>y.a).ToArray()).ToArray(); long sl=last.a; int ssrc=src; SetB(d); kmin=ulong.MaxValue; for(int i=0;i<p;i++) if(!Do()) return 0; if(!Key().Equals(k0)) return 0;
