@@ -8,8 +8,9 @@ import numpy as np
 
 HERE = Path(__file__).resolve().parent
 CHARTS = HERE.parent / "pack" / "charts"
-SEEDS = ["start_zoo.txt", "start_low.txt"]
-CHAIN, FOUND = 180, 20000
+# 출발점과, 거기서 나온 21자를 적어 둘 바이트 상한. 마지막 것은 이미 70바이트까지 아는 식구라 더 짧은 것만 적는다
+SEEDS = [("start_zoo.txt", 99), ("start_low.txt", 99), ("start_21_boj.txt", 69)]
+CHAIN, L_AT, FOUND = 200, 184, 20000
 lock, found, stat = threading.Lock(), {}, {}
 
 
@@ -74,21 +75,21 @@ def run_gpu(dev, a, end):
     who = f"gpu{dev}"
     try:
         g = (Fake if a.fake else Cupy)(dev); z = g.zeros(16); g.call("k_sizes", 1, z); sizes = struct.unpack("4i", g.get(z))
-        assert (sizes[0], sizes[2], sizes[3]) == (CHAIN, 52, 48), f"크기가 다르다 {sizes}"
+        assert (sizes[0], sizes[2], sizes[3]) == (CHAIN, 52, 52), f"크기가 다르다 {sizes}"
         T, rng, n, turn = g.put((HERE / "tests.bin").read_bytes()), random.Random(a.seed * 77 + dev), a.lanes, 0
         while time.time() < end - 30:
-            turn += 1; short = turn % 4 == 0 and shortest() < 999   # 네 번에 한 번은 찾은 21자의 빈칸을 줄인다
+            turn += 1; short = turn % 4 == 0 and shortest() < 999; cap = 99   # 네 번에 한 번은 찾은 21자의 빈칸을 줄인다
             if short:
                 with lock: best = sorted(found.items(), key=lambda x: (x[1][0], x[1][1]))[:400]
                 src = HERE / f"seed_{who}.txt"; src.write_text("\n\n".join("\n".join(r or " " for r in p.split("\n")) for p, _ in best) + "\n", encoding="utf-8")
                 WL, WH, WE, lo, hi, ET = 3.5, 1.0, 2.0, 0.35, 2.0, 21
-            else: src = CHARTS / SEEDS[(turn + dev) % len(SEEDS)]; WL, WH, WE, lo, hi, ET = 4.5, 0.3, 3.0, 0.35, rng.choice([1.8, 2.2, 2.6]), rng.choice([20, 21])
+            else: name, cap = SEEDS[(turn + dev) % len(SEEDS)]; src = CHARTS / name; WL, WH, WE, lo, hi, ET = 4.5, 0.3 if cap > 70 else 0.8, 3.0, 0.45, rng.choice([1.8, 2.2, 2.6]), rng.choice([19, 20, 21])
             r = host("init", src, HERE / f"c_{who}.bin", n, rng.randrange(1, 10**9), WL, WH, WE, ET)
             if r.returncode: print(who, "출발점을 읽지 못했다", r.stdout, r.stderr[-300:], flush=True); break
             C = g.put((HERE / f"c_{who}.bin").read_bytes()); W = g.zeros(n * sizes[1]); F = g.zeros(FOUND * CHAIN); cnt, st = g.zeros(4), g.zeros(8)
             t0 = last = time.time(); stop = min(end, t0 + a.minutes * 60); rounds = acc = hits = 0; checked = False
             while time.time() < stop:
-                P = g.put(struct.pack("5f7i", WL, WH, WE, lo, hi, ET, 21, min(99, max(66, shortest() + (3 if short else 6))), FOUND, rounds, 16, 6))
+                P = g.put(struct.pack("6f7i", WL, WH, WE, lo, hi, 0.0, ET, 21, min(cap, max(66, shortest() + (3 if short else 6))), FOUND, rounds, 6, 12))
                 g.call("k_mutate", n, C, W, T, P, n); g.call("k_alt", n, W, T, n)
                 for k in range(a.inner):
                     g.call("k_fill", n, C, W, P, n); g.call("k_accept", n, C, W, T, P, n, F, cnt, st)
@@ -97,7 +98,7 @@ def run_gpu(dev, a, end):
                     dt = time.time() - last; last = time.time(); s = struct.unpack("2i", g.get(st)); k = min(FOUND, struct.unpack("i", g.get(cnt))[0]); acc += s[1]; new = 0
                     if k:
                         f = HERE / f"f_{who}.bin"; f.write_bytes(g.get(F)[:k * CHAIN]); new = keep(programs(host("text", f, 3, 21).stdout), who); hits += new
-                    g.fill0(cnt); g.fill0(st); L = np.frombuffer(g.get(C), np.int8).reshape(n, CHAIN)[:, 26 * 6 + 8 + 2]
+                    g.fill0(cnt); g.fill0(st); L = np.frombuffer(g.get(C), np.int8).reshape(n, CHAIN)[:, L_AT]
                     stat[who] = f"{g.name} {src.name} 초당 {s[1] / dt:,.0f}개 받아들임, 찾음 {hits}, 글자 수 " + " ".join(f"{v}:{c}" for v, c in zip(*np.unique(L, return_counts=True)))
                     stat[who + "_rate"] = s[1] / dt
                     if not checked:  # GPU가 만든 배치가 정말 옳은지 CPU로 한 번 다시 본다
@@ -110,8 +111,8 @@ def run_cpu(k, a, end):
     """같은 탐색을 CPU 코어 하나로"""
     rng, turn, who = random.Random(a.seed * 991 + k), 0, f"cpu{k}"
     while time.time() < end - 60:
-        turn += 1; src = CHARTS / SEEDS[(turn + k) % len(SEEDS)]; o = HERE / f"o_{who}.txt"; o.unlink(missing_ok=True); sec = int(min(a.minutes * 60, end - time.time() - 20))
-        p = subprocess.run([str(HERE / "host"), "cpu", str(src), "512", str(sec), str(rng.randrange(1, 10**9)), "4.5", ".3", "3", ".35", "2", str(rng.choice([20, 21])), "21", str(min(99, max(66, shortest() + 6))), "16", "6", "20", str(o)], capture_output=True, text=True)
+        turn += 1; name, cap = SEEDS[(turn + k) % len(SEEDS)]; src = CHARTS / name; o = HERE / f"o_{who}.txt"; o.unlink(missing_ok=True); sec = int(min(a.minutes * 60, end - time.time() - 20))
+        p = subprocess.run([str(HERE / "host"), "cpu", str(src), "512", str(sec), str(rng.randrange(1, 10**9)), "4.5", ".3" if cap > 70 else ".8", "3", ".5", "2.4", str(rng.choice([19, 20, 21])), "21", str(min(cap, max(66, shortest() + 6))), "6", "12", "40", str(o)], capture_output=True, text=True)
         m = re.search(r"accepted (\d+)", p.stdout)
         if m: stat[who + "_rate"] = int(m[1]) / max(1, sec); stat[who] = f"CPU {src.name} 초당 {stat[who + '_rate']:,.0f}개"
         if o.exists(): keep(programs(o.read_text(encoding="utf-8")), who)
@@ -127,7 +128,7 @@ def report(out, t0):
 
 
 def main():
-    p = argparse.ArgumentParser(); p.add_argument("--hours", type=float, default=11.5); p.add_argument("--out", default="result.txt"); p.add_argument("--lanes", type=int, default=65536); p.add_argument("--inner", type=int, default=20)
+    p = argparse.ArgumentParser(); p.add_argument("--hours", type=float, default=11.5); p.add_argument("--out", default="result.txt"); p.add_argument("--lanes", type=int, default=65536); p.add_argument("--inner", type=int, default=40)
     p.add_argument("--minutes", type=float, default=20); p.add_argument("--seed", type=int, default=int(time.time()) % 100000); p.add_argument("--fake", action="store_true"); p.add_argument("--cpus", type=int, default=-1); a = p.parse_args(); t0 = time.time(); end = t0 + a.hours * 3600
     subprocess.run(["g++", "-w", "-O3", "-march=native", "-std=c++20", "-o", HERE / "host", HERE / "host.cpp"], check=True); host("tests", HERE / "tests.bin"); gpus = 0
     if a.fake: subprocess.run(["g++", "-w", "-O3", "-march=native", "-std=c++20", "-shared", "-fPIC", "-o", HERE / "libcpu.so", HERE / "cpu_lib.cpp"], check=True); gpus = 1

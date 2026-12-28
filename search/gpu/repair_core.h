@@ -10,15 +10,15 @@
 #define CONSTTAB static const
 #endif
 typedef unsigned int u32; typedef signed char i8; typedef unsigned char u8;
-enum { NM=30, NC=31, HM=8, CAP=30, MAXN=25, NTS=14, NTX=22, NL=64 };
+enum { NM=32, NC=31, HM=8, CAP=30, MAXN=28, NTS=14, NTX=22, NL=64 };
 // 명령: 0 방 1 빠 2 파 3 다 4 타 5 자 6 차 7 망 8 맣 9 하 10 발 11-14 사 산 삳 샇 15-18 싸 싼 싿 쌓
 enum { RD,DUP,SWP,ADD,SUB,CMP,BR,PRN,PRC,HLT,K5,S0,S1,S2,S3,M0,M1,M2,M3,NOPS };
 CONSTTAB u8 NEED[NOPS]={0,1,2,2,2,2,1,1,1,0,0,0,0,0,0,1,1,1,1};
 CONSTTAB u8 PICKOP[32]={RD,K5,PRN,PRC,DUP,DUP,DUP,SWP,SWP,ADD,SUB,CMP,BR,S0,S0,S1,S2,M0,M0,M1,M1,M2,S2,S1,M2,S0,S3,M3,DUP,SWP,BR,M1};
 struct Test{ short n,lim; short x[12],s[12]; };
-struct Par{ float WL,WH,WE,Tlo,Thi; int ET,target,maxbytes,nfound,round,probes,shapes; };
-struct Chain{ i8 op[MAXN+1],yes[MAXN+1],no[MAXN+1],pos[MAXN+1],ex[MAXN+1],nv[MAXN+1]; i8 R[HM]; i8 n,H,L,h,rh,E; u32 rng; float cost; };
-struct Work{ i8 op[NM],yes[NM],no[NM],tag[NM]; u32 AT[NM],AF[NM]; i8 pos[NM],ex[NM],nv[NM],ty[NM],tn[NM]; i8 R[HM]; i8 n,H,ok,mut; };
+struct Par{ float WL,WH,WE,Tlo,Thi,WD; int ET,target,maxbytes,nfound,round,probes,shapes; };
+struct Chain{ i8 op[MAXN+1],yes[MAXN+1],no[MAXN+1],pos[MAXN+1],ex[MAXN+1],nv[MAXN+1]; i8 R[HM]; i8 n,H,L,h,rh,E,dn,dk; u32 rng; float cost; }; // dn: 화살표 하나가 엉뚱한 곳에 닿아도 봐주는 노드(없으면 -1), dk: 그 갈래(0 성공, 1 실패)
+struct Work{ i8 op[NM],yes[NM],no[NM],tag[NM]; u32 AT[NM],AF[NM]; i8 pos[NM],ex[NM],nv[NM],ty[NM],tn[NM]; i8 R[HM]; i8 n,H,ok,mut,dn,dk,fn,fk; };
 
 FN u32 rnd(u32&s){ s^=s<<13; s^=s>>17; s^=s<<5; return s*2654435761u; }
 FN int pick(u32&s,int n){ return (int)(((unsigned long long)rnd(s)*(unsigned long long)n)>>32); }
@@ -68,7 +68,7 @@ FN int renumber(int n,const i8*op,const i8*ys,const i8*no,u32 uy,u32 un,i8*id,i8
 
 /* ---------- 1. 흐름도 바꾸기 ---------- */
 FN void mutate(const Chain&c,Work&w,const Test*T,const Par&P,u32&r){
- int n0=c.n; w.mut=0; w.n=(i8)n0; for(int i=0;i<n0;i++){ w.op[i]=c.op[i];w.yes[i]=c.yes[i];w.no[i]=c.no[i];w.tag[i]=(i8)i; }
+ int n0=c.n; w.mut=0; w.dn=c.dn; w.dk=c.dk; w.n=(i8)n0; for(int i=0;i<n0;i++){ w.op[i]=c.op[i];w.yes[i]=c.yes[i];w.no[i]=c.no[i];w.tag[i]=(i8)i; }
  if(pick(r,10)>=7)return;
  i8 op[NM],ys[NM],no[NM],tg[NM];
  for(int tr=0;tr<40;tr++){ int n=n0; for(int i=0;i<n;i++){ op[i]=c.op[i]; ys[i]=c.yes[i]<0?(i8)i:c.yes[i]; no[i]=c.no[i]<0?(i8)i:c.no[i]; tg[i]=(i8)i; }
@@ -85,7 +85,7 @@ FN void mutate(const Chain&c,Work&w,const Test*T,const Par&P,u32&r){
   // 하는 일이 같은 두 노드는 합친다
   for(bool go=true;go;){ go=false; for(int a=0;a<m&&!go;a++)for(int b=a+1;b<m&&!go;b++)if(w.op[a]==w.op[b]){ int y1=w.yes[a]==b?a:w.yes[a],y2=w.yes[b]==b?a:w.yes[b],n1=w.no[a]==b?a:w.no[a],n2=w.no[b]==b?a:w.no[b]; if((y1>=0&&y2>=0&&y1!=y2)||(n1>=0&&n2>=0&&n1!=n2))continue;
      if(w.tag[a]<0)w.tag[a]=w.tag[b]; w.yes[a]=(i8)(y1<0?y2:y1); w.no[a]=(i8)(n1<0?n2:n1); int l=m-1; for(int i=0;i<m;i++){ if(w.yes[i]==b)w.yes[i]=(i8)a; if(w.no[i]==b)w.no[i]=(i8)a; } if(b!=l){ w.op[b]=w.op[l];w.yes[b]=w.yes[l];w.no[b]=w.no[l];w.tag[b]=w.tag[l]; for(int i=0;i<l;i++){ if(w.yes[i]==l)w.yes[i]=(i8)b; if(w.no[i]==l)w.no[i]=(i8)b; } } m--; go=true; } }
-  w.n=(i8)m; w.mut=1; return; } }
+  w.n=(i8)m; w.mut=1; w.dn=-1; if(c.dn>=0)for(int k=0;k<m;k++)if(w.tag[k]==c.dn&&(c.dk?w.no[k]:w.yes[k])>=0)w.dn=(i8)k; return; } }
 
 /* ---------- 2. 화살표마다 대신 갈 수 있는 곳 ---------- */
 FN void alternatives(Work&w,const Test*T){ int n=w.n; for(int i=0;i<n;i++){ for(int f=0;f<2;f++){ i8*ar=f?w.no:w.yes; int t0=ar[i]; u32 m=0; if(t0>=0){ m=1u<<t0; for(int t=0;t<n;t++)if(t!=t0){ ar[i]=(i8)t; u32 a=0,b=0; if(runAll(w.op,w.yes,w.no,T,NTS,a,b))m|=1u<<t; } ar[i]=(i8)t0; } if(f)w.AF[i]=m; else w.AT[i]=m; } } }
@@ -103,11 +103,11 @@ FN int arrow(const Grid&g,const Lay&L,int p,int e,u32 A,int want,int&oc,int&ot){
  return k; }
 FN void put(Lay&L,int c,int t,int d,u32&r){ L.un&=~(1u<<t); L.pos[t]=(i8)c; int g=L.gid[t]; if(g<0){ L.cell[c]=(i8)t; L.ex[t]=-1; return; } if(L.gp[g]<0){ L.gp[g]=(i8)c; L.gv[g]=(i8)pick(r,4); L.cell[c]=(i8)(32+g); } L.ex[t]=(i8)turn(L.gv[g],d); }
 // 가장 선택이 적은 곳부터 아무렇게나 고르고, 막히면 그만둔다
-FN bool probe(const Work&w,const Grid&g,Lay&L,u32&r){ const int n=w.n; int oc=0,ot=0; for(int step=0;step<40;step++){ int bp=-1,bk=0,bc=1<<20; for(int p=0;p<n;p++){ if(L.un>>p&1)continue; if(w.yes[p]<0&&w.no[p]<0){ if(L.ex[p]<0)L.ex[p]=0; continue; }
-    if(L.ex[p]<0){ int c=0; for(int e=0;e<8;e++){ int a=w.yes[p]>=0?arrow(g,L,p,e,w.AT[p],-1,oc,ot):1; if(!a)continue; int b=w.no[p]>=0?arrow(g,L,p,e^4,w.AF[p],-1,oc,ot):1; if(b)c++; } if(!c)return false; if(c<bc){bc=c;bp=p;bk=2;} }
-    else { if(w.yes[p]>=0){ int a=arrow(g,L,p,L.ex[p],w.AT[p],-1,oc,ot); if(!a)return false; if(a>0&&a<bc){bc=a;bp=p;bk=0;} } if(w.no[p]>=0){ int b=arrow(g,L,p,L.ex[p]^4,w.AF[p],-1,oc,ot); if(!b)return false; if(b>0&&b<bc){bc=b;bp=p;bk=1;} } } }
+FN bool probe(const Work&w,const Grid&g,Lay&L,u32 ay,u32 an,u32&r){ const int n=w.n; int oc=0,ot=0; for(int step=0;step<40;step++){ int bp=-1,bk=0,bc=1<<20; for(int p=0;p<n;p++){ if(L.un>>p&1)continue; if(!(ay>>p&1)&&!(an>>p&1)){ if(L.ex[p]<0)L.ex[p]=0; continue; }
+    if(L.ex[p]<0){ int c=0; for(int e=0;e<8;e++){ int a=(ay>>p&1)?arrow(g,L,p,e,w.AT[p],-1,oc,ot):1; if(!a)continue; int b=(an>>p&1)?arrow(g,L,p,e^4,w.AF[p],-1,oc,ot):1; if(b)c++; } if(!c)return false; if(c<bc){bc=c;bp=p;bk=2;} }
+    else { if((ay>>p&1)){ int a=arrow(g,L,p,L.ex[p],w.AT[p],-1,oc,ot); if(!a)return false; if(a>0&&a<bc){bc=a;bp=p;bk=0;} } if((an>>p&1)){ int b=arrow(g,L,p,L.ex[p]^4,w.AF[p],-1,oc,ot); if(!b)return false; if(b>0&&b<bc){bc=b;bp=p;bk=1;} } } }
   if(bp<0){ int d0=nodeAt(L,0,2); return d0==0; }
-  int k=pick(r,bc); if(bk==2){ for(int e=0;e<8;e++){ int a=w.yes[bp]>=0?arrow(g,L,bp,e,w.AT[bp],-1,oc,ot):1; if(!a)continue; int b=w.no[bp]>=0?arrow(g,L,bp,e^4,w.AF[bp],-1,oc,ot):1; if(b&&!k--){L.ex[bp]=(i8)e;break;} } }
+  int k=pick(r,bc); if(bk==2){ for(int e=0;e<8;e++){ int a=(ay>>bp&1)?arrow(g,L,bp,e,w.AT[bp],-1,oc,ot):1; if(!a)continue; int b=(an>>bp&1)?arrow(g,L,bp,e^4,w.AF[bp],-1,oc,ot):1; if(b&&!k--){L.ex[bp]=(i8)e;break;} } }
   else { int e=bk?L.ex[bp]^4:L.ex[bp]; arrow(g,L,bp,e,bk?w.AF[bp]:w.AT[bp],k,oc,ot); put(L,oc,ot,e,r); } }
  return false; }
 
@@ -119,7 +119,8 @@ FN void fill(const Chain&c,Work&w,const Par&P,float T,u32&r){ w.ok=0; const int 
    else if(z==1&&H<HM-1){ int a=pick(r,H+1); for(int i=0;i<n;i++)if(rr[i]>=a)rr[i]++; for(int i=H;i>a;i--)R[i]=R[i-1]; R[a]=(i8)(1+pick(r,2)); H++; }
    else if(z==2){ int a=pick(r,H),b=pick(r,H); i8 q=R[a];R[a]=R[b];R[b]=q; for(int i=0;i<n;i++){ if(rr[i]==a)rr[i]=(i8)b; else if(rr[i]==b)rr[i]=(i8)a; } } }
   int d=Lt+h; for(int i=0;i<H;i++)d-=R[i]; int ex=pick(r,7)?0:1; for(int g=0;g<40&&(d||ex);g++){ bool del=d<0||(d==0&&ex); int a=pick(r,H); bool s=pick(r,4)!=0; if(del){ if(R[a]<=1)continue; int b=pick(r,R[a]); R[a]--; for(int i=0;i<n;i++)if(rr[i]==a){ if(cc[i]==b)rr[i]=-1; else if(s&&cc[i]>b)cc[i]--; else if(!s&&cc[i]>=R[a])rr[i]=-1; } d++; if(d==1)ex=0; } else { int b=s?pick(r,R[a]+1):R[a]; R[a]++; for(int i=0;i<n;i++)if(rr[i]==a&&cc[i]>=b)cc[i]++; d--; } } if(d)continue; { int s=0; for(int i=0;i<H;i++)s+=R[i]; if(s>NC)continue; }
-  float nc=costOf(P,Lt,h-(c.h-c.rh)>0?h-(c.h-c.rh):0,H)+ec; if(nc>c.cost+8*T)continue;
+  int dn=w.dn,dk=w.dk,od=-1; if(P.WD>0){ int z=pick(r,20); if(dn>=0){ if(z<9){od=dn;dn=-1;} else if(z<12){od=dn;dn=-2;} } else if(z<4)dn=-2; if(dn==-2){ dn=-1; for(int t=0;t<12;t++){ int a=pick(r,n),k=pick(r,2); if((k?w.no[a]:w.yes[a])>=0){dn=a;dk=k;break;} } } } else dn=-1;
+  float nc=(dn>=0?P.WD:0)+costOf(P,Lt,h-(c.h-c.rh)>0?h-(c.h-c.rh):0,H)+ec; if(nc>c.cost+8*T)continue;
   Grid g; mkGrid(g,R,H); int off[HM+1]; off[0]=0; for(int i=0;i<H;i++)off[i+1]=off[i]+R[i];
   i8 cell[NM]; u32 torn=0; for(int i=0;i<n;i++){ cell[i]=rr[i]<0?(i8)-1:(i8)(off[rr[i]]+cc[i]); if(cell[i]<0)torn|=1u<<i; } if(cell[0]!=0){ for(int i=1;i<n;i++)if(cell[i]==0){cell[i]=-1;torn|=1u<<i;} cell[0]=0; }
   // 묶음: 같은 칸에 있던 노드. 글자 수에 맞게 풀거나 새로 묶는다
@@ -127,20 +128,22 @@ FN void fill(const Chain&c,Work&w,const Par&P,float T,u32&r){ w.ok=0; const int 
   int need=n-Lt; for(int gd=0;M>need&&gd<60;gd++){ int i=pick(r,n),k=0,o=gid[i],f=-1; for(int j=0;j<n;j++)if(gid[j]==o){k++; if(j!=i&&f<0)f=j;} if(k<2)continue; gid[i]=(i8)i; for(int j=0;j<n;j++)if(j!=i&&gid[j]==o)gid[j]=(i8)f; torn|=1u<<i; M--; }
   for(int gd=0;M<need&&gd<600;gd++){ int a=pick(r,n),b=pick(r,n); if(a==b||w.op[a]!=w.op[b]||w.op[a]==HLT||gid[a]==gid[b])continue; if(!((elg>>a&1)&&(elg>>b&1))&&pick(r,40))continue; int x1=gid[a]<gid[b]?gid[a]:gid[b],x2=gid[a]^gid[b]^x1,k=0; for(int j=0;j<n;j++)k+=gid[j]==x1||gid[j]==x2; if(k>4)continue; for(int j=0;j<n;j++)if(gid[j]==x2)gid[j]=(i8)x1; torn|=1u<<b; if(pick(r,2))torn|=1u<<a; M++; } if(M!=need)continue;
   { int k=3+pick(r,9); if(pick(r,2)){ int i=pick(r,n); for(int t=0;t<k;t++){ torn|=1u<<i; int j=pick(r,2)?(w.yes[i]>=0?w.yes[i]:w.no[i]):-1; if(j<0)for(int z=0;z<16;z++){ int p=pick(r,n); if(w.yes[p]==i||w.no[p]==i){j=p;break;} } i=j<0?pick(r,n):j; } } else for(int t=0;t<k;t++)torn|=1u<<pick(r,n); }
+  if(od>=0){ torn|=1u<<od; int t=w.dk?w.no[od]:w.yes[od]; if(t>=0&&pick(r,2))torn|=1u<<t; }
   Lay B; B.un=torn&~1u; for(int i=0;i<NC;i++)B.cell[i]=-1; int ng=0; bool bad=false; for(int i=0;i<n;i++)B.gid[i]=-1; for(int i=0;i<n;i++){ int k=0; u32 m=0; for(int j=0;j<n;j++)if(gid[j]==i){k++;m|=1u<<j;} if(k<2)continue; if(ng>=8){bad=true;break;} B.gm[ng]=m; B.gp[ng]=-1; B.gv[ng]=0; for(u32 q=m;q;q&=q-1)B.gid[low(q)]=(i8)ng; ng++; } if(bad)continue;
   for(int i=0;i<n;i++){ if(B.un>>i&1){B.pos[i]=-1;B.ex[i]=-1;continue;} int t=w.tag[i]; B.pos[i]=cell[i]; bool keep=!(torn>>i&1)&&t>=0&&pick(r,9); B.ex[i]=keep?c.ex[t]:(i8)-1; int gg=B.gid[i]; if(gg>=0){ int v=t>=0?c.nv[t]:-1; if(B.gp[gg]>=0){ if(cell[i]!=B.gp[gg]){ if(i==0)bad=true; else {B.un|=1u<<i;B.pos[i]=-1;B.ex[i]=-1;} continue; } if(v!=B.gv[gg]||t<0){ if(i==0)bad=true; else {B.un|=1u<<i;B.pos[i]=-1;B.ex[i]=-1;} continue; } B.ex[i]=c.ex[t]; } else { B.gp[gg]=cell[i]; if(v>=0&&t>=0){B.gv[gg]=(i8)v;B.ex[i]=c.ex[t];} else if(i==0){B.gv[gg]=(i8)pick(r,4);B.ex[i]=(i8)turn(B.gv[gg],2);} else {B.gp[gg]=-1;B.un|=1u<<i;B.pos[i]=-1;B.ex[i]=-1;continue;} B.cell[cell[i]]=(i8)(32+gg); } }
    else { if(t>=0&&c.nv[t]>=0)B.ex[i]=-1; if(B.cell[cell[i]]!=-1){ if(i==0)bad=true; B.un|=1u<<i;B.pos[i]=-1;B.ex[i]=-1; } else B.cell[cell[i]]=(i8)i; } } if(bad)continue;
-  for(int pr=0;pr<P.probes;pr++){ Lay L=B; if(!probe(w,g,L,r))continue; bool same=!w.mut&&H==c.H&&!L.un; for(int i=0;same&&i<H;i++)same=R[i]==c.R[i]; for(int i=0;same&&i<n;i++)same=L.pos[i]==c.pos[w.tag[i]]&&(L.ex[i]==c.ex[w.tag[i]]||w.op[i]==HLT); if(same)continue;
-   int oc,ot; for(int i=0;i<n;i++){ w.pos[i]=L.pos[i]; w.ex[i]=L.ex[i]; w.nv[i]=B.gid[i]>=0&&!(L.un>>i&1)?L.gv[(int)B.gid[i]]:(i8)-1; w.ty[i]=w.tn[i]=-1; if(L.un>>i&1)continue; if(w.yes[i]>=0){ if(arrow(g,L,i,L.ex[i],w.AT[i],-1,oc,ot)==-1)w.ty[i]=(i8)ot; } if(w.no[i]>=0){ if(arrow(g,L,i,L.ex[i]^4,w.AF[i],-1,oc,ot)==-1)w.tn[i]=(i8)ot; } } for(int i=0;i<H;i++)w.R[i]=R[i]; w.H=(i8)H; w.ok=1; return; } } }
+  u32 ay=0,an=0; for(int i=0;i<n;i++){ if(w.yes[i]>=0)ay|=1u<<i; if(w.no[i]>=0)an|=1u<<i; } int dt=-1; if(dn>=0){ if(dk){an&=~(1u<<dn);dt=w.no[dn];} else {ay&=~(1u<<dn);dt=w.yes[dn];} }
+  for(int pr=0;pr<P.probes;pr++){ Lay L=B; if(!probe(w,g,L,ay,an,r))continue; if(dt>=0&&(L.un>>dt&1))continue; bool same=!w.mut&&H==c.H&&!L.un&&dn==c.dn&&(dn<0||dk==c.dk); for(int i=0;same&&i<H;i++)same=R[i]==c.R[i]; for(int i=0;same&&i<n;i++)same=L.pos[i]==c.pos[w.tag[i]]&&(L.ex[i]==c.ex[w.tag[i]]||w.op[i]==HLT); if(same)continue;
+   int oc,ot; for(int i=0;i<n;i++){ w.pos[i]=L.pos[i]; w.ex[i]=L.ex[i]; w.nv[i]=B.gid[i]>=0&&!(L.un>>i&1)?L.gv[(int)B.gid[i]]:(i8)-1; w.ty[i]=w.tn[i]=-1; if(L.un>>i&1)continue; if(w.yes[i]>=0){ if(arrow(g,L,i,L.ex[i],w.AT[i],-1,oc,ot)==-1)w.ty[i]=(i8)ot; } if(w.no[i]>=0){ if(arrow(g,L,i,L.ex[i]^4,w.AF[i],-1,oc,ot)==-1)w.tn[i]=(i8)ot; } } w.fn=(i8)dn; w.fk=(i8)dk; if(dn>=0){ if((dk?w.tn[dn]:w.ty[dn])>=0)w.fn=-1; else if(dk)w.tn[dn]=(i8)dt; else w.ty[dn]=(i8)dt; } for(int i=0;i<H;i++)w.R[i]=R[i]; w.H=(i8)H; w.ok=1; return; } } }
 
 /* ---------- 4. 시험하고 받아들이기 ---------- */
 FN int bytesOf(const Chain&c){ return 3*c.L+c.rh+c.H-1; }
 FN bool accept(Chain&c,Work&w,const Test*T,const Par&P,float Tm,u32&r){ if(!w.ok)return false; u32 uy=0,un=0; int n=w.n; if(!runAll(w.op,w.ty,w.tn,T,NTX,uy,un))return false; i8 id[NM],q[NM]; int m=renumber(n,w.op,w.ty,w.tn,uy,un,id,q); if(m>MAXN)return false; Chain d; d.n=(i8)m; for(int k=0;k<m;k++){ int i=q[k]; d.op[k]=w.op[i]; d.yes[k]=w.op[i]!=HLT&&(uy>>i&1)?id[w.ty[i]]:(i8)-1; d.no[k]=w.op[i]!=HLT&&(un>>i&1)?id[w.tn[i]]:(i8)-1; d.pos[k]=w.pos[i]; d.ex[k]=w.ex[i]; d.nv[k]=w.nv[i]; }
  // 혼자 남은 겸용 글자는 방향을 정한 글자로 바꾼다
  for(int k=0;k<m;k++)if(d.nv[k]>=0){ bool al=true; for(int j=0;j<m;j++)if(j!=k&&d.pos[j]==d.pos[k])al=false; if(al)d.nv[k]=-1; }
- d.H=w.H; int N=0; for(int i=0;i<HM;i++){ d.R[i]=i<w.H?w.R[i]:(i8)0; N+=d.R[i]; } u32 oc=0; for(int k=0;k<m;k++)oc|=1u<<d.pos[k]; d.L=(i8)popc(oc); d.h=(i8)(N-d.L); int rh=0,z=0; for(int a=0;a<d.H;a++){ int k=0; for(int i=0;i<d.R[a];i++)k+=oc>>(z+i)&1; if(k||a==0||a+1==d.H)rh+=d.R[a]-k; z+=d.R[a]; } d.rh=(i8)rh; u32 el; d.E=(i8)essential(m,d.op,d.yes,d.no,el); d.cost=costOf(P,d.L,rh,d.H)+(d.E>P.ET?P.WE*(d.E-P.ET):0); if(d.cost>c.cost&&uni(r)>=expf((c.cost-d.cost)/Tm))return false; d.rng=r; c=d;
+ d.H=w.H; int N=0; for(int i=0;i<HM;i++){ d.R[i]=i<w.H?w.R[i]:(i8)0; N+=d.R[i]; } u32 oc=0; for(int k=0;k<m;k++)oc|=1u<<d.pos[k]; d.L=(i8)popc(oc); d.h=(i8)(N-d.L); int rh=0,z=0; for(int a=0;a<d.H;a++){ int k=0; for(int i=0;i<d.R[a];i++)k+=oc>>(z+i)&1; if(k||a==0||a+1==d.H)rh+=d.R[a]-k; z+=d.R[a]; } d.rh=(i8)rh; u32 el; d.E=(i8)essential(m,d.op,d.yes,d.no,el); d.dn=-1; d.dk=w.fk; if(w.fn>=0&&id[w.fn]>=0&&(w.fk?d.no[id[w.fn]]:d.yes[id[w.fn]])>=0)d.dn=id[w.fn]; d.cost=(d.dn>=0?P.WD:0)+costOf(P,d.L,rh,d.H)+(d.E>P.ET?P.WE*(d.E-P.ET):0); if(d.cost>c.cost&&uni(r)>=expf((c.cost-d.cost)/Tm))return false; d.rng=r; c=d;
  // 대신 갈 곳 표는 새 번호로 옮겨 다음 번에 다시 쓴다(받아들일 때 늘 시험하므로 조금 낡아도 틀리지 않는다)
- u32 at[NM],af[NM]; for(int k=0;k<m;k++){ int i=q[k]; u32 a=0,b=0; for(u32 z=w.AT[i];z;z&=z-1){int t=id[low(z)]; if(t>=0)a|=1u<<t;} for(u32 z=w.AF[i];z;z&=z-1){int t=id[low(z)]; if(t>=0)b|=1u<<t;} at[k]=a;af[k]=b; } w.n=(i8)m; w.mut=0; w.ok=0; for(int k=0;k<m;k++){ w.op[k]=d.op[k];w.yes[k]=d.yes[k];w.no[k]=d.no[k];w.tag[k]=(i8)k; w.AT[k]=d.yes[k]<0?0:at[k]|1u<<d.yes[k]; w.AF[k]=d.no[k]<0?0:af[k]|1u<<d.no[k]; } return true; }
+ u32 at[NM],af[NM]; for(int k=0;k<m;k++){ int i=q[k]; u32 a=0,b=0; for(u32 z=w.AT[i];z;z&=z-1){int t=id[low(z)]; if(t>=0)a|=1u<<t;} for(u32 z=w.AF[i];z;z&=z-1){int t=id[low(z)]; if(t>=0)b|=1u<<t;} at[k]=a;af[k]=b; } w.n=(i8)m; w.mut=0; w.ok=0; w.dn=d.dn; w.dk=d.dk; for(int k=0;k<m;k++){ w.op[k]=d.op[k];w.yes[k]=d.yes[k];w.no[k]=d.no[k];w.tag[k]=(i8)k; w.AT[k]=d.yes[k]<0?0:at[k]|1u<<d.yes[k]; w.AF[k]=d.no[k]<0?0:af[k]|1u<<d.no[k]; } return true; }
 FN float tempOf(const Par&P,int i){ return P.Tlo*powf(P.Thi/P.Tlo,(float)(i%NL)/(NL-1)); }
 
 #ifdef GPU
@@ -148,7 +151,7 @@ extern "C" {
 __global__ void k_mutate(Chain*c,Work*w,const Test*T,const Par*P,int n){ int i=blockIdx.x*blockDim.x+threadIdx.x; if(i<n){ u32 r=c[i].rng; Work a; mutate(c[i],a,T,*P,r); w[i]=a; c[i].rng=r; } }
 __global__ void k_alt(Work*w,const Test*T,int n){ int i=blockIdx.x*blockDim.x+threadIdx.x; if(i<n){ Work a=w[i]; alternatives(a,T); w[i]=a; } }
 __global__ void k_fill(Chain*c,Work*w,const Par*P,int n){ int i=blockIdx.x*blockDim.x+threadIdx.x; if(i<n){ u32 r=c[i].rng; Chain d=c[i]; Work a=w[i]; fill(d,a,*P,tempOf(*P,i),r); w[i]=a; c[i].rng=r; } }
-__global__ void k_accept(Chain*c,Work*w,const Test*T,const Par*P,int n,Chain*found,int*cnt,int*stat){ int i=blockIdx.x*blockDim.x+threadIdx.x; if(i<n){ u32 r=c[i].rng; Chain d=c[i]; Work a=w[i]; if(a.ok)atomicAdd(&stat[0],1); bool ok=accept(d,a,T,*P,tempOf(*P,i),r); d.rng=r; c[i]=d; w[i]=a; if(ok){ atomicAdd(&stat[1],1); if(d.L<=P->target&&bytesOf(d)<=P->maxbytes){ int k=atomicAdd(cnt,1); if(k<P->nfound)found[k]=d; } } } }
+__global__ void k_accept(Chain*c,Work*w,const Test*T,const Par*P,int n,Chain*found,int*cnt,int*stat){ int i=blockIdx.x*blockDim.x+threadIdx.x; if(i<n){ u32 r=c[i].rng; Chain d=c[i]; Work a=w[i]; if(a.ok)atomicAdd(&stat[0],1); bool ok=accept(d,a,T,*P,tempOf(*P,i),r); d.rng=r; c[i]=d; w[i]=a; if(ok){ atomicAdd(&stat[1],1); if(d.dn<0&&d.L<=P->target&&bytesOf(d)<=P->maxbytes){ int k=atomicAdd(cnt,1); if(k<P->nfound)found[k]=d; } } } }
 __global__ void k_swap(Chain*c,const Par*P,int n,int phase){ int i=(blockIdx.x*blockDim.x+threadIdx.x)*2+phase; if(i+1<n&&(i%NL)!=NL-1){ Chain a=c[i],b=c[i+1]; u32 r=a.rng; float d=(1/tempOf(*P,i)-1/tempOf(*P,i+1))*(a.cost-b.cost); if(d>=0||uni(r)<expf(d)){ u32 s=b.rng; a.rng=s; b.rng=r; c[i]=b; c[i+1]=a; } else c[i].rng=r; } }
 __global__ void k_sizes(int*o){ if(blockIdx.x==0&&threadIdx.x==0){ o[0]=sizeof(Chain);o[1]=sizeof(Work);o[2]=sizeof(Test);o[3]=sizeof(Par); } }
 }
