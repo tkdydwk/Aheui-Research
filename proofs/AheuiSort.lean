@@ -12,6 +12,7 @@
     codeC_both               코드 3 (한글 24자 + 줄바꿈 2개) 도 두 판에서 모두 옳다
     code22_both              코드 4 (한글 22자 + 줄바꿈 2개) 도 두 판에서 모두 옳다
     code21_exit              코드 5 (한글 21자 + 줄바꿈 4개 + 빈칸 2개) 는 명세대로 세는 기계에서 옳다
+    code21b_exit             코드 6 (한글 21자 + 줄바꿈 4개 + 빈칸 3개) 도 명세대로 세는 기계에서 옳다
     flow_exact               코드 1 과 같은 흐름도를 구현하고 글자를 겸용하지 않는 코드의 최소 길이 = 25
     kinds_exact6             필요한 명령 종류 수의 최솟값 = 6
     kinds_exact7             밯 을 쓰지 않을 때의 최솟값 = 7
@@ -7439,6 +7440,497 @@ theorem code21_length : hangulCount code21 = 21 ∧ code21.count '\n' = 4 ∧ co
 end Aheui
 
 
+/- ════════ 6-12. 코드 6: 흐름도 ════════ -/
+
+/-!
+  # 한글 21자 코드 6: 흐름도
+  손 뺘뼈프셔쌘 / (빈 줄) / 하뭏더벌명 / 셔샿 쎠쓯 / 자텨 추싸뼈뱅
+-/
+namespace Aheui
+
+def code21b : List Char :=
+  ['손',' ','뺘','뼈','프','셔','쌘','\n',
+   '\n',
+   '하','뭏','더','벌','명','\n',
+   '셔','샿',' ','쎠','쓯','\n',
+   '자','텨',' ','추','싸','뼈','뱅']
+
+inductive N21b where
+  | q0 | q1 | q2 | q3 | q4 | q5 | q6 | q7 | q8 | q9 | q10 | q11 | q12 | q13 | q14 | q15 | q16 | q17 | q18 | q19 | q20 | q21 | q22 | q23 | q24
+  deriving DecidableEq, Repr
+open N21b
+
+def op21b : N21b → AOp
+  | q0 => .sel .S
+  | q1 => .cmp
+  | q2 => .sub
+  | q3 => .read
+  | q4 => .read
+  | q5 => .br
+  | q6 => .dup
+  | q7 => .mov .A
+  | q8 => .dup
+  | q9 => .mov .A
+  | q10 => .mov .S
+  | q11 => .sel .A
+  | q12 => .sel .P
+  | q13 => .sel .A
+  | q14 => .swap
+  | q15 => .mov .P
+  | q16 => .dup
+  | q17 => .swap
+  | q18 => .swap
+  | q19 => .pnum
+  | q20 => .mov .S
+  | q21 => .add
+  | q22 => .halt
+  | q23 => .pchr
+  | q24 => .push5
+
+def nx21b : N21b → Bool → N21b
+  | q0, true => q1 | q0, false => q1
+  | q1, true => q2 | q1, false => q3
+  | q2, true => q4 | q2, false => q5
+  | q3, true => q6 | q3, false => q6
+  | q4, true => q7 | q4, false => q7
+  | q5, true => q8 | q5, false => q9
+  | q6, true => q5 | q6, false => q5
+  | q7, true => q6 | q7, false => q6
+  | q8, true => q10 | q8, false => q11
+  | q9, true => q12 | q9, false => q13
+  | q10, true => q14 | q10, false => q14
+  | q11, true => q8 | q11, false => q8
+  | q12, true => q9 | q12, false => q9
+  | q13, true => q15 | q13, false => q15
+  | q14, true => q16 | q14, false => q16
+  | q15, true => q17 | q15, false => q17
+  | q16, true => q18 | q16, false => q18
+  | q17, true => q7 | q17, false => q19
+  | q18, true => q20 | q18, false => q20
+  | q19, true => q21 | q19, false => q22
+  | q20, true => q0 | q20, false => q0
+  | q21, true => q23 | q21, false => q24
+  | q22, true => q22 | q22, false => q22
+  | q23, true => q12 | q23, false => q12
+  | q24, true => q21 | q24, false => q21
+
+def lv21b : N21b → Bool → Bool
+  | q0, true => true | q0, false => false
+  | q1, true => true | q1, false => true
+  | q2, true => true | q2, false => true
+  | q3, true => true | q3, false => false
+  | q4, true => true | q4, false => false
+  | q5, true => true | q5, false => true
+  | q6, true => true | q6, false => false
+  | q7, true => true | q7, false => false
+  | q8, true => true | q8, false => true
+  | q9, true => true | q9, false => true
+  | q10, true => true | q10, false => false
+  | q11, true => true | q11, false => false
+  | q12, true => true | q12, false => false
+  | q13, true => true | q13, false => false
+  | q14, true => true | q14, false => false
+  | q15, true => true | q15, false => false
+  | q16, true => true | q16, false => false
+  | q17, true => true | q17, false => true
+  | q18, true => true | q18, false => false
+  | q19, true => true | q19, false => true
+  | q20, true => true | q20, false => false
+  | q21, true => true | q21, false => true
+  | q22, true => false | q22, false => false
+  | q23, true => true | q23, false => false
+  | q24, true => true | q24, false => false
+
+def F21b : Flow := ⟨N21b, q0, op21b, nx21b, lv21b⟩
+instance : DecidableEq F21b.N := inferInstanceAs (DecidableEq N21b)
+
+def tab21b : List (Ctl × N21b) :=
+  [(⟨0, 0, .down, 1⟩, q0),
+   (⟨0, 0, .right, 2⟩, q0),
+   (⟨4, 0, .up, 1⟩, q1),
+   (⟨4, 1, .right, 1⟩, q2),
+   (⟨4, 6, .left, 1⟩, q3),
+   (⟨4, 6, .left, 2⟩, q4),
+   (⟨4, 3, .right, 2⟩, q5),
+   (⟨4, 3, .left, 2⟩, q5),
+   (⟨4, 5, .left, 1⟩, q6),
+   (⟨4, 5, .right, 1⟩, q6),
+   (⟨4, 4, .left, 2⟩, q7),
+   (⟨4, 4, .up, 2⟩, q7),
+   (⟨0, 3, .down, 1⟩, q8),
+   (⟨0, 3, .left, 2⟩, q8),
+   (⟨3, 3, .up, 1⟩, q9),
+   (⟨3, 3, .right, 2⟩, q9),
+   (⟨0, 6, .left, 2⟩, q10),
+   (⟨0, 5, .right, 2⟩, q11),
+   (⟨3, 1, .left, 2⟩, q12),
+   (⟨3, 1, .down, 1⟩, q12),
+   (⟨3, 0, .right, 2⟩, q13),
+   (⟨0, 4, .left, 2⟩, q14),
+   (⟨3, 4, .left, 2⟩, q15),
+   (⟨0, 2, .left, 2⟩, q16),
+   (⟨0, 4, .down, 2⟩, q17),
+   (⟨0, 4, .right, 2⟩, q18),
+   (⟨2, 4, .down, 2⟩, q19),
+   (⟨0, 6, .right, 2⟩, q20),
+   (⟨2, 2, .left, 2⟩, q21),
+   (⟨2, 2, .left, 1⟩, q21),
+   (⟨2, 0, .right, 2⟩, q22),
+   (⟨2, 1, .left, 1⟩, q23),
+   (⟨2, 3, .right, 1⟩, q24)]
+
+theorem code21b_impl : FImpl F21b code21b (fun k p => (k, p) ∈ tab21b) :=
+  tbl_impl (F := F21b) (by decide +kernel) (by decide +kernel)
+
+end Aheui
+
+
+/- ════════ 6-13. 코드 6: 정당성 ════════ -/
+
+/-!
+  # 한글 21자 코드 6: 정당성
+  코드 2 와 같은 비교를 같은 차례로 한다. 백준 판의 -O2 에서도 시험을 통과했지만, 이 증명은 명세대로 세는 기계에서만 한 것이다.
+-/
+namespace Aheui
+open N21b
+
+variable {w : Int → Int} {out : List Char}
+
+local macro "tau" : tactic => `(tactic| refine CRun.tau rfl rfl ?_)
+
+abbrev RH (w : Int → Int) (p : N21b) (t : St) (c : Nat) (out : List Char) : Prop :=
+  CRun false F21b w p t c out
+
+theorem brTH {v : Int} (hv : v ≠ 0) {t : St} {c : Nat} {l : List Int} (hg : t.get t.r = v :: l) (hc : 1 ≤ c)
+    (h : RH w q8 (t.put t.r l) (Op.count .br false c ((t.put t.r l).get t.r).length) out) : RH w q5 t c out := by
+  refine CRun.tau (f := true) rfl ?_ h
+  show stepC false w .br t c = _
+  rw [stepC_br21 hg hc]; simp [hv]
+
+theorem brFH {t : St} {c : Nat} {l : List Int} (hg : t.get t.r = 0 :: l) (hc : 1 ≤ c)
+    (h : RH w q9 (t.put t.r l) (Op.count .br false c ((t.put t.r l).get t.r).length) out) : RH w q5 t c out := by
+  refine CRun.tau (f := false) rfl ?_ h
+  show stepC false w .br t c = _
+  rw [stepC_br21 hg hc]; simp
+
+theorem backH : ∀ (P A : List Int) (i : List Char),
+    RH w q15 ⟨.A, P.reverse ++ A, [], [], i⟩ (P.reverse ++ A).length out →
+    RH w q9 ⟨.P, A, [], P, i⟩ P.length out := by
+  intro P
+  induction P with
+  | nil => intro A i h; tau; tau; exact h
+  | cons x P ih =>
+    intro A i h
+    have h' := ih (x :: A) i (by simpa using h)
+    tau; tau; exact h'
+
+/-! ### 읽기 -/
+
+theorem startH {inp rest : List Char} {N : Int} (hp : parseNum inp = some (N, rest)) (hN : N ≠ 0)
+    (h : RH w q8 ⟨.S, [], [N], [], rest⟩ 1 out) : RH w q0 ⟨.A, [], [], [], inp⟩ 0 out := by
+  have hr : ∀ c, stepC false w .read ⟨.S, [], [], [], inp⟩ c
+      = some (true, [], ⟨.S, [], [N], [], rest⟩, Op.count .readNum false c 1) := by
+    intro c; unfold stepC
+    rw [if_neg (by show ¬ c < 0; omega), if_neg (by show ¬ 0 < 0; omega)]
+    simp only [AOp.run, hp]; rfl
+  · tau; tau
+    refine CRun.tau (f := true) rfl (hr _) ?_
+    tau
+    exact brTH hN rfl (show (1:Nat) ≤ 2 by decide) h
+
+theorem read_oneH (hw : Small w) {c : Nat} (h1 : 1 ≤ c) (h2 : c ≤ 1000) {y : Int} {ys acc : List Int}
+    (h : RH w q5 ⟨.S, y :: acc, [((c - 1 : Nat) : Int), ((c - 1 : Nat) : Int)], [], text ys⟩ 2 out) :
+    RH w q8 ⟨.S, acc, [(c : Int)], [], text (y :: ys)⟩ 1 out := by
+  have hcmp : ∀ k, 2 ≤ k → stepC false w .cmp ⟨.S, acc, [(c : Int), (c : Int), (c : Int)], [], text (y :: ys)⟩ k
+      = some (true, [], ⟨.S, acc, [1, (c : Int)], [], text (y :: ys)⟩, Op.count .cmp false k 2) := by
+    intro k hk; unfold stepC
+    rw [if_neg (by show ¬ k < 2; omega), if_neg (by show ¬ 3 < 2; omega)]
+    simp only [AOp.run, St.get, if_pos (Int.le_refl _)]; rfl
+  have hsub : ∀ k, 2 ≤ k → stepC false w .sub ⟨.S, acc, [1, (c : Int)], [], text (y :: ys)⟩ k
+      = some (true, [], ⟨.S, acc, [((c - 1 : Nat) : Int)], [], text (y :: ys)⟩, Op.count .sub false k 1) := by
+    intro k hk; unfold stepC
+    rw [if_neg (by show ¬ k < 2; omega), if_neg (by show ¬ 2 < 2; omega)]
+    have e : w ((c : Int) - 1) = ((c - 1 : Nat) : Int) := by
+      rw [hw _ (by omega) (by omega)]; omega
+    simp only [AOp.run, St.get, e]; rfl
+  have hread : ∀ k, stepC false w .read ⟨.S, acc, [((c - 1 : Nat) : Int)], [], text (y :: ys)⟩ k
+      = some (true, [], ⟨.S, acc, [y, ((c - 1 : Nat) : Int)], [], text ys⟩, Op.count .readNum false k 2) := by
+    intro k; unfold stepC
+    rw [if_neg (by show ¬ k < 0; omega), if_neg (by show ¬ 1 < 0; omega)]
+    simp only [AOp.run, text_cons, parseNum_show]; rfl
+  · tau; tau; tau; tau; tau; tau; tau
+    refine CRun.tau (f := true) rfl (hcmp _ (show (2:Nat) ≤ 3 by decide)) ?_
+    refine CRun.tau (f := true) rfl (hsub _ (show (2:Nat) ≤ 2 by decide)) ?_
+    refine CRun.tau (f := true) rfl (hread _) ?_
+    tau; tau
+    exact h
+
+theorem phase_readH (hw : Small w) : ∀ (ys acc : List Int), 1 ≤ ys.length → ys.length ≤ 1000 →
+    RH w q15 ⟨.A, 0 :: (ys.reverse ++ acc), [], [], []⟩ (0 :: (ys.reverse ++ acc)).length out →
+    RH w q8 ⟨.S, acc, [(ys.length : Int)], [], text ys⟩ 1 out := by
+  intro ys
+  induction ys with
+  | nil => intro acc h; exact absurd h (by simp)
+  | cons y ys ih =>
+    intro acc h1 h2 h
+    refine read_oneH hw h1 h2 ?_
+    have e : (y :: ys).length - 1 = ys.length := rfl
+    rw [e]
+    cases ys with
+    | nil =>
+      refine brFH rfl (by decide) ?_
+      have h' : RH w q15 ⟨.A, 0 :: y :: acc, [], [], []⟩ (0 :: y :: acc).length out := by simpa using h
+      tau; tau; tau; tau; exact h'
+    | cons z zs =>
+      refine brTH (by simp only [List.length_cons]; omega) rfl (by decide) ?_
+      exact ih (y :: acc) (by simp) (by simp only [List.length_cons] at h2 ⊢; omega) (by simpa using h)
+
+/-! ### 두 수의 비교 -/
+
+/-- 맨 위가 더 크면 통로로 보낸다. -/
+theorem cmp_bigH {x y : Int} (h1 : ¬ x ≤ y) {r P : List Int} {i : List Char}
+    (h : RH w q17 ⟨.A, y :: r, [], x :: P, i⟩ (y :: r).length out) :
+    RH w q1 ⟨.S, x :: y :: r, [x, y], P, i⟩ 2 out := by
+  refine CRun.tau (f := true) rfl stepC_cmp21 ?_
+  rw [if_neg h1]
+  refine CRun.tau (f := false) (t' := ⟨.S, x :: y :: r, [0], P, i⟩) (c' := 1) rfl rfl ?_
+  refine brFH rfl (Nat.le_refl _) ?_
+  tau; tau; tau; exact h
+
+/-- 맨 위가 더 작거나 같으면 두 수를 뒤집어 다시 비교한다. -/
+theorem cmp_smallH {x y z : Int} (h1 : x ≤ z) {r P : List Int} {i : List Char}
+    (h : RH w q1 ⟨.S, y :: x :: r, [y, x], P, i⟩ 2 out) :
+    RH w q1 ⟨.S, x :: y :: r, [x, z], P, i⟩ 2 out := by
+  refine CRun.tau (f := true) rfl stepC_cmp21 ?_
+  rw [if_pos h1]
+  refine CRun.tau (f := false) (t' := ⟨.S, x :: y :: r, [1], P, i⟩) (c' := 1) rfl rfl ?_
+  refine brTH (by decide) rfl (Nat.le_refl _) ?_
+  tau; tau; tau; tau; tau; tau; tau; tau; tau; exact h
+
+/-- 새 수 b (≠ 0) 를 지금까지의 최솟값 m 과 견주기 시작한다. -/
+theorem enterH {m b : Int} (hb : b ≠ 0) {r P : List Int} {i : List Char}
+    (h : RH w q1 ⟨.S, m :: b :: r, [m, b], P, i⟩ 2 out) :
+    RH w q17 ⟨.A, m :: b :: r, [], P, i⟩ (m :: b :: r).length out := by
+  tau; tau; tau
+  refine brTH hb rfl (show (1:Nat) ≤ r.length + 3 by omega) ?_
+  tau; tau; tau; tau; tau; tau; tau
+  exact h
+
+/-- 새 수가 0 이면 통로의 수를 모두 되돌리고 처음부터 다시 고른다. -/
+theorem restartH {m : Int} {r P : List Int} {i : List Char}
+    (h : RH w q15 ⟨.A, P.reverse ++ 0 :: m :: r, [], [], i⟩ (P.reverse ++ 0 :: m :: r).length out) :
+    RH w q17 ⟨.A, m :: 0 :: r, [], P, i⟩ (m :: 0 :: r).length out := by
+  have h' := backH P (0 :: m :: r) i h
+  tau; tau; tau
+  refine brFH rfl (show (1:Nat) ≤ r.length + 3 by omega) ?_
+  tau; tau; exact h'
+
+theorem stepH {m b : Int} (hne : m ≠ b) (hb : b ≠ 0) {r P : List Int} {i : List Char}
+    (h : RH w q17 ⟨.A, (if m ≤ b then m else b) :: r, [], (if m ≤ b then b else m) :: P, i⟩
+      ((if m ≤ b then m else b) :: r).length out) :
+    RH w q17 ⟨.A, m :: b :: r, [], P, i⟩ (m :: b :: r).length out := by
+  refine enterH hb ?_
+  by_cases hab : m ≤ b
+  · rw [if_pos hab, if_pos hab] at h
+    exact cmp_smallH hab (cmp_bigH (by omega) h)
+  · rw [if_neg hab, if_neg hab] at h
+    exact cmp_bigH hab h
+
+/-- 한 걸음에서 남는 수와 통로로 가는 수 -/
+theorem step_permH (m b : Int) (r : List Int) :
+    ((if m ≤ b then b else m) :: (if m ≤ b then m else b) :: r).Perm (m :: b :: r) := by
+  by_cases h : m ≤ b
+  · rw [if_pos h, if_pos h]; exact List.Perm.swap _ _ _
+  · rw [if_neg h, if_neg h]
+
+/-- 남은 수에 0 이 없으면 최솟값을 끝까지 고른다. -/
+theorem scanH : ∀ (r : List Int) (a : Int) (P : List Int), (a :: r).Nodup → (0 : Int) ∉ r →
+    ∃ m Q, (m :: Q).Perm (a :: r) ∧ (∀ x ∈ a :: r, m ≤ x) ∧
+      ∀ i out, RH w q19 ⟨.A, [m], [], Q ++ P, i⟩ 1 out →
+        RH w q17 ⟨.A, a :: r, [], P, i⟩ (a :: r).length out := by
+  intro r
+  induction r with
+  | nil =>
+    intro a P _ _
+    refine ⟨a, [], List.Perm.refl _, by simp, ?_⟩
+    intro i out h
+    refine CRun.tau (f := false) (t' := ⟨.A, [a], [], P, i⟩) (c' := 1) rfl rfl h
+  | cons b r ih =>
+    intro a P hn h0
+    have hne : a ≠ b := fun e => (List.nodup_cons.1 hn).1 (by simp [e])
+    have hb : b ≠ 0 := fun e => h0 (by simp [e])
+    have hp := step_permH a b r
+    have hn' := (hp.nodup_iff.2 hn)
+    obtain ⟨m, Q, h1, h2, h3⟩ := ih (if a ≤ b then a else b) ((if a ≤ b then b else a) :: P)
+      (List.nodup_cons.1 hn').2 (fun h => h0 (List.mem_cons_of_mem _ h))
+    refine ⟨m, Q ++ [if a ≤ b then b else a], ?_, ?_, ?_⟩
+    · have e : (m :: (Q ++ [if a ≤ b then b else a])).Perm ((if a ≤ b then b else a) :: (m :: Q)) := by
+        have := List.perm_append_comm (l₁ := m :: Q) (l₂ := [if a ≤ b then b else a])
+        simpa using this
+      exact e.trans ((List.Perm.cons _ h1).trans hp)
+    · intro x hx
+      have ha := h2 _ List.mem_cons_self
+      rcases List.mem_cons.1 hx with rfl | hx
+      · by_cases h : x ≤ b
+        · rw [if_pos h] at ha; exact ha
+        · rw [if_neg h] at ha; omega
+      · rcases List.mem_cons.1 hx with rfl | hx
+        · by_cases h : a ≤ x
+          · rw [if_pos h] at ha; omega
+          · rw [if_neg h] at ha; exact ha
+        · exact h2 x (List.mem_cons_of_mem _ hx)
+    · intro i out h
+      exact stepH hne hb (h3 i out (by simpa using h))
+
+/-- 0 을 만날 때까지 고르고, 0 을 만나면 처음부터 다시 시작한다. -/
+theorem scanZH : ∀ (r1 : List Int) (a : Int) (r2 P : List Int), (a :: (r1 ++ 0 :: r2)).Nodup →
+    ∃ m Q, (m :: Q).Perm (a :: r1) ∧
+      ∀ i out, RH w q15 ⟨.A, (Q ++ P).reverse ++ 0 :: m :: r2, [], [], i⟩
+          ((Q ++ P).reverse ++ 0 :: m :: r2).length out →
+        RH w q17 ⟨.A, a :: (r1 ++ 0 :: r2), [], P, i⟩ (a :: (r1 ++ 0 :: r2)).length out := by
+  intro r1
+  induction r1 with
+  | nil =>
+    intro a r2 P _
+    exact ⟨a, [], List.Perm.refl _, fun i out h => restartH h⟩
+  | cons b r1 ih =>
+    intro a r2 P hn
+    have hne : a ≠ b := fun e => (List.nodup_cons.1 hn).1 (by simp [e])
+    have hb : b ≠ 0 := fun e => (List.nodup_cons.1 (List.nodup_cons.1 hn).2).1 (by simp [e])
+    have hp := step_permH a b (r1 ++ 0 :: r2)
+    have hn' := (hp.nodup_iff.2 hn)
+    obtain ⟨m, Q, h1, h3⟩ := ih (if a ≤ b then a else b) r2 ((if a ≤ b then b else a) :: P)
+      (List.nodup_cons.1 hn').2
+    refine ⟨m, Q ++ [if a ≤ b then b else a], ?_, ?_⟩
+    · have e : (m :: (Q ++ [if a ≤ b then b else a])).Perm ((if a ≤ b then b else a) :: (m :: Q)) := by
+        have := List.perm_append_comm (l₁ := m :: Q) (l₂ := [if a ≤ b then b else a])
+        simpa using this
+      exact e.trans ((List.Perm.cons _ h1).trans (step_permH a b r1))
+    · intro i out h
+      exact stepH hne hb (h3 i out (by simpa using h))
+
+/-- 0 이 k 번째에 있을 때의 한 바퀴. 다시 시작할 때마다 0 이 한 칸 앞으로 온다. -/
+theorem passZH : ∀ (k : Nat) (pre post : List Int) (d : Int), pre.length = k → (pre ++ 0 :: post).Nodup →
+    ∃ m Q, (m :: Q).Perm (pre ++ 0 :: post) ∧ (∀ x ∈ pre ++ 0 :: post, m ≤ x) ∧
+      ∀ i out, RH w q19 ⟨.A, [m], [], Q ++ [d], i⟩ 1 out →
+        RH w q15 ⟨.A, d :: (pre ++ 0 :: post), [], [], i⟩ (d :: (pre ++ 0 :: post)).length out := by
+  intro k
+  induction k with
+  | zero =>
+    intro pre post d hk hn
+    have : pre = [] := List.length_eq_zero_iff.1 hk
+    subst this
+    obtain ⟨m, Q, h1, h2, h3⟩ := scanH (w := w) post 0 [d] hn (List.nodup_cons.1 hn).1
+    refine ⟨m, Q, h1, h2, fun i out h => ?_⟩
+    have h' := h3 i out h
+    tau; exact h'
+  | succ k ih =>
+    intro pre post d hk hn
+    cases pre with
+    | nil => cases hk
+    | cons a r1 =>
+      obtain ⟨m0, Q0, h1, h3⟩ := scanZH (w := w) r1 a post [d] hn
+      have hl : Q0.length = k := by
+        have := h1.length_eq
+        simp only [List.length_cons] at this hk; omega
+      have hp : (Q0.reverse ++ 0 :: m0 :: post).Perm ((a :: r1) ++ 0 :: post) := by
+        have e1 : (Q0.reverse ++ 0 :: m0 :: post).Perm (Q0 ++ 0 :: m0 :: post) :=
+          (List.reverse_perm Q0).append_right _
+        have e2 : (Q0 ++ 0 :: m0 :: post).Perm (m0 :: (Q0 ++ 0 :: post)) := by
+          have : (Q0 ++ 0 :: m0 :: post).Perm (Q0 ++ m0 :: 0 :: post) :=
+            List.Perm.append_left _ (List.Perm.swap _ _ _)
+          exact this.trans List.perm_middle
+        exact e1.trans (e2.trans (h1.append_right (0 :: post)))
+      obtain ⟨m, Q, g1, g2, g3⟩ := ih Q0.reverse (m0 :: post) d (by simpa using hl) (hp.nodup_iff.2 hn)
+      refine ⟨m, Q, g1.trans hp, fun x hx => g2 x (hp.mem_iff.2 hx), fun i out h => ?_⟩
+      have h' := h3 i out (by simpa using g3 i out h)
+      tau; exact h'
+
+theorem passH (L : List Int) (hL : L ≠ []) (d : Int) (hn : L.Nodup) :
+    ∃ m Q, (m :: Q).Perm L ∧ (∀ x ∈ L, m ≤ x) ∧
+      ∀ i out, RH w q19 ⟨.A, [m], [], Q ++ [d], i⟩ 1 out →
+        RH w q15 ⟨.A, d :: L, [], [], i⟩ (d :: L).length out := by
+  by_cases h0 : (0 : Int) ∈ L
+  · obtain ⟨pre, post, rfl⟩ := List.append_of_mem h0
+    exact passZH _ pre post d rfl hn
+  · cases L with
+    | nil => exact absurd rfl hL
+    | cons a r =>
+      obtain ⟨m, Q, h1, h2, h3⟩ := scanH (w := w) r a [d] hn
+        (fun h => h0 (List.mem_cons_of_mem _ h))
+      refine ⟨m, Q, h1, h2, fun i out h => ?_⟩
+      have h' := h3 i out h
+      tau; exact h'
+
+/-! ### 출력과 전체 -/
+
+theorem printH (hw : Small w) {m : Int} {P : List Int} {i : List Char}
+    (h : RH w q15 ⟨.A, P.reverse, [], [], i⟩ P.reverse.length out) :
+    RH w q19 ⟨.A, [m], [], P, i⟩ 1 (showInt m ++ '\n' :: out) := by
+  have h' := backH P [] i (by simpa using h)
+  have hadd : ∀ k, 2 ≤ k → stepC false w .add ⟨.A, [5, 5], [], P, i⟩ k
+      = some (true, [], ⟨.A, [10], [], P, i⟩, Op.count .add false k 1) := by
+    intro k hk; unfold stepC
+    rw [if_neg (by show ¬ k < 2; omega), if_neg (by show ¬ 2 < 2; omega)]
+    simp only [AOp.run, St.get]
+    rw [show w (5 + 5) = 10 from hw 10 (by omega) (by omega)]; rfl
+  · refine CRun.emit (f := true) (o := showInt m) rfl rfl ?_
+    tau; tau; tau; tau
+    refine CRun.tau (f := true) rfl (hadd _ (show (2:Nat) ≤ 2 by decide)) ?_
+    show CRun _ F21b w q23 _ _ (['\n'] ++ out)
+    refine CRun.emit (f := true) (o := ['\n']) rfl rfl ?_
+    tau
+    exact h'
+
+theorem main_loopH (hw : Small w) : ∀ (n : Nat) (L : List Int), L.length = n → L.Nodup → ∀ d i,
+    RH w q15 ⟨.A, d :: L, [], [], i⟩ (d :: L).length (text (sort L)) := by
+  intro n
+  induction n with
+  | zero =>
+    intro L hl _ d i
+    have : L = [] := List.length_eq_zero_iff.1 hl
+    subst this
+    tau; tau; tau; exact CRun.halt rfl rfl
+  | succ n ih =>
+    intro L hl hn d i
+    have hL : L ≠ [] := by intro e; subst e; cases hl
+    obtain ⟨m, Q, hp, hm, hr⟩ := passH (w := w) L hL d hn
+    refine hr i _ ?_
+    rw [sort_min hp hm, text_cons]
+    refine printH hw ?_
+    have hlen : Q.length = n := by
+      have := hp.length_eq
+      simp only [List.length_cons] at this; omega
+    have := ih Q.reverse (by simpa using hlen) ((List.reverse_perm Q).nodup_iff.2 (List.nodup_cons.1 (hp.nodup_iff.2 hn)).2) d i
+    simpa using this
+
+theorem code21b_run (hw : Small w) (xs : List Int) (h1 : 1 ≤ xs.length) (h2 : xs.length ≤ 1000) (hn : xs.Nodup) :
+    RH w q0 ⟨.A, [], [], [], inputText xs⟩ 0 (text (sort xs)) := by
+  refine startH (N := (xs.length : Int)) (rest := text xs) (parseNum_show (xs.length : Int) (text xs)) (by omega) ?_
+  refine phase_readH hw xs [] h1 h2 ?_
+  have := main_loopH hw _ (xs.reverse ++ []) rfl (by simpa using (List.reverse_perm xs).nodup_iff.2 hn) 0 []
+  rwa [sort_perm (l := xs.reverse ++ []) (l' := xs) (by simp)] at this
+
+/-- 코드 6 은 정답을 마지막 줄바꿈까지 정확히 출력하고 종료 코드 0 으로 끝난다. -/
+theorem code21b_exit (hw : Small w) {xs : List Int} (hv : Valid xs) :
+    ∃ n m', evalC false w (rows code21b) n start (mem0 xs) 0 = some (text (sort xs), m') ∧ m'.sto m'.sel = [] := by
+  obtain ⟨h1, h2, _, hn⟩ := hv
+  rw [mem0_conc]
+  exact impl_evalC code21b_impl (code21b_run hw xs h1 h2 hn) (fun _ => rfl) start 0 (by decide +kernel)
+
+theorem code21b_solves (hw : Small w) : Solves w code21b := by
+  intro xs hv
+  obtain ⟨n, m', h, _⟩ := code21b_exit hw hv
+  refine ⟨n, _, ?_, Or.inl rfl⟩
+  rw [← evalM_eval, ← evalC_false]
+  have : ((mem0 xs).sto (mem0 xs).sel).length = 0 := rfl
+  rw [this, h]; rfl
+
+theorem code21b_length : hangulCount code21b = 21 ∧ code21b.count '\n' = 4 ∧ code21b.length = 28 := by decide +kernel
+
+end Aheui
+
+
 /- ════════ 각 정리가 쓰는 공리 ════════ -/
 #print axioms Aheui.lower6
 #print axioms Aheui.lower7
@@ -7453,6 +7945,8 @@ end Aheui
 #print axioms Aheui.code22_solves
 #print axioms Aheui.code21_exit
 #print axioms Aheui.code21_solves
+#print axioms Aheui.code21b_exit
+#print axioms Aheui.code21b_solves
 #print axioms Aheui.flow_exact
 #print axioms Aheui.kinds_exact6
 #print axioms Aheui.kinds_exact7
