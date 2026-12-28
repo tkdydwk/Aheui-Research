@@ -8,7 +8,7 @@ import numpy as np
 
 HERE = Path(__file__).resolve().parent
 CHARTS = HERE.parent / "pack" / "charts"
-SEEDS = ["start_stack.txt", "start_bubble.txt", "start_stack.txt"]
+SEEDS = ["start_zoo.txt", "start_low.txt"]
 CHAIN, FOUND = 180, 20000
 lock, found, stat = threading.Lock(), {}, {}
 
