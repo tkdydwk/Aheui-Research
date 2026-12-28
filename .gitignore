@@ -6,3 +6,8 @@ __pycache__/
 search/pack/ladder_share
 search/pack/repair
 work_many/
+search/gpu/host
+search/gpu/libcpu.so
+search/gpu/*.bin
+search/gpu/o_*.txt
+search/gpu/seed_*.txt
