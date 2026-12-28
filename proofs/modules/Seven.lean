@@ -1,4 +1,4 @@
-import Div
+import Once
 /-! # 7자 풀이의 모양 (64비트) -/
 namespace Aheui
 
@@ -205,9 +205,7 @@ theorem seven_shape (W : Nice w) (h : Solves w src) (h7 : hangulCount src ≤ 7)
   · simp
   · exact absurd h (no_mul W.small W.four src (ok _ (by simp)))
   · simp
-  · exact absurd h (no_div W.small src (ok _ (by simp)))
-  · exact absurd h (no_modcmp W.small src (ok _ (by simp)))
-  · exact absurd h (no_modcmp W.small src (ok _ (by simp)))
+  all_goals exact absurd h (no_shrink W.small src (ok _ (by simp)))
 
 theorem seven_shape_64 (h : Solves wrap64 src) (h7 : hangulCount src ≤ 7) (hq : Uses src (.sel 21)) :
     ∃ o, (o = .add ∨ o = .sub) ∧
