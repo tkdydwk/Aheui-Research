@@ -7,8 +7,8 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 SHAPES = "4:2:4 4:3:4 4:4:4 4:5:4 5:1:3 5:2:3 5:3:3 5:4:3 5:5:3 4:1:4:1 4:2:4:1".split()
-POOLS = ["bubble.pool"] * 4 + ["other.pool", "solved21_boj.pool"]
-lock, found, note = threading.Lock(), {}, {}
+POOLS = ["stack.pool"] * 3 + ["bubble.pool"]
+lock, found, note, seeds = threading.Lock(), {}, {}, {p: set() for p in POOLS}
 
 
 def letters(p): return len(re.findall("[가-힣]", p))
@@ -23,6 +23,11 @@ def squeeze(p):
 def read(path):
     if not path.exists(): return []
     return [p.strip("\n") for p in path.read_text(encoding="utf-8", errors="ignore").split("\n\n") if p.strip()]
+
+
+def load_seeds():
+    """미리 찾아 둔 22자 배치"""
+    for pool in seeds: seeds[pool].update(read(HERE / "charts" / f"start_{pool[:-5]}.txt"))
 
 
 def save(path, programs): path.write_text("\n\n".join(programs) + "\n", encoding="utf-8")
@@ -44,12 +49,17 @@ def worker(k, work, end, unit, seed):
         turn += 1; s = rng.randrange(1, 10**6); d = work / f"{k}_{turn}"; d.mkdir(parents=True, exist_ok=True)
         left = lambda t: max(20, int(min(t, end - time.time())))
         pool = rng.choice(POOLS); note[k] = f"{turn}바퀴 사다리 {pool}"
-        run([HERE / "ladder_share", HERE / "charts" / pool, 22, 3, left(unit), s, 0.4, d / "a.txt", 25, 300, 150, *SHAPES], {"MAXB": "84"}, d / "a.log")
-        start = [p for p in read(d / "a.txt") if letters(p) <= 23]; keep(start)
+        run([HERE / "ladder_share", HERE / "charts" / pool, 22, 3, left(unit), s, 0.4, d / "a.txt", 25, 300, 150, *SHAPES], {"MAXB": "88", "CAL": "3", "EMAX": rng.choice(["20", "21", "21", "22"])}, d / "a.log")
+        mine = [p for p in read(d / "a.txt") if letters(p) <= 23]; keep(mine)
+        with lock:  # 22자 배치는 모든 코어가 함께 쓴다
+            seeds[pool].update(p for p in mine if letters(p) <= 22); start = sorted(seeds[pool])
+        if len(start) > 160: start = rng.sample(start, 160)
+        if len(start) < 20: start += rng.sample(mine, min(len(mine), 60))
         if not start: continue
-        start.sort(key=letters); save(d / "s.txt", start[:200]); note[k] = f"{turn}바퀴 고치기 ({len(start)}개에서)"
-        env = {"DMAX": "0", "KR": "9", "OB": "99", "WE": "3", "ET": "20", "WH": rng.choice(["0.3", "0.6", "1"]), "THI": "2"}
-        run([HERE / "repair", d / "s.txt", 3, left(unit * 2), s + 1, d / "b.txt", 90, 4, 0.4, 21], env, d / "b.log")
+        save(d / "s.txt", start); note[k] = f"{turn}바퀴 고치기 {pool} ({len(start)}개에서)"
+        env = {"DMAX": "0", "KR": "9", "OB": "99", "WE": rng.choice(["3", "4"]), "ET": rng.choice(["20", "21"]), "WH": rng.choice(["0.3", "0.6"]), "THI": rng.choice(["1.6", "2"])}
+        run([HERE / "repair", d / "s.txt", 3, left(unit * 2), s + 1, d / "b.txt", 90, 4.5, 0.4, 21], {**env, "DUMP": str(d / "b.pop")}, d / "b.log")
+        with lock: seeds[pool].update(p for p in read(d / "b.pop") if letters(p) <= 22)
         got = [p for p in read(d / "b.txt") if letters(p) <= 21]; keep(got)
         if not got: continue
         got.sort(key=lambda p: (letters(p), len(squeeze(p).encode()))); save(d / "t.txt", got[:120]); note[k] = f"{turn}바퀴 빈칸 줄이기"
@@ -70,7 +80,7 @@ def report(out, t0):
 def main():
     a = argparse.ArgumentParser(); a.add_argument("--hours", type=float, default=11.5); a.add_argument("--jobs", type=int, default=os.cpu_count())
     a.add_argument("--out", default="result.txt"); a.add_argument("--minutes", type=float, default=15); a.add_argument("--seed", type=int, default=int(time.time()) % 100000)
-    o = a.parse_args(); t0 = time.time(); end = t0 + o.hours * 3600; work = Path("work_many")
+    o = a.parse_args(); t0 = time.time(); end = t0 + o.hours * 3600; work = Path("work_many"); load_seeds()
     for f in ("ladder_share", "repair"):
         subprocess.run(["g++", "-O3", "-march=native", "-std=c++20", "-o", HERE / f, HERE / f"{f}.cpp"], check=True)
     print(f"코어 {o.jobs}개, {o.hours}시간, 시드 {o.seed}", flush=True)
