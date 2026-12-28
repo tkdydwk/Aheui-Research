@@ -21,6 +21,10 @@ g++ -O3 -march=native -std=c++20 -o hunt hunt.cpp
 | `density.cpp` | 격자 모양마다 배치가 나오는 빈도 재기 | 5.7 |
 | `all_orders.cpp` | 모든 순서로 시험하기 | 7 |
 | `ladder.cpp` | 사다리 점수로 코드 찾기 | 8 |
+| `shrink_stack.cpp` | ㄷ을 셋째 스택으로 쓰는 흐름도 줄이기 | 9.1 |
+| `shrink_essential.cpp` | 필수 글자 수를 줄이는 흐름도 떠돌기 | 9.2 |
+| `ladder_share.cpp` `layout_share.h` `shapes.h` | 겸용할 수 있는 짝만 고르는 사다리. 빈 줄도 쓴다 | 9.3 |
+| `repair.cpp` `layout_repair.h` | 다 놓은 배치를 고쳐 가며 코드 찾기 | 9.3 |
 | `probe.cpp` | 흐름도를 그대로 두고 배치만 거듭 찾기 | 8 |
 | `screen.cpp` | 흐름도 수만 개를 추리기 | |
 | `machine.h` `machine_step.h` | 흐름도를 빠르게 실행하는 기계 | |
@@ -39,4 +43,9 @@ g++ -O3 -march=native -std=c++20 -o hunt hunt.cpp
 | `start_21.pool.xz` | 첫 21자 코드를 찾은 탐색의 출발점 |
 | `solved21_spec.pool` | 명세대로 도는 기계에서 21자에 놓이는 흐름도 350가지 |
 | `ring.chart` `ring29.pool` | 큐를 돌리는 정렬의 처음 흐름도(노드 41개)와 줄인 것(29개) |
+| `designs/*.chart` | 새로 짠 알고리즘 18가지의 처음 흐름도 |
+| `nodes22.pool.xz` | 노드 22개짜리 흐름도 24,375가지 |
+| `essential18.pool.xz` | 필수 글자 수가 18이나 19인 흐름도 9,110가지 |
+| `start_21_boj.txt` | 백준 판 21자 코드를 찾은 탐색의 출발점. 22자 코드 413개 |
+| `solved21_boj.pool` | 백준 판 21자 코드 172,310개를 이루는 흐름도 32가지 |
 | `screened21.pool` | 21자 배치가 깊이 들어가는 흐름도 200가지. 여기서는 코드가 나오지 않았다 |

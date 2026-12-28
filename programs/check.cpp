@@ -18,7 +18,7 @@ int main(int argc, char** argv) {
     using namespace std;
     int count = argc > 1 ? atoi(argv[1]) : 300;
     struct Pair { string name; string (*solve)(istream&); bool both; };
-    for (auto& [name, solve, both] : {Pair{"sort23.aheui", s1::solve, false}, Pair{"sort23_boj.aheui", s2::solve, true}, Pair{"sort24_boj.aheui", s3::solve, true}, Pair{"sort22.aheui", s3::solve, true}, Pair{"sort21.aheui", s3::solve, false}}) {
+    for (auto& [name, solve, both] : {Pair{"sort23.aheui", s1::solve, false}, Pair{"sort23_boj.aheui", s2::solve, true}, Pair{"sort24_boj.aheui", s3::solve, true}, Pair{"sort22.aheui", s3::solve, true}, Pair{"sort21.aheui", s3::solve, false}, Pair{"sort21_boj.aheui", s2::solve, false}}) {
         string code = aheui::slurp(name); mt19937 rng(2750); long long compared = 0;
         vector<vector<int>> tests = {{5}, {0}, {-1000, 1000}, {0, 1}, {1, 0}, {3, 0, -3}};
         for (int t = 0; t < count; t++) {
