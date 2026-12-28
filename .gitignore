@@ -3,3 +3,6 @@ __pycache__/
 *.aheuic
 *.olean
 *.o
+search/pack/ladder_share
+search/pack/repair
+work_many/
