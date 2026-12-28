@@ -262,7 +262,7 @@ theorem SInv.step {t c o c'} (ho : ∀ k, OneStack t (fetch g k)) (I : SInv t c)
   obtain ⟨q, l, i⟩ := c
   obtain ⟨h1, h2, h3, h4, h5⟩ := I
   simp only at h1 h2 h3 h4 h5
-  have upv : ∀ v, VB v → VB (up q.s v q.p) := by intro v hv; unfold up; split; exact hv; exact h3
+  have upv : ∀ v, VB v → VB (upP q.s v q.p) := by intro v hv; unfold upP; split; exact hv; exact h3
   have tl : ∀ {a : Int} {l' : List Int}, l = a :: l' → VB a ∧ ∀ x ∈ l', VB x := by
     intro a l' e; subst e; exact ⟨h4 a (by simp), fun x hx => h4 x (by simp [hx])⟩
   have z : ∀ {p u}, act wrap64 (fetch g q.k) q.s q.p = .free p u → VB p → (∀ x ∈ u, VB x) → SInv t c' := by
@@ -344,7 +344,7 @@ theorem SInv.step {t c o c'} (ho : ∀ k, OneStack t (fetch g k)) (I : SInv t c)
       exact ⟨next_s h1, .inr ((ho q.k).1 j e), h3, by simp, h5⟩
   | mov j =>
     refine on (by rw [e]; rfl) (fun a ha => ⟨?_, ?_⟩)
-    · simp only [up]; split; exact ha; exact h3
+    · simp only [upP]; split; exact ha; exact h3
     · intro x hx
       by_cases hj : j = q.s
       · simp [hj] at hx; exact hx ▸ ha

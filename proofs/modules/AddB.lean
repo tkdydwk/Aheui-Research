@@ -291,7 +291,7 @@ theorem grow (hok : ∀ k, AddOp (fetch g k)) {M} (hU : Card (Up g) M) {k s l i}
       (∀ k s l i out s' l' i', V k s l i → vexec wrap64 (fetch g k) s l i = .ok true out s' l' i' → V (nx g k) s' l' i') →
       V k s l i → False := by
     intro V v0 v1 v2
-    have := trap hok V v0 v1 n k s l i hs v2 (fun t => by
+    have := add_trap hok V v0 v1 n k s l i hs v2 (fun t => by
         obtain ⟨_, t', h1, h2⟩ := all (m - a + t)
         rw [hlast, h2]; exact (hp (a+t') (by omega)).2.1) (by
         rcases hs with hs | hs

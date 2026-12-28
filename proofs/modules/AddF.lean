@@ -127,13 +127,13 @@ theorem twin {o s l i f out s1 l1 i1 l' i'} (ho : AddOp o) (hl : l'.length = l.l
     · exact ⟨_, _, _, rfl, li _ _ _ _ hl, by omega⟩
 
 /-- 읽는 동안의 상태가 지키는 것 -/
-structure Pos (g : List (List Char)) (k : Ctl) (s : Nat) (l : List Int) (i : List Char) : Prop where
+structure Posv (g : List (List Char)) (k : Ctl) (s : Nat) (l : List Int) (i : List Char) : Prop where
   pl : ∀ v ∈ l, P1 v
   pi : ∀ c ∈ i, P1 (c.toNat : Int)
   q : QA g k s l i
 
-theorem Pos.step (hok : ∀ k, AddOp (fetch g k)) {k s l i f out s' l' i'} (h : Pos g k s l i) (hi : i ≠ [])
-    (e : vexec wrap64 (fetch g k) s l i = .ok f out s' l' i') : Pos g (next g k f) s' l' i' := by
+theorem Posv.step (hok : ∀ k, AddOp (fetch g k)) {k s l i f out s' l' i'} (h : Posv g k s l i) (hi : i ≠ [])
+    (e : vexec wrap64 (fetch g k) s l i = .ok f out s' l' i') : Posv g (next g k f) s' l' i' := by
   obtain ⟨h1, h2⟩ := ex_val (Q := P1) (hok k) e h.pl h.pi (fun _ h => absurd h hi) (fun ha a b t hl2 => by
     have hv := h.q.add ha hi a b t hl2
     have ha' := h.pl a (by simp [hl2]); have hb' := h.pl b (by simp [hl2])
@@ -141,9 +141,9 @@ theorem Pos.step (hok : ∀ k, AddOp (fetch g k)) {k s l i f out s' l' i'} (h : 
   exact ⟨h1, h2, h.q.step e⟩
 
 /-- 더 긴 다른 입력도 같은 위치에 같은 큐 길이로 다다른다. -/
-theorem same_path (hok : ∀ k, AddOp (fetch g k)) {I J : List Char} (hI : Pos g start 0 [] I) (hJ : Pos g start 0 [] J) (hIJ : I.length ≤ J.length)
-    {k s l i} (h : Rch g I k s l i) : i ≠ [] → Pos g k s l i ∧
-      ∃ l' i', Rch g J k s l' i' ∧ Pos g k s l' i' ∧ l'.length = l.length ∧ i'.length + I.length = i.length + J.length := by
+theorem same_path (hok : ∀ k, AddOp (fetch g k)) {I J : List Char} (hI : Posv g start 0 [] I) (hJ : Posv g start 0 [] J) (hIJ : I.length ≤ J.length)
+    {k s l i} (h : Rch g I k s l i) : i ≠ [] → Posv g k s l i ∧
+      ∃ l' i', Rch g J k s l' i' ∧ Posv g k s l' i' ∧ l'.length = l.length ∧ i'.length + I.length = i.length + J.length := by
   induction h with
   | st => intro _; exact ⟨hI, [], J, .st, hJ, rfl, by omega⟩
   | go h hi e ih =>
@@ -200,7 +200,7 @@ theorem add_exit {N : Nat} (h : SolvesIn N wrap64 src) (h7 : hangulCount src ≤
     rcases fetch_uses src k with e1 | e1
     · rw [e] at e1; cases e1
     · rw [e] at e1; have := u _ e1; rcases ho with x | x <;> subst x <;> simp at this
-  have pos : ∀ xs, Valid xs → Pos (rows src) start 0 [] (inputText xs) := fun xs hv => ⟨by simp, input_pos xs, hq xs hv⟩
+  have pos : ∀ xs, Valid xs → Posv (rows src) start 0 [] (inputText xs) := fun xs hv => ⟨by simp, input_pos xs, hq xs hv⟩
   refine ⟨K, L, u, l0.length, budget_of np hG, fun xs hv hlen => ?_⟩
   obtain ⟨_, l, i, r1, r2, r3, r4⟩ := same_path S.ok (pos _ (valid_ba x 1000 (.inl rfl))) (pos xs hv) (by rw [len_inp]; exact hlen) hr hi
   have hi' : i ≠ [] := by

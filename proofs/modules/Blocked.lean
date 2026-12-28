@@ -128,7 +128,7 @@ theorem blocked3 {x y z xa xb yb yc yd zd : Int} (K1 : Trio w A x y xa xb yb) (K
     ∀ n na nb nc nd k P B i T Ta Tb Tc Td, veval w g n k 21 (P ++ x :: y :: z :: B) i = some T →
       veval w g na k 21 (P ++ xa :: y :: z :: B) i = some Ta → veval w g nb k 21 (P ++ xb :: yb :: z :: B) i = some Tb →
       veval w g nc k 21 (P ++ x :: yc :: z :: B) i = some Tc → veval w g nd k 21 (P ++ x :: yd :: zd :: B) i = some Td →
-      (T = Ta ∨ T = Tb ∨ T = Tc ∨ T = Td) ∨ (∃ c r ra rb rc rd, T = c :: r ∧ Ta = c :: ra ∧ Tb = c :: rb ∧ Tc = c :: rc ∧ Td = c :: rd) ∨
+      (T = Ta ∨ T = Tb ∨ T = Tc ∨ T = Td) ∨ (∃ p ∈ P, ∃ r, T = chr p :: r) ∨
       (∃ r ra rb, T = chr x :: r ∧ Ta = chr xa :: ra ∧ Tb = chr xb :: rb) ∨ (∃ r rc rd, T = chr y :: r ∧ Tc = chr yc :: rc ∧ Td = chr yd :: rd) := by
   intro n; induction n with
   | zero => intro na nb nc nd k P B i T Ta Tb Tc Td h; simp [veval] at h
@@ -141,10 +141,10 @@ theorem blocked3 {x y z xa xb yb yc yd zd : Int} (K1 : Trio w A x y xa xb yb) (K
       · exact .inl (.inr (.inl e))
       · exact .inr (.inr (.inl e))
     | cons p P =>
-    have go : ∀ {f P' B' i'}, (∀ u v s, vexec w (fetch g k) 21 (p :: P ++ u :: v :: s :: B) i = .ok f [] 21 (P' ++ u :: v :: s :: B') i') →
-        (T = Ta ∨ T = Tb ∨ T = Tc ∨ T = Td) ∨ (∃ c r ra rb rc rd, T = c :: r ∧ Ta = c :: ra ∧ Tb = c :: rb ∧ Tc = c :: rc ∧ Td = c :: rd) ∨
+    have go : ∀ {f P' B' i'}, (∀ u ∈ P', u ∈ p :: P) → (∀ u v s, vexec w (fetch g k) 21 (p :: P ++ u :: v :: s :: B) i = .ok f [] 21 (P' ++ u :: v :: s :: B') i') →
+        (T = Ta ∨ T = Tb ∨ T = Tc ∨ T = Td) ∨ (∃ u ∈ p :: P, ∃ r, T = chr u :: r) ∨
         (∃ r ra rb, T = chr x :: r ∧ Ta = chr xa :: ra ∧ Tb = chr xb :: rb) ∨ (∃ r rc rd, T = chr y :: r ∧ Tc = chr yc :: rc ∧ Td = chr yd :: rd) := by
-      intro f P' B' i' e
+      intro f P' B' i' hP e
       simp only [veval, e x y z] at h
       cases c : veval w g n (next g k f) 21 (P' ++ x :: y :: z :: B') i' with
       | none => rw [c] at h; cases h
@@ -155,27 +155,26 @@ theorem blocked3 {x y z xa xb yb yc yd zd : Int} (K1 : Trio w A x y xa xb yb) (K
         obtain ⟨_, Uc, cc, dc⟩ := vstep hc (e _ _ _)
         obtain ⟨_, Ud, cd, dd⟩ := vstep hd (e _ _ _)
         simp only [List.nil_append] at da db dc dd; subst da; subst db; subst dc; subst dd
-        exact ih _ _ _ _ _ _ _ _ _ _ _ _ _ c ca cb cc cd
+        rcases ih _ _ _ _ _ _ _ _ _ _ _ _ _ c ca cb cc cd with h | ⟨u, hu, h⟩ | h
+        · exact .inl h
+        · exact .inr (.inl ⟨u, hP u hu, h⟩)
+        · exact .inr (.inr h)
     rcases hok k with e | e | e | e | e | e | e | e | ⟨eA, e⟩
-    · exact go fun u v s => by rw [e]; rfl
+    · exact go (P' := p :: P) (fun _ h => h) fun u v s => by rw [e]; rfl
     · left; left
       cases na with
       | zero => simp [veval] at ha
       | succ na => simp only [veval, e, vexec] at h ha; cases h; cases ha; rfl
     · right; left
       obtain ⟨_, U, _, d⟩ := vstep h (by rw [e]; rfl)
-      obtain ⟨_, Ua, _, da⟩ := vstep ha (by rw [e]; rfl)
-      obtain ⟨_, Ub, _, db⟩ := vstep hb (by rw [e]; rfl)
-      obtain ⟨_, Uc, _, dc⟩ := vstep hc (by rw [e]; rfl)
-      obtain ⟨_, Ud, _, dd⟩ := vstep hd (by rw [e]; rfl)
-      exact ⟨chr p, U, Ua, Ub, Uc, Ud, d, da, db, dc, dd⟩
-    · exact go (P' := P) fun u v s => by rw [e]; rfl
-    · exact go (P' := P) fun u v s => by rw [e]; rfl
+      exact ⟨p, by simp, U, d⟩
+    · exact go (P' := P) (fun u h => by simp [h]) fun u v s => by rw [e]; rfl
+    · exact go (P' := P) (fun u h => by simp [h]) fun u v s => by rw [e]; rfl
     · cases i with
-      | nil => exact go (f := true) (P' := p :: P) (B' := B ++ [-1]) (i' := []) fun u v s => by rw [e]; simp [vexec, ins]
-      | cons c r => exact go (f := true) (P' := p :: P) (B' := B ++ [(c.toNat : Int)]) (i' := r) fun u v s => by rw [e]; simp [vexec, ins]
-    · exact go (P' := p :: p :: P) fun u v s => by rw [e]; rfl
-    · exact go (P' := p :: P) fun u v s => by rw [e]; rfl
+      | nil => exact go (f := true) (P' := p :: P) (B' := B ++ [-1]) (i' := []) (fun _ h => h) fun u v s => by rw [e]; simp [vexec, ins]
+      | cons c r => exact go (f := true) (P' := p :: P) (B' := B ++ [(c.toNat : Int)]) (i' := r) (fun _ h => h) fun u v s => by rw [e]; simp [vexec, ins]
+    · exact go (P' := p :: p :: P) (fun u h => by simpa using h) fun u v s => by rw [e]; rfl
+    · exact go (P' := p :: P) (fun _ h => h) fun u v s => by rw [e]; rfl
     · obtain ⟨f, hf⟩ := arith_bin (w := w) e
       rcases P with _ | ⟨q, P⟩
       · -- 바로 앞의 값 p 와 x 를 함께 쓴다: 이제 맨 앞이 y, 바로 뒤가 z
@@ -194,7 +193,7 @@ theorem blocked3 {x y z xa xb yb yc yd zd : Int} (K1 : Trio w A x y xa xb yb) (K
           · exact .inr (.inr (.inr e))
       · cases hv : f q p with
         | none => simp [veval, vexec_bin hf, vbin, hv] at h
-        | some v => exact go (f := true) (P' := P) (B' := B ++ [v]) (i' := i) fun u v' s => by rw [vexec_bin hf]; simp [vbin, hv, ins]
+        | some v => exact go (f := true) (P' := P) (B' := B ++ [v]) (i' := i) (fun u h => by simp [h]) fun u v' s => by rw [vexec_bin hf]; simp [vbin, hv, ins]
 
 /-- 갓 읽은 두 숫자 `56`, `66`, `67` 은 `타`·`나`·`라`·`자` 모두에서 조건을 지킨다. 넷을 섞어 써도 된다.
 저장할 때 0 과 1 이 그대로이기만 하면 된다(64비트, 무한 정밀도). -/

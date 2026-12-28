@@ -267,7 +267,7 @@ theorem ex_val {Q : Int → Prop} {o s l i f out s' l' i'} (ho : AddOp o) (h : v
 
 /-! ### 끝없이 도는 길 -/
 
-theorem trap (hok : ∀ k, AddOp (fetch g k)) (V : Ctl → Nat → List Int → List Char → Prop)
+theorem add_trap (hok : ∀ k, AddOp (fetch g k)) (V : Ctl → Nat → List Int → List Char → Prop)
     (h0 : ∀ k s l i t, V k s l i → fetch g k = .br → l ≠ 0 :: t)
     (hV : ∀ k s l i out s' l' i', V k s l i → vexec wrap64 (fetch g k) s l i = .ok true out s' l' i' → V (nx g k) s' l' i') :
     ∀ n k s l i, (s = 0 ∨ s = 21) → V k s l i → (∀ t, fetch g (it g k t) ≠ .halt) →

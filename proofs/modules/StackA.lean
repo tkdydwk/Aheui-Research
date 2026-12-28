@@ -26,13 +26,13 @@ def rchr : List Char → Option (Int × List Char)
   | [] => some (-1, [])
   | c :: r => some ((c.toNat : Int), r)
 
-def up (s : Nat) (v p : Int) : Int := if s = 27 then v else p
+def upP (s : Nat) (v p : Int) : Int := if s = 27 then v else p
 
 def act (w : Int → Int) (o : Op) (s : Nat) (p : Int) : Act :=
   match o with
   | .nop => .free p []
   | .halt => .halt
-  | .push n => .free (up s n p) [(n : Int)]
+  | .push n => .free (upP s n p) [(n : Int)]
   | .readNum => .rd parseNum
   | .readChr => .rd rchr
   | .sel j => if s = j then .free p [] else .reset j
@@ -41,7 +41,7 @@ def act (w : Int → Int) (o : Op) (s : Nat) (p : Int) : Act :=
   | .pop => .one fun _ => (true, [], p, [])
   | .br => .one fun a => (decide (a ≠ 0), [], p, [])
   | .dup => .one fun a => (true, [], p, [if s = 27 then p else a, a])
-  | .mov j => .one fun a => (true, [], up j a p, if j = s then [a] else [])
+  | .mov j => .one fun a => (true, [], upP j a p, if j = s then [a] else [])
   | .swap => .two fun a b => some [b, a]
   | o => match binFun w o with
     | none => .halt
@@ -59,7 +59,7 @@ def sstep (w : Int → Int) (g : List (List Char)) (c : Cfg) : SR :=
   | .halt => .halt
   | .rd r => match r c.i with
     | none => .stuck
-    | some (v, i) => .ok [] ⟨c.q.go g true c.q.s (up c.q.s v c.q.p), v :: c.l, i⟩
+    | some (v, i) => .ok [] ⟨c.q.go g true c.q.s (upP c.q.s v c.q.p), v :: c.l, i⟩
   | .free p u => .ok [] ⟨c.q.go g true c.q.s p, u ++ c.l, c.i⟩
   | .reset s => .ok [] ⟨c.q.go g true s c.q.p, [], c.i⟩
   | .one h => match c.l with
@@ -115,10 +115,10 @@ theorem exec_sview {w t g o m q l i} (ht : t ≠ 21) (hk : fetch g q.k = o) (ho 
   have hsame : ∀ f, SView t ⟨ms, st, la, inp⟩ (Md.go g ⟨k, ms, la⟩ f ms la) l inp := by
     intro f; exact ⟨rfl, rfl, h3, rfl, h5⟩
   have hpush : ∀ (v : Int) (i' : List Char),
-      SView t (Mem.push ⟨ms, st, la, i'⟩ ms v) (Md.go g ⟨k, ms, la⟩ true ms (up ms v la)) (v :: l) i' := by
+      SView t (Mem.push ⟨ms, st, la, i'⟩ ms v) (Md.go g ⟨k, ms, la⟩ true ms (upP ms v la)) (v :: l) i' := by
     intro v i'
-    have := key (v :: l) (Md.go g ⟨k, ms, la⟩ true ms (up ms v la)) (up ms v la) i' rfl rfl
-    simpa [Mem.push, Mem.set, ins, hs, h3, up] using this
+    have := key (v :: l) (Md.go g ⟨k, ms, la⟩ true ms (upP ms v la)) (upP ms v la) i' rfl rfl
+    simpa [Mem.push, Mem.set, ins, hs, h3, upP] using this
   have hbin : ∀ (f : Int → Int → Option Int), binFun w o = some f →
       match exec w o ⟨ms, st, la, inp⟩, sstep w g ⟨⟨k, ms, la⟩, l, inp⟩ with
       | .halt, .halt => True
@@ -193,7 +193,7 @@ theorem exec_sview {w t g o m q l i} (ht : t ≠ 21) (hk : fetch g q.k = o) (ho 
     | nil => exact ⟨rfl, rfl, hsame _⟩
     | cons a l =>
       refine ⟨rfl, rfl, rfl, ?_, ?_, rfl, .inr (by simp only [Md.go]; omega)⟩
-      · simp [Mem.push, Mem.set, Md.go, up]
+      · simp [Mem.push, Mem.set, Md.go, upP]
       · subst hms
         by_cases hj : j = 0
         · subst hj; simp [Mem.push, Mem.set, Md.go, ins]

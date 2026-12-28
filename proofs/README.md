@@ -11,4 +11,6 @@
 | `kinds_exact6` `kinds_exact7` | 필요한 명령 종류의 최솟값 |
 | `flow_exact` | 코드 1의 흐름도 안에서 25자가 최소 |
 
+64비트 하한의 증명은 `modules`에만 있고 합친 파일에는 넣지 않았다. 목록은 `docs/lower_bound_64bit.md` 8절에 있다. 마지막 파일은 `Seven7.lean`이고, 한글 7자 이하의 풀이가 있다면 `다`를 쓴다는 정리(`seven_uses_add`)가 들어 있다. 그 가운데 비행의 표 96개는 `modules/genflights.py`로, `타`의 탐색 조각 404개는 `modules/genwalk.py`로 만든 파일을 확인한다.
+
 `modules`에는 합치기 전의 파일과 합치는 스크립트 `merge.py`, 도중에 쓴 시험 파일이 들어 있다. `D3`–`D5`는 합친 파일에 넣지 않은 다른 23자 코드의 증명이다.
