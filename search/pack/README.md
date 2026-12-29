@@ -46,7 +46,9 @@ g++ -O3 -march=native -std=c++20 -o hunt hunt.cpp
 | `solved21_spec.pool` | 명세대로 도는 기계에서 21자에 놓이는 흐름도 350가지 |
 | `ring.chart` `ring29.pool` | 큐를 돌리는 정렬의 처음 흐름도(노드 41개)와 줄인 것(29개) |
 | `designs/*.chart` | 새로 짠 알고리즘 18가지와, `make_designs.py`가 부품을 조합해 만든 37가지의 처음 흐름도 |
-| `start_zoo.txt` `start_low.txt` | 여러 식구의 배치 906개와, 필수 글자 수가 19–20인 22자 배치 156개 |
+| `start_zoo.txt` `start_low.txt` | 여러 식구의 배치 906개와, 필수 글자 수가 19–20인 22자 배치 156개. 뒤의 것 가운데 백준 판에서 옳은 것은 46개다 |
+| `start_many.txt.xz` | 백준 판에서 옳은 것을 확인한 배치 11,414개(22–26자). GPU판의 출발점 |
+| `start_charts.pool.xz` | 명령 구성이 다른 묶음 350가지에서 고루 뽑은 흐름도 2,056가지. `fresh.cpp`가 쓴다 |
 | `nodes22.pool.xz` | 노드 22개짜리 흐름도 24,375가지 |
 | `essential18.pool.xz` | 필수 글자 수가 18이나 19인 흐름도 9,110가지 |
 | `start_21_boj.txt` | 백준 판 21자 코드를 찾은 탐색의 출발점. 22자 코드 413개 |
