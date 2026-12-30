@@ -42,30 +42,6 @@ theorem need_mover (h : Solves wrap64 src) (hc : hangulCount src ≤ 2^20) : ∃
   · obtain ⟨x, _, _, hx, _, ux, _⟩ := two_movers h hc hq
     exact ⟨x, hx, ux⟩
 
-/-- 꼭 필요한 명령 여섯 가지 -/
-theorem need_six (h : Solves wrap64 src) : ∃ r o, (r = .readNum ∨ r = .readChr) ∧ o ∈ arith ∧
-    [r, o, .halt, .printChr, .br, .dup].Nodup ∧ ∀ x ∈ [r, o, .halt, .printChr, .br, .dup], x ≠ .nop ∧ Uses src x := by
-  obtain ⟨o, ho, hu⟩ := need_arith h
-  have n := arith_ne ho
-  have mk : ∀ r : Op, (r = .readNum ∨ r = .readChr) → Uses src r → ∃ r o, (r = .readNum ∨ r = .readChr) ∧ o ∈ arith ∧
-    [r, o, .halt, .printChr, .br, .dup].Nodup ∧ ∀ x ∈ [r, o, .halt, .printChr, .br, .dup], x ≠ .nop ∧ Uses src x := by
-    intro r hr hru
-    refine ⟨r, o, hr, ho, ?_, ?_⟩
-    · have : r ≠ o := by rcases hr with e | e <;> subst e <;> intro e' <;> simp_all
-      rcases hr with e | e <;> subst e <;> simp_all
-    · intro x hx
-      simp only [List.mem_cons, List.not_mem_nil, or_false] at hx
-      rcases hx with e | e | e | e | e | e <;> subst e
-      · exact ⟨by rcases hr with e | e <;> subst e <;> decide, hru⟩
-      · exact ⟨n.1, hu⟩
-      · exact ⟨by decide, need_halt h⟩
-      · exact ⟨by decide, need_printChr h⟩
-      · exact ⟨by decide, need_br h⟩
-      · exact ⟨by decide, need_dup h⟩
-  rcases need_read h with e | e
-  · exact mk _ (.inl rfl) e
-  · exact mk _ (.inr rfl) e
-
 theorem not_mem_six {r o x : Op} (hr : r = .readNum ∨ r = .readChr) (ho : o ∈ arith) (hx : Mover x) :
     x ∉ [r, o, .halt, .printChr, .br, .dup] := by
   have n := mover_ne hx
@@ -90,7 +66,7 @@ theorem makers_list (h : Solves wrap64 src) (hr : ¬ Uses src .readChr) (hc : ha
     ∃ x a b, Mover x ∧ [x, a, b, .readNum, .halt, .printChr, .br, .dup].Nodup ∧ Maker a ∧ Maker b ∧
       ∀ y ∈ [x, a, b, .readNum, .halt, .printChr, .br, .dup], y ≠ .nop ∧ Uses src y := by
   obtain ⟨x, hx, ux⟩ := need_mover h hc
-  obtain ⟨a, b, hab, ma, mb, ua, ub⟩ := need_two_makers_w nice_wrap64 h hr
+  obtain ⟨a, b, hab, ma, mb, ua, ub⟩ := need_two_makers nice_wrap64 h hr
   have hN : Uses src .readNum := (need_read h).resolve_right hr
   have na := maker_ne ma
   have nb := maker_ne mb

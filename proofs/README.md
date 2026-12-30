@@ -11,6 +11,10 @@
 | `kinds_exact6` `kinds_exact7` | 필요한 명령 종류의 최솟값 |
 | `flow_exact` | 코드 1의 흐름도 안에서 25자가 최소 |
 
-64비트 하한의 증명은 `modules`에만 있고 합친 파일에는 넣지 않았다. 목록은 `docs/lower_bound_64bit.md` 8절에 있다. 마지막 파일은 `Seven7.lean`이고, 한글 7자 이하의 풀이가 있다면 `다`를 쓴다는 정리(`seven_uses_add`)가 들어 있다. 그 가운데 비행의 표 96개는 `modules/genflights.py`로, `타`의 탐색 조각 404개는 `modules/genwalk.py`로 만든 파일을 확인한다.
+64비트에서는 **모든 풀이의 한글이 8자 이상이다**(`lower8_all`). 걸음 수, 메모리, 배치, 넘침에 조건이 없다. 이 증명은 `modules`에만 있고 합친 파일에는 넣지 않았다. 목록과 설명은 `docs/lower_bound_64bit.md` 8절에 있다. 마지막 파일은 `Eight.lean`이다. `타`를 쓰는 코드를 없앤 `Seven7.lean`과 `다`를 쓰는 코드를 없앤 `LastTab.lean`을 합친다. 큰 표는 `gen*.py`가 만드는 파일로 확인한다. 한꺼번에 확인하려면 다음을 실행한다.
+
+```bash
+python3 modules/build.py -j 3 만들폴더
+```
 
 `modules`에는 합치기 전의 파일과 합치는 스크립트 `merge.py`, 도중에 쓴 시험 파일이 들어 있다. `D3`–`D5`는 합친 파일에 넣지 않은 다른 23자 코드의 증명이다.

@@ -127,7 +127,7 @@ theorem Card.inl {α : Type} {P : α → Prop} {N : Nat} (f : α → Nat) (h1 : 
 
 /-! ### 모순 -/
 
-theorem sh3 : ∀ i : Nat, i < 224 → (showInt (200 + (i : Int))).length = 3 ∧ ∀ c ∈ showInt (200 + (i : Int)), 1 ≤ c.toNat ∧ c.toNat ≤ 57 := by decide +kernel
+theorem digits3 : ∀ i : Nat, i < 224 → (showInt (200 + (i : Int))).length = 3 ∧ ∀ c ∈ showInt (200 + (i : Int)), 1 ≤ c.toNat ∧ c.toNat ≤ 57 := by decide +kernel
 theorem cod_nums : ∀ l : List Int, (∀ v ∈ l, 200 ≤ v ∧ v < 424) → (cod l).length = 4 * l.length ∧ ∀ a ∈ cod l, 1 ≤ a ∧ a ≤ 57 := by
   intro l; induction l with
   | nil => intro _; exact ⟨rfl, fun _ h => nomatch h⟩
@@ -136,7 +136,7 @@ theorem cod_nums : ∀ l : List Int, (∀ v ∈ l, 200 ≤ v ∧ v < 424) → (c
     obtain ⟨h1, h2⟩ := ih (fun x hx => h x (List.mem_cons_of_mem _ hx))
     obtain ⟨i, rfl⟩ : ∃ i : Nat, v = 200 + (i : Int) := ⟨(v - 200).toNat, by have := h v (List.mem_cons_self ..); omega⟩
     have hi := h _ (List.mem_cons_self ..)
-    obtain ⟨h3, h4⟩ := sh3 i (by omega)
+    obtain ⟨h3, h4⟩ := digits3 i (by omega)
     have e : cod ((200 + (i : Int)) :: l) = (showInt (200 + (i : Int))).map Char.toNat ++ 10 :: cod l := by
       unfold cod; rw [text_cons', List.map_append]; rfl
     rw [e]

@@ -289,6 +289,14 @@ theorem common_step {w o} (hd : o ≠ .dup) (h1 : o ≠ .readNum) (h2 : o ≠ .r
       | [] => exact .inr (.inr ⟨false, [], _, good_id s, fun m e1 e2 => by simp only [exec, e1, e2]; rfl⟩)
       | b :: l => exact .inr (.inr ⟨true, [], _, good_set s (b :: a :: l), fun m e1 e2 => by simp only [exec, e1, e2]⟩)
 
+/-- 하나라도 막히거나, 셋 다 값이 있거나 -/
+theorem all_some (f : K → Option Int) : (∃ k, f k = none) ∨ ∃ x : K → Int, ∀ k, f k = some (x k) := by
+  refine (Classical.em _).imp_right fun hs => Classical.axiomOfChoice (r := fun k x => f k = some x) fun k => ?_
+  show ∃ x, f k = some x
+  cases h : f k with
+  | none => exact absurd ⟨k, h⟩ hs
+  | some x => exact ⟨x, rfl⟩
+
 /-- 구멍이 있는 저장 공간을 다루는 경우 -/
 theorem hole_step {w o} (hd : o ≠ .dup) (h1 : o ≠ .readNum) (h2 : o ≠ .readChr) {ms : K → Mem} {s}
     (ho : Off s ms) (hsel : ∀ k, (ms k).sel = s) (hF : HList (fun k => (ms k).sto s)) :
@@ -296,6 +304,7 @@ theorem hole_step {w o} (hd : o ≠ .dup) (h1 : o ≠ .readNum) (h2 : o ≠ .rea
   obtain ⟨pre, post, v, hv⟩ := hF
   replace hv : ∀ k, (ms k).sto s = pre ++ v k :: post := hv
   have hh : Hole ms := ⟨s, ho, pre, post, v, hv⟩
+  have tl : ∀ p, Hole fun k => (ms k).set s (p ++ v k :: post) := fun p => ho.setH ⟨p, post, v, fun _ => rfl⟩
   cases hb : binFun w o with
   | some g =>
     have key : ∀ k, exec w o (ms k) = match pre ++ v k :: post with
@@ -314,29 +323,17 @@ theorem hole_step {w o} (hd : o ≠ .dup) (h1 : o ≠ .readNum) (h2 : o ≠ .rea
           (fun k => by simp only [key, List.cons_append, hg]) (.inl (ho.setH ?_))
         exact HList.ins ⟨p, post, v, fun _ => rfl⟩ s x
     | [a] =>
-      by_cases hs : ∃ k, g (v k) a = none
-      · obtain ⟨k, hk⟩ := hs
-        exact .stuck k (by simp only [key, List.cons_append, List.nil_append, hk])
-      · have : ∀ k, ∃ x, g (v k) a = some x := fun k => by
-          cases hg : g (v k) a with
-          | none => exact absurd ⟨k, hg⟩ hs
-          | some x => exact ⟨x, rfl⟩
-        obtain ⟨x, hx⟩ := Classical.axiomOfChoice this
-        exact .common true [] (fun k => (ms k).set s (ins s (x k) post))
+      rcases all_some fun k => g (v k) a with ⟨k, hk⟩ | ⟨x, hx⟩
+      · exact .stuck k (by simp only [key, List.cons_append, List.nil_append, hk])
+      · exact .common true [] (fun k => (ms k).set s (ins s (x k) post))
           (fun k => by simp only [key, List.cons_append, List.nil_append, hx]) (.inl (ho.setH (hlist_ins s x post)))
     | [] =>
       match post with
       | [] => exact .common false [] ms (fun k => by simp only [key, List.nil_append]) (.inl hh)
       | b :: l =>
-        by_cases hs : ∃ k, g b (v k) = none
-        · obtain ⟨k, hk⟩ := hs
-          exact .stuck k (by simp only [key, List.nil_append, hk])
-        · have : ∀ k, ∃ x, g b (v k) = some x := fun k => by
-            cases hg : g b (v k) with
-            | none => exact absurd ⟨k, hg⟩ hs
-            | some x => exact ⟨x, rfl⟩
-          obtain ⟨x, hx⟩ := Classical.axiomOfChoice this
-          exact .common true [] (fun k => (ms k).set s (ins s (x k) l))
+        rcases all_some fun k => g b (v k) with ⟨k, hk⟩ | ⟨x, hx⟩
+        · exact .stuck k (by simp only [key, List.nil_append, hk])
+        · exact .common true [] (fun k => (ms k).set s (ins s (x k) l))
             (fun k => by simp only [key, List.nil_append, hx]) (.inl (ho.setH (hlist_ins s x l)))
   | none =>
     cases o <;> simp [binFun] at hb
@@ -375,33 +372,29 @@ theorem hole_step {w o} (hd : o ≠ .dup) (h1 : o ≠ .readNum) (h2 : o ≠ .rea
       exact .test (fun k => decide (v k ≠ 0)) (fun k => (ms k).set s post)
         (fun k => by simp only [exec, hsel k, hv k, List.nil_append]) (ho.set post)
     case br.refine_2 =>
-      exact .common (decide (a ≠ 0)) [] (fun k => (ms k).set s (p ++ v k :: post))
-        (fun k => by simp only [exec, hsel k, hv k, List.cons_append]) (.inl (ho.setH ⟨p, post, v, fun _ => rfl⟩))
+      exact .common (decide (a ≠ 0)) [] _ (fun k => by simp only [exec, hsel k, hv k, List.cons_append]) (.inl (tl p))
     case pop.refine_1 =>
       exact .test (fun _ => true) (fun k => (ms k).set s post)
         (fun k => by simp only [exec, hsel k, hv k, List.nil_append]) (ho.set post)
     case pop.refine_2 =>
-      exact .common true [] (fun k => (ms k).set s (p ++ v k :: post))
-        (fun k => by simp only [exec, hsel k, hv k, List.cons_append]) (.inl (ho.setH ⟨p, post, v, fun _ => rfl⟩))
+      exact .common true [] _ (fun k => by simp only [exec, hsel k, hv k, List.cons_append]) (.inl (tl p))
     case printNum.refine_1 =>
       exact .print (fun k => showInt (v k)) (fun k => (ms k).set s post)
         (fun k => by simp only [exec, hsel k, hv k, List.nil_append]) (.inl fun k => nl_showInt _) (ho.set post)
     case printNum.refine_2 =>
-      exact .common true (showInt a) (fun k => (ms k).set s (p ++ v k :: post))
-        (fun k => by simp only [exec, hsel k, hv k, List.cons_append]) (.inl (ho.setH ⟨p, post, v, fun _ => rfl⟩))
+      exact .common true (showInt a) _ (fun k => by simp only [exec, hsel k, hv k, List.cons_append]) (.inl (tl p))
     case printChr.refine_1 =>
       exact .print (fun k => [chr (v k)]) (fun k => (ms k).set s post)
         (fun k => by simp only [exec, hsel k, hv k, List.nil_append]) (.inr fun k => rfl) (ho.set post)
     case printChr.refine_2 =>
-      exact .common true [chr a] (fun k => (ms k).set s (p ++ v k :: post))
-        (fun k => by simp only [exec, hsel k, hv k, List.cons_append]) (.inl (ho.setH ⟨p, post, v, fun _ => rfl⟩))
+      exact .common true [chr a] _ (fun k => by simp only [exec, hsel k, hv k, List.cons_append]) (.inl (tl p))
     case mov.refine_1 i =>
       exact .common true [] (fun k => ((ms k).set s post).push i (v k))
         (fun k => by simp only [exec, hsel k, hv k, List.nil_append]) (.inl ((ho.set post).pushH i v))
     case mov.refine_2 i =>
       exact .common true [] (fun k => ((ms k).set s (p ++ v k :: post)).push i a)
         (fun k => by simp only [exec, hsel k, hv k, List.cons_append])
-        (.inl (Hole.push (ho.setH ⟨p, post, v, fun _ => rfl⟩) i a))
+        (.inl ((tl p).push i a))
 
 theorem step3_common {w o} (hd : o ≠ .dup) (h1 : o ≠ .readNum) (h2 : o ≠ .readChr) {ms : K → Mem} {s L}
     (hsel : ∀ k, (ms k).sel = s) (hL : ∀ k, (ms k).sto s = L)

@@ -140,22 +140,8 @@ theorem exec_sview {w t g o m q l i} (ht : t ≠ 21) (hk : fetch g q.k = o) (ho 
   cases o with
   | nop => simp only [exec, sstep, hk, act]; exact ⟨trivial, rfl, hsame _⟩
   | halt => simp only [exec, sstep, hk, act]
-  | add => exact hbin _ rfl
-  | mul => exact hbin _ rfl
-  | sub => exact hbin _ rfl
-  | div => exact hbin _ rfl
-  | mod => exact hbin _ rfl
-  | cmp => exact hbin _ rfl
-  | br => simp only [exec, sstep, hk, act, h3]; cases l with
-    | nil => exact ⟨rfl, rfl, hsame _⟩
-    | cons a l => exact ⟨rfl, rfl, hpop _ _⟩
-  | pop => simp only [exec, sstep, hk, act, h3]; cases l with
-    | nil => exact ⟨rfl, rfl, hsame _⟩
-    | cons a l => exact ⟨rfl, rfl, hpop _ _⟩
-  | printNum => simp only [exec, sstep, hk, act, h3]; cases l with
-    | nil => exact ⟨rfl, rfl, hsame _⟩
-    | cons a l => exact ⟨rfl, rfl, hpop _ _⟩
-  | printChr => simp only [exec, sstep, hk, act, h3]; cases l with
+  | add | mul | sub | div | mod | cmp => exact hbin _ rfl
+  | br | pop | printNum | printChr | dup => simp only [exec, sstep, hk, act, h3]; cases l with
     | nil => exact ⟨rfl, rfl, hsame _⟩
     | cons a l => exact ⟨rfl, rfl, hpop _ _⟩
   | push n => simp only [exec, sstep, hk, act]; exact ⟨trivial, rfl, hpush _ _⟩
@@ -169,9 +155,6 @@ theorem exec_sview {w t g o m q l i} (ht : t ≠ 21) (hk : fetch g q.k = o) (ho 
     cases inp with
     | nil => exact ⟨rfl, rfl, hpush _ _⟩
     | cons c r => exact ⟨rfl, rfl, hpush _ _⟩
-  | dup => simp only [exec, sstep, hk, act, h3]; cases l with
-    | nil => exact ⟨rfl, rfl, hsame _⟩
-    | cons a l => exact ⟨rfl, rfl, hpop _ _⟩
   | swap => simp only [exec, sstep, hk, act, h3]; rcases l with _ | ⟨a, _ | ⟨b, l⟩⟩
             · exact ⟨rfl, rfl, hsame _⟩
             · exact ⟨rfl, rfl, hsame _⟩

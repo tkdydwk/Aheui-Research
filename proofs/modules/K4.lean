@@ -439,7 +439,7 @@ theorem kinds_lower6 {src : List Char} (h : Solves w src) {K : List Op} (hK : Us
 
 theorem kinds_lower7 {src : List Char} (h : Solves id src) (hr : ¬ Uses src .readChr) {K : List Op}
     (hK : UsesOnly src K) : 7 ≤ K.length := by
-  obtain ⟨a, b, hab, ha, hb, ua, ub⟩ := need_two_makers h hr
+  obtain ⟨a, b, hab, ha, hb, ua, ub⟩ := need_two_makers nice_id h hr
   have na := maker_ne ha; have nb := maker_ne hb
   have hread : Uses src .readNum := (need_read h).resolve_right hr
   refine only_length (L := [a, b, .readNum, .halt, .printChr, .br, .dup]) hK ?_ ?_

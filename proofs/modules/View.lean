@@ -102,21 +102,13 @@ theorem exec_view {w A o m s l i} (ho : Okay A o) (h : View m s l i) :
     Sim (exec w o m) (vexec w o s l i) := by
   have hs : m.sto m.sel = l := by rw [h.sel]; exact h.sto
   have h27 : m.sel ≠ 27 := by rw [h.sel]; rcases h.q with ⟨e, _⟩ | e <;> omega
+  have go : ∀ l', View (m.set m.sel l') s l' i := fun l' => by rw [h.sel]; exact view_set h l'
   rcases ho with e | e | e | e | e | e | e | e | ⟨_, e⟩
   · subst e; exact ⟨rfl, rfl, h⟩
   · subst e; trivial
-  · subst e; simp only [exec, vexec, hs]
-    cases l with
-    | nil => exact ⟨rfl, rfl, h⟩
-    | cons a t => refine ⟨rfl, rfl, ?_⟩; rw [h.sel]; exact view_set h t
-  · subst e; simp only [exec, vexec, hs]
-    cases l with
-    | nil => exact ⟨rfl, rfl, h⟩
-    | cons a t => refine ⟨rfl, rfl, ?_⟩; rw [h.sel]; exact view_set h t
-  · subst e; simp only [exec, vexec, hs]
-    cases l with
-    | nil => exact ⟨rfl, rfl, h⟩
-    | cons a t => refine ⟨rfl, rfl, ?_⟩; rw [h.sel]; exact view_set h t
+  · subst e; simp only [exec, vexec, hs]; cases l <;> first | exact ⟨rfl, rfl, h⟩ | exact ⟨rfl, rfl, go _⟩
+  · subst e; simp only [exec, vexec, hs]; cases l <;> first | exact ⟨rfl, rfl, h⟩ | exact ⟨rfl, rfl, go _⟩
+  · subst e; simp only [exec, vexec, hs]; cases l <;> first | exact ⟨rfl, rfl, h⟩ | exact ⟨rfl, rfl, go _⟩
   · subst e; simp only [exec, vexec, h.inp]
     cases i with
     | nil => refine ⟨rfl, rfl, ?_⟩; rw [h.sel]; exact view_push h _
@@ -125,10 +117,7 @@ theorem exec_view {w A o m s l i} (ho : Okay A o) (h : View m s l i) :
       have h' : View { m with inp := r } s l r := ⟨h.sel, h.sto, rfl, h.q⟩
       have hp := view_push h' (c.toNat : Int)
       rw [← h.sel] at hp ⊢; exact hp
-  · subst e; simp only [exec, vexec, hs]
-    cases l with
-    | nil => exact ⟨rfl, rfl, h⟩
-    | cons a t => refine ⟨rfl, rfl, ?_⟩; simp only [h27, if_false]; rw [h.sel]; exact view_set h _
+  · subst e; simp only [exec, vexec, hs, h27, if_false]; cases l <;> first | exact ⟨rfl, rfl, h⟩ | exact ⟨rfl, rfl, go _⟩
   · subst e; simp only [exec, vexec]
     refine ⟨rfl, rfl, rfl, ?_, h.inp, .inr rfl⟩
     rcases h.q with ⟨e1, e2⟩ | e1

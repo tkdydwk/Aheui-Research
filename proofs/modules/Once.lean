@@ -450,24 +450,16 @@ theorem look_mul (hw : ∀ v, -1000 ≤ v → v ≤ 1000 → w v = v) (h4 : ∀ 
   simp only [Tg]
   refine ⟨fun h1 h2 => .inl (ev (by omega) (by omega)), fun h1 h2 => ?_, fun h1 h2 => ?_, fun h1 h2 => ?_,
     fun h1 h2 => .inl (ev (by omega) (by omega)), fun h1 h2 => ?_, fun h1 h2 => .inl (.inl (ev (by omega) (by omega)))⟩
-  · by_cases h : 4 ∣ b
-    · exact .inl (l4 h)
-    by_cases h' : 4 ∣ a
-    · exact .inl (r4 h')
-    by_cases ha : a = 1 ∨ a = -1
-    · have := one b (by omega) (by omega) ha rfl; omega
-    by_cases hb : b = 1 ∨ b = -1
-    · have := one' a (by omega) (by omega) hb rfl; omega
-    · exact .inl (ev (by omega) (by omega))
-  · by_cases h : 4 ∣ b
-    · exact .inl (l4 h)
-    by_cases h' : 4 ∣ a
-    · exact .inl (r4 h')
-    by_cases ha : a = 1 ∨ a = -1
-    · have := one b (by omega) (by omega) ha rfl; omega
-    by_cases hb : b = 1 ∨ b = -1
-    · have := one' a (by omega) (by omega) hb rfl; omega
-    · exact .inl (ev (by omega) (by omega))
+  iterate 2  -- D 끼리, Z 끼리 곱하는 두 목표는 증명이 같다
+    · by_cases h : 4 ∣ b
+      · exact .inl (l4 h)
+      by_cases h' : 4 ∣ a
+      · exact .inl (r4 h')
+      by_cases ha : a = 1 ∨ a = -1
+      · have := one b (by omega) (by omega) ha rfl; omega
+      by_cases hb : b = 1 ∨ b = -1
+      · have := one' a (by omega) (by omega) hb rfl; omega
+      · exact .inl (ev (by omega) (by omega))
   · have := ev (by omega) (by omega); exact ⟨.inl this, .inl this⟩
   · by_cases ha : a = 1 ∨ a = -1
     · have := one b (by omega) (by omega) ha rfl; omega

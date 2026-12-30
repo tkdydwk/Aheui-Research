@@ -1,6 +1,6 @@
 # `다` 코드가 긴 입력을 읽는 동안 도는 순환
 
-`docs/lower_bound_64bit.md` 8절의 "`다`가 남은 경우"에 쓴 계산이다. .NET 10 SDK만 있으면 된다. **증명이 아니라 점검이다.**
+`docs/lower_bound_64bit.md` 8절의 `다` 부분을 처음 스케치할 때 쓴 계산이다. 지금의 Lean 증명은 이 결과를 쓰지 않는다. .NET 10 SDK만 있으면 된다. **증명이 아니라 점검이다.**
 
 ```
 dotnet build -c Release -o bin/out
