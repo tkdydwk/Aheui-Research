@@ -325,49 +325,27 @@ theorem okc_txt {z : List Nat} {R : List Char} (hz : Ch z) (h : (z.all fun a => 
     exact ⟨h4.symm ▸ h3, h4.symm ▸ h1⟩
   · exact hR ch h'
 
-/-- 확인한 두 큐는 나란하다 -/
+/-- 확인한 두 큐는 나란하다. 커널이 `val` 의 2^64 을 펼치지 않도록 f 로 둔다. -/
 theorem twin_of' (f : Nat → Int) (hf : ∀ {M x y}, mtN M x y = true → Mt M (f x) (f y)) {M h' r : Nat} {q q' : List Nat} (h5 : 1 ≤ h') (g3 : h' + r ≤ q.length) (g4 : q.take h' = List.replicate h' (q.getD 0 0)) (g5 : q'.take h' = List.replicate h' (q'.getD 0 0))
     (g6 : mtL M (q.length - r) q q' = true) : ∃ v L R, TwZ false M false v L R ∧ q.map f = (twq h' v L R).map Prod.fst ∧ q'.map f = (twq h' v L R).map Prod.snd := by
-  obtain ⟨P, e1, e2, e3, e4⟩ := mtL_spec g6
-  have hPl : P.length = q.length := by rw [← e1]; simp
-  -- 나란한 두 큐를 세 토막으로 나눈다
-  have f2 : ∀ (l : List (Nat × Nat)), (l.map fun x => (f x.1, f x.2)).map Prod.fst = (l.map Prod.fst).map f := by intro l; simp
-  have f3 : ∀ (l : List (Nat × Nat)), (l.map fun x => (f x.1, f x.2)).map Prod.snd = (l.map Prod.snd).map f := by intro l; simp
-  let v0 : Int × Int := (f (q.getD 0 0), f (q'.getD 0 0))
-  let L0 : List (Int × Int) := ((P.take (q.length - r)).drop h').map fun x => (f x.1, f x.2)
-  let R0 : List (Int × Int) := (P.drop (q.length - r)).map fun x => (f x.1, f x.2)
-  have spl : P = P.take h' ++ ((P.take (q.length - r)).drop h' ++ P.drop (q.length - r)) := by
-    rw [← List.append_assoc]
-    have : P.take h' = (P.take (q.length - r)).take h' := by rw [List.take_take]; congr 1; omega
-    rw [this, List.take_append_drop, List.take_append_drop]
-  have k1 : q = (P.take h').map Prod.fst ++ (((P.take (q.length - r)).drop h').map Prod.fst ++ (P.drop (q.length - r)).map Prod.fst) := by
-    have := congrArg (List.map Prod.fst) spl; rw [e1, List.map_append, List.map_append] at this; exact this
-  have k2 : q' = (P.take h').map Prod.snd ++ (((P.take (q.length - r)).drop h').map Prod.snd ++ (P.drop (q.length - r)).map Prod.snd) := by
-    have := congrArg (List.map Prod.snd) spl; rw [e2, List.map_append, List.map_append] at this; exact this
-  have k3 : (P.take h').map Prod.fst = q.take h' := by rw [List.map_take, e1]
-  have k4 : (P.take h').map Prod.snd = q'.take h' := by rw [List.map_take, e2]
-  have q1 : q.map f = (twq h' v0 L0 R0).map Prod.fst := by
-    refine (congrArg (List.map f) k1).trans ?_
+  obtain ⟨P, rfl, rfl, e3, e4⟩ := mtL_spec g6
+  generalize hn : (P.map Prod.fst).length - r = n at e3 e4
+  generalize (P.map Prod.fst).getD 0 0 = a at g4
+  generalize (P.map Prod.snd).getD 0 0 = b at g5
+  rw [List.length_map] at g3 hn
+  let φ : Nat × Nat → Int × Int := fun x => (f x.1, f x.2)
+  -- 앞의 h' 벌은 모두 같은 짝이다
+  have hd : (P.take n).take h' = List.replicate h' (a, b) := by
+    rw [List.take_take, Nat.min_eq_left (by omega)]
+    refine List.eq_replicate_iff.2 ⟨by simp; omega, fun x hx => Prod.ext (List.eq_of_mem_replicate (n := h') ?_) (List.eq_of_mem_replicate (n := h') ?_)⟩
+    · rw [← g4, ← List.map_take]; exact List.mem_map.2 ⟨x, hx, rfl⟩
+    · rw [← g5, ← List.map_take]; exact List.mem_map.2 ⟨x, hx, rfl⟩
+  have spl : P.map φ = twq h' (f a, f b) (((P.take n).drop h').map φ) ((P.drop n).map φ) := by
     unfold twq
-    rw [k3, g4, List.map_append, List.map_append, List.map_append, List.map_append, f2, f2, List.map_replicate, List.map_replicate]
-  have q2 : q'.map f = (twq h' v0 L0 R0).map Prod.snd := by
-    refine (congrArg (List.map f) k2).trans ?_
-    unfold twq
-    rw [k4, g5, List.map_append, List.map_append, List.map_append, List.map_append, f3, f3, List.map_replicate, List.map_replicate]
-  have hTw : TwZ false M false v0 L0 R0 := by
-    refine ⟨?_, fun x hx => .inr ?_, fun x hx => .inr ?_⟩
-    · obtain ⟨y, hy1, hy2⟩ : ∃ y ∈ P.take (q.length - r), y = (q.getD 0 0, q'.getD 0 0) := by
-        cases P with
-        | nil => simp at hPl; omega
-        | cons y P =>
-          refine ⟨y, ?_, ?_⟩
-          · obtain ⟨k, hk⟩ : ∃ k, q.length - r = k + 1 := ⟨q.length - r - 1, by omega⟩
-            rw [hk, List.take_succ_cons]; exact List.mem_cons_self ..
-          · rw [← e1, ← e2]; rfl
-      rw [hy2] at hy1; exact hf (e3 _ hy1)
-    · obtain ⟨y, hy, rfl⟩ := List.mem_map.1 hx; exact hf (e3 y (List.mem_of_mem_drop hy))
-    · obtain ⟨y, hy, rfl⟩ := List.mem_map.1 hx; exact hf (e4 y hy)
-  exact ⟨v0, L0, R0, hTw, q1, q2⟩
+    rw [← List.map_append, show List.replicate h' (f a, f b) = (List.replicate h' (a, b)).map φ by rw [List.map_replicate], ← hd, ← List.map_append, ← List.append_assoc, List.take_append_drop, List.take_append_drop]
+  refine ⟨(f a, f b), _, _, ⟨hf (e3 (a, b) (List.mem_of_mem_take (i := h') (by rw [hd]; exact List.mem_replicate.2 ⟨by omega, rfl⟩))), fun x hx => .inr ?_, fun x hx => .inr ?_⟩, by rw [← spl]; simp [φ], by rw [← spl]; simp [φ]⟩
+  · obtain ⟨y, hy, rfl⟩ := List.mem_map.1 hx; exact hf (e3 y (List.mem_of_mem_drop hy))
+  · obtain ⟨y, hy, rfl⟩ := List.mem_map.1 hx; exact hf (e4 y hy)
 
 theorem twin_of {M h' r : Nat} {q q' : List Nat} (h5 : 1 ≤ h') (g3 : h' + r ≤ q.length) (g4 : q.take h' = List.replicate h' (q.getD 0 0)) (g5 : q'.take h' = List.replicate h' (q'.getD 0 0))
     (g6 : mtL M (q.length - r) q q' = true) : ∃ v L R, TwZ false M false v L R ∧ q.map val = (twq h' v L R).map Prod.fst ∧ q'.map val = (twq h' v L R).map Prod.snd :=

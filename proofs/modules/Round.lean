@@ -80,22 +80,18 @@ theorem scan_ok {tb : Nat → Nat → Bool} {l cs p} (hB : Bk W p0 l cs p) : ∀
         rcases List.mem_cons.1 hx with rfl | hx
         · simpa using e
         · exact h1 rfl x hx
-    have g2 : (bif' a true (bif' (Nat.beq p.c 2) f false)) = false → ∀ x ∈ fl (p.c :: w) (lnL cs 0), x.1 = 2 → x.2 = false := fun e x hx hc => by
+    have go : ∀ (n : Nat) {a : Bool}, (a = false → ∀ x ∈ fl w (lnL (cs ++ [p.c]) 0), x.1 = n → x.2 = false) → (bif' a true (bif' (Nat.beq p.c n) f false)) = false →
+        ∀ x ∈ fl (p.c :: w) (lnL cs 0), x.1 = n → x.2 = false := fun n {a} h e x hx hc => by
       rw [hl] at hx
       cases a with
       | true => cases e
       | false =>
         rcases List.mem_cons.1 hx with rfl | hx
-        · simp only at hc; rw [hc] at e; exact e
-        · exact h2 rfl x hx hc
-    have g3 : (bif' b true (bif' (Nat.beq p.c 0) f false)) = false → ∀ x ∈ fl (p.c :: w) (lnL cs 0), x.1 = 0 → x.2 = false := fun e x hx hc => by
-      rw [hl] at hx
-      cases b with
-      | true => cases e
-      | false =>
-        rcases List.mem_cons.1 hx with rfl | hx
-        · simp only at hc; rw [hc] at e; exact e
-        · exact h3 rfl x hx hc
+        · have hc : p.c = n := hc
+          rw [hc, Nat.beq_refl] at e; exact e
+        · exact h rfl x hx hc
+    have g2 := go 2 h2
+    have g3 := go 0 h3
     rw [he]
     generalize hc : (bif' (Nat.beq (ky p) (ky q)) (bif' (Nat.beq (lnL cs 0) (lnL (cs ++ p.c :: w) 0)) true (bif' (Nat.ble (lnL cs 0) (lnL (cs ++ p.c :: w) 0)) (bif' (bif' uf true (!f)) false true) false)) false) = C at h
     cases C with

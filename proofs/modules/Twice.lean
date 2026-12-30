@@ -8,6 +8,10 @@ namespace Aheui
 variable {g : List (List Char)}
 
 theorem Rp_succ {α : Type} (m) (v : List α) : Rp (m+1) v = v ++ Rp m v := by unfold Rp; rw [List.replicate_succ]; rfl
+theorem Rp_snoc {α : Type _} (t : Nat) (l : List α) : Rp (t+1) l = Rp t l ++ l := by
+  induction t with
+  | zero => simp [Rp]
+  | succ t ih => rw [Rp_succ, ih, ← List.append_assoc, ← Rp_succ, ih]
 theorem Rp_len {α : Type} {v : List α} (h : v ≠ []) : ∀ m, m ≤ (Rp m v).length := by
   intro m; induction m with
   | zero => exact Nat.zero_le _

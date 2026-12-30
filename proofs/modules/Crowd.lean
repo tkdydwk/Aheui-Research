@@ -289,11 +289,7 @@ theorem crowd_false {G : Tile .add g} {V p0 p u v} {pfx o : List Char} (hL : Lp 
             rw [str_app, List.getLast?_append, List.getLast?_eq_some_getLast hv0] at hl3
             have hl3 : (str v).getLast hv0 = 3 := by simpa using hl3
             exact ⟨(str v).dropLast, by rw [← hl3]; exact (List.dropLast_concat_getLast hv0).symm⟩
-          have snoc : ∀ (t : Nat) (l : List Nat), Rp (t+1) l = Rp t l ++ l := fun t l => by
-            induction t with
-            | zero => simp [Rp]
-            | succ t ih => rw [Rp_succ, ih, ← List.append_assoc, ← Rp_succ, ih]
-          rw [← rn_str, str_app, str_Rp, snoc, hl1, ← List.append_assoc, ← List.append_assoc] at h1
+          rw [← rn_str, str_app, str_Rp, Rp_snoc, hl1, ← List.append_assoc, ← List.append_assoc] at h1
           obtain ⟨a, t, rfl⟩ := rn_last h1 hq0
           exact ⟨val a, t.map val, rfl, by decide, by decide, fun h => nomatch h⟩
         · exact Fr.one (by simpa using hq0)

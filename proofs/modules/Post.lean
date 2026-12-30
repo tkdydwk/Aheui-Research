@@ -290,15 +290,11 @@ theorem jok_ok {L Q m} (h : jok L Q m = true) : runN (Rp m L) (scl 1 Q) [] = som
     have hq : q = scl 1 Q := eqL_ok h.1
     subst hq
     have key : ∀ t, t ≤ m → runN (Rp t L) (scl 1 Q) [] = some (scl (t+1) Q, []) := by
-      have snoc : ∀ (t : Nat) (l : List (Nat × Bool)), Rp (t+1) l = Rp t l ++ l := fun t l => by
-        induction t with
-        | zero => simp [Rp]
-        | succ t ih => rw [Rp_succ, ih, ← List.append_assoc, ← Rp_succ, ih]
       intro t; induction t with
       | zero => intro _; rfl
       | succ t ih =>
         intro ht
-        rw [snoc, runN_app (ih (by omega)), scl_run e h.2 ht, scl_scl]
+        rw [Rp_snoc, runN_app (ih (by omega)), scl_run e h.2 ht, scl_scl]
     exact key m (Nat.le_refl _)
 
 theorem jmp_ok {G : Tile .add g} {V p q n k} (hq : n = true → False) : ∀ {tr p' q' L}, Tc G V tr p' q' → G.CT V p' L p → jmp (ky p) q n k tr L = true → ∃ L' q2, G.CT V p L' p ∧ runN L' q [] = some (q2, []) ∧ Bd q2 ∧ k q2 = true := by
