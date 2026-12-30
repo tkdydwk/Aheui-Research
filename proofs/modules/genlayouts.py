@@ -27,7 +27,7 @@ for a in range(3):
         ids = [i for i, p in enumerate(ps) if p[0] == str(st) and p[1] == str(a)]
         nm = f'lays{st}{a}'
         s += f'def {nm} : List (List Nat) := {" :: ".join("[" + ", ".join(ps[i][3:]) + "]" for i in ids)} :: []\n'
-        s += f'set_option maxRecDepth 100000 in\ntheorem {nm}_cvr : cvr 9 {nm} = true := by decide +kernel\n'
+        s += f'set_option maxRecDepth 100000 in\ntheorem {nm}_cvr : cvr 40 9 {nm} = true := by decide +kernel\n'
         s += f'set_option maxRecDepth 100000 in\ntheorem {nm}_ok : ∀ q ∈ {nm}, q.length ≤ 20 ∧ strt tRow tN tH tbW {B[st]} {a} q = true := by\n  unfold {nm}\n'
         s += ''.join(f'  refine List.forall_mem_cons.2 ⟨⟨by decide, lay{i}⟩, ?_⟩\n' for i in ids) + '  exact fun _ h => nomatch h\n'
 s += 'end Aheui\n'

@@ -1,4 +1,5 @@
 import Queue
+import Split
 /-! # 탐색 함수가 옳다
   실제 배치에서 온 `World` 가 있으면, 탐색 나무에 그 배치를 그대로 따라가는 길이 있다. 그래서 탐색이 참으로 끝나면 그 배치는 `Fin` 이다. -/
 namespace Aheui
@@ -299,20 +300,47 @@ theorem each_ok {g : Nat → Bool → Nat → Bool} {X t δ i} (hX : X.testBit i
           · exact ⟨_, g1, by rw [land_bit, hX]; exact hb⟩
         · exact ih h hh
 
+theorem cell_ok {p : Pos} (h : PosOk m R p) : p.cell < 5 ∧ Nat.div p.st 2 = p.cell := by
+  cases p with
+  | firm c => exact ⟨h.1, by show (2 * c + 1) / 2 = c; omega⟩
+  | on e x δ => exact ⟨h.2.2, by show (2 * x + _) / 2 = x; cases δ <;> simp <;> omega⟩
+
+/-- 비행 e 의 표에서 칸 y 로 가는 줄을 찾은 뒤. 명령열이 말하는 것은 자리가 정해지지 않은 칸일 때만 넘긴다. -/
+theorem hop_ok {e fw past al pq dad q n mm rd ep f p y δ} {row : Row} (hW : W.Ok m) (hF : Flights W m tb i R) (hU : Used m e) (hL : Lists W m i al pq dad)
+    (hmv : W.mv m f p = some (bif m.testBit y then .firm y else .on e y δ)) (hy : y < 5) (hR : m.testBit y = false → R e y δ) (hrow : row.Has y (δ || m.testBit y) (i e))
+    (h : each (leg m go (nth noTab tb e) e fw (nth 0 al e) f q n mm rd ep past al pq dad) (nth 0 al e) row = true)
+    (hd : f = true → (8 * fw + y) / 8 = 723 → m.testBit y = true → e < 5 ∧ m.testBit e = true ∧ W.Dad m e y)
+    (hw : f = true → m.testBit y = false → FwOk W m (8 * fw + y) (.on e y δ)) :
+    ∃ p' al' pq' dad' fw', W.mv m f p = some p' ∧ Call go p' fw' q n mm rd ep past al' pq' dad' ∧ PosOk m R p' ∧ FwOk W m fw' p' ∧ Lists W m i al' pq' dad' := by
+  obtain ⟨X, h, hX⟩ := each_ok (hL.al e hU) h hrow
+  obtain ⟨al', pq', h, hL'⟩ := leg_ok hW hF hL hU h hX
+  obtain ⟨fw', dad', g1, g2, g3⟩ := land_ok hW hL' h (fun g => by rw [g, Bool.or_true]) (fun g gm => by
+      cases f with
+      | false => simp at g
+      | true => exact hd rfl g gm) (fun g => by
+    rw [g, Bool.or_false]
+    cases f with
+    | false => exact ⟨Nat.le_refl 2, fun h => by simp at h, fun h => by simp at h, fun h => by simp at h⟩
+    | true => exact hw rfl g)
+  have ep : (bif m.testBit y then Pos.firm y else .on e y (δ || m.testBit y)) = bif m.testBit y then Pos.firm y else .on e y δ := by
+    cases m.testBit y <;> simp
+  rw [ep] at g1 g3
+  refine ⟨_, al', pq', dad', fw', hmv, g1, ?_, g3, g2⟩
+  cases g : m.testBit y with
+  | true => exact ⟨hy, g⟩
+  | false => exact ⟨hU, hR g, hy⟩
+
 /-- **다음 칸을 옳게 찾는다.** -/
 theorem fly_ok {p fw past al pq dad q n mm rd ep f} (hW : W.Ok m) (hF : Flights W m tb i R) (hp : PosOk m R p) (hfw : FwOk W m fw p) (hL : Lists W m i al pq dad)
     (h : fly m tb go p.st p.e fw past al pq dad q n mm rd ep f = true) :
     W.mv m f p = none ∨ ∃ p' al' pq' dad' fw', W.mv m f p = some p' ∧ Call go p' fw' q n mm rd ep past al' pq' dad' ∧ PosOk m R p' ∧ FwOk W m fw' p' ∧ Lists W m i al' pq' dad' := by
   unfold fly at h
-  rw [frc_eq] at h
+  rw [frc_eq, show Nat.div p.st 2 = p.cell by exact (cell_ok hp).2] at h
   cases p with
   | firm c =>
     obtain ⟨hc, hm⟩ := hp
     have hU := firm_used hc hm
     have hcell : cellOf c = c := by unfold cellOf; rw [if_neg (by omega)]
-    have F := hF c hU
-    have h1 : Nat.div (Pos.firm c).st 2 = c := by show (2 * c + 1) / 2 = c; omega
-    rw [h1] at h
     have h : (frc (nth 0 al c) fun old => each (leg m go (nth noTab tb c) c 1 old f q n mm rd ep past al pq dad) old ((nth noTab tb c).row0 f)) = true := h
     rw [frc_eq] at h
     cases e : (W.S c).mv (!m.testBit 4) (W.b c 4) f c with
@@ -321,33 +349,14 @@ theorem fly_ok {p fw past al pq dad q n mm rd ep f} (hW : W.Ok m) (hF : Flights 
       obtain ⟨y, δ⟩ := yd
       right
       have hmv : W.mv m f (.firm c) = some (bif m.testBit y then .firm y else .on c y δ) := by show arr m c _ = _; rw [e]; rfl
-      obtain ⟨f1, f2⟩ := F.init (by rw [hcell]; exact hm) f y δ (by rw [hcell]; exact e)
+      obtain ⟨f1, f2⟩ := (hF c hU).init (by rw [hcell]; exact hm) f y δ (by rw [hcell]; exact e)
       have hy : y < 5 := (hW.ok c hU).lt y (hop_mem e)
-      obtain ⟨X, h, hX⟩ := each_ok (hL.al c hU) h f1
-      obtain ⟨al', pq', h, hL'⟩ := leg_ok hW hF hL hU h hX
-      obtain ⟨fw', dad', g1, g2, g3⟩ := land_ok hW hL' h (fun g => by rw [g, Bool.or_true]) (fun g => by cases f <;> simp at g; omega) (fun g => by
-        rw [g] at hmv
-        have hd : (δ || m.testBit y) = δ := by rw [g, Bool.or_false]
-        rw [hd]
-        cases f with
-        | false => exact ⟨Nat.le_refl 2, fun h => by simp at h, fun h => by simp at h, fun h => by simp at h⟩
-        | true =>
-          refine ⟨by show 2 ≤ 8 * 1 + y; omega, fun h => ⟨hc, ?_, hmv⟩, fun h => ?_, fun h => ?_⟩
-          · have h : 8 * 1 + y = 11 := h; omega
-          · have h : 8 * 1 + y = 90 := h; omega
-          · have h : 8 * 1 + y = 723 := h; omega)
-      have ep : (bif m.testBit y then Pos.firm y else .on c y (δ || m.testBit y)) = bif m.testBit y then Pos.firm y else .on c y δ := by
-        cases m.testBit y <;> simp
-      rw [ep] at g1 g3
-      refine ⟨_, al', pq', dad', fw', hmv, g1, ?_, g3, g2⟩
-      cases g : m.testBit y with
-      | true => exact ⟨hy, g⟩
-      | false => exact ⟨hU, f2 g, hy⟩
+      refine hop_ok hW hF hU hL hmv hy f2 f1 h (fun _ g => by omega) fun hf g => ?_
+      subst hf; rw [g] at hmv
+      exact ⟨by omega, fun h => ⟨hc, by omega, hmv⟩, fun h => by omega, fun h => by omega⟩
   | on e x δ0 =>
     obtain ⟨hU, hR, hx⟩ := hp
     have he6 := used_lt hU
-    have F := hF e hU
-    have h1 : Nat.div (Pos.on e x δ0).st 2 = x := by show (2 * x + _) / 2 = x; cases δ0 <;> simp <;> omega
     have h2 : odd (Pos.on e x δ0).st = δ0 := by
       cases δ0
       · show Nat.beq ((2 * x + 0) % 2) 1 = false; rw [show (2 * x + 0) % 2 = 0 by omega]; rfl
@@ -356,7 +365,7 @@ theorem fly_ok {p fw past al pq dad q n mm rd ep f} (hW : W.Ok m) (hF : Flights 
       cases g : Nat.beq (Pos.on e x δ0).e 6 with
       | false => rfl
       | true => have : e = 6 := Nat.eq_of_beq_eq_true g; omega
-    rw [h1, h2, h3] at h
+    rw [h2, h3] at h
     have h : (frc (nth 0 al e) fun old => each (leg m go (nth noTab tb e) e fw old f q n mm rd ep past al pq dad) old ((nth noTab tb e).row x δ0 f)) = true := h
     rw [frc_eq] at h
     cases e1 : (W.S e).mv (!m.testBit 4) (W.b e 4) (δ0 ^^ (W.b e x ^^ !f)) x with
@@ -365,46 +374,22 @@ theorem fly_ok {p fw past al pq dad q n mm rd ep f} (hW : W.Ok m) (hF : Flights 
       obtain ⟨y, δ⟩ := yd
       right
       have hmv : W.mv m f (.on e x δ0) = some (bif m.testBit y then .firm y else .on e y δ) := by show arr m e _ = _; rw [e1]; rfl
-      obtain ⟨f1, f2⟩ := F.step x δ0 hR f y δ e1
+      obtain ⟨f1, f2⟩ := (hF e hU).step x δ0 hR f y δ e1
       have hy : y < 5 := (hW.ok e hU).lt y (hop_mem e1)
-      obtain ⟨X, h, hX⟩ := each_ok (hL.al e hU) h f1
-      obtain ⟨al', pq', h, hL'⟩ := leg_ok hW hF hL hU h hX
       obtain ⟨w0, w1, w2, w3⟩ := hfw
-      obtain ⟨fw', dad', g1, g2, g3⟩ := land_ok hW hL' h (fun g => by rw [g, Bool.or_true]) (fun g gm => by
-          cases f with
-          | false => simp at g
-          | true =>
-            have g : (8 * fw + y) / 8 = 723 := g
-            obtain ⟨i1, i2, a, b, i3, i4, i5⟩ := w3 (by omega)
-            subst i2
-            rw [gm] at hmv
-            refine ⟨i1, ?_, a, b, δ0, i3, i4, i5, hmv⟩
-            rcases hU with h | h
-            · exact h.2
-            · omega) (fun g => by
-        rw [g] at hmv
-        have hd : (δ || m.testBit y) = δ := by rw [g, Bool.or_false]
-        rw [hd]
-        cases f with
-        | false => exact ⟨Nat.le_refl 2, fun h => by simp at h, fun h => by simp at h, fun h => by simp at h⟩
-        | true =>
-          refine ⟨by show 2 ≤ 8 * fw + y; omega, fun h => ?_, fun h => ?_, fun h => ?_⟩
-          · have h : 8 * fw + y = 11 := h; omega
-          · have h : 8 * fw + y = 90 := h
-            obtain ⟨i1, i2, i3⟩ := w1 (by omega)
-            subst i2
-            exact ⟨i1, by omega, δ0, i3, hmv⟩
-          · have h : 8 * fw + y = 723 := h
-            obtain ⟨i1, i2, a, i3, i4⟩ := w2 (by omega)
-            subst i2
-            exact ⟨i1, by omega, a, δ0, i3, i4, hmv⟩)
-      have ep : (bif m.testBit y then Pos.firm y else .on e y (δ || m.testBit y)) = bif m.testBit y then Pos.firm y else .on e y δ := by
-        cases m.testBit y <;> simp
-      rw [ep] at g1 g3
-      refine ⟨_, al', pq', dad', fw', hmv, g1, ?_, g3, g2⟩
-      cases g : m.testBit y with
-      | true => exact ⟨hy, g⟩
-      | false => exact ⟨hU, f2 g, hy⟩
+      refine hop_ok hW hF hU hL hmv hy f2 f1 h (fun hf g gm => ?_) fun hf g => ?_
+      · subst hf; rw [gm] at hmv
+        obtain ⟨i1, i2, a, b, i3, i4, i5⟩ := w3 (by omega)
+        subst i2
+        exact ⟨i1, hU.elim And.right fun h => by omega, a, b, δ0, i3, i4, i5, hmv⟩
+      · subst hf; rw [g] at hmv
+        refine ⟨by omega, fun h => by omega, fun h => ?_, fun h => ?_⟩
+        · obtain ⟨i1, i2, i3⟩ := w1 (by omega)
+          subst i2
+          exact ⟨i1, by omega, δ0, i3, hmv⟩
+        · obtain ⟨i1, i2, a, i3, i4⟩ := w2 (by omega)
+          subst i2
+          exact ⟨i1, by omega, a, δ0, i3, i4, hmv⟩
 
 /-! ### 갇힘 -/
 
@@ -502,11 +487,6 @@ def GoAt (W : World) (m : Nat) (i : Nat → Nat) (R : Nat → Nat → Bool → P
 
 theorem fin_now {s : St} (hr : s.rd ≤ 20) (h : W.step m inp0 s = none ∨ Bad s.q ∨ W.Ever m s) : W.Fin m inp0 s := ⟨0, s, rfl, hr, h⟩
 
-theorem cell_ok {p : Pos} (h : PosOk m R p) : p.cell < 5 ∧ Nat.div p.st 2 = p.cell := by
-  cases p with
-  | firm c => exact ⟨h.1, by show (2 * c + 1) / 2 = c; omega⟩
-  | on e x δ => exact ⟨h.2.2, by show (2 * x + _) / 2 = x; cases δ <;> simp <;> omega⟩
-
 theorem node_ok (hW : W.Ok m) (hF : Flights W m tb i R) {s : St} (hg : ∀ s', W.step m inp0 s = some s' → GoAt W m i R go s') : GoAt W m i R (node m tb go) s := by
   intro fw Q n mm ep past al pq dad a I h
   obtain ⟨hcell, hdiv⟩ := cell_ok I.pos
@@ -571,58 +551,19 @@ theorem walk_ok (hW : W.Ok m) (hF : Flights W m tb i R) : ∀ fuel s, GoAt W m i
   | zero => intro s fw Q n mm ep past al pq dad a _ h; cases h
   | succ n ih => intro s; exact node_ok hW hF fun s' _ => ih s'
 
-/-- 처음 걸음들의 칸이 path 가 정한 집합에 든다 -/
-def PathOk (W : World) (m : Nat) : List Nat → St → Prop
-  | [], _ => True
-  | A :: t, s => A.testBit s.pos.cell = true ∧ ∀ s', W.step m inp0 s = some s' → PathOk W m t s'
-
-theorem part_ok (hW : W.Ok m) (hF : Flights W m tb i R) {fuel} : ∀ path s, PathOk W m path s → GoAt W m i R (part m tb fuel path) s := by
+theorem part_ok (hW : W.Ok m) (hF : Flights W m tb i R) {fuel} : ∀ path s, Hits (W.step m inp0) (fun s => s.pos.cell) path s → GoAt W m i R (part m tb fuel path) s := by
   intro path; induction path with
   | nil => intro s _; exact walk_ok hW hF fuel s
   | cons A t ih =>
-    intro s hp fw Q n mm ep past al pq dad a I h
-    have h : (bif' (A.testBit (Nat.div s.pos.st 2)) (node m tb (part m tb fuel t) s.pos.st s.pos.e fw Q n mm s.rd ep past al pq dad) true) = true := h
-    rw [(cell_ok I.pos).2, hp.1] at h
-    exact node_ok hW hF (fun s' hs => ih s' (hp.2 s' hs)) _ _ _ _ _ _ _ _ _ _ I h
+    intro s hp
+    refine node_ok hW hF fun s' hs => ?_
+    obtain ⟨h1, h2⟩ := hp s' hs
+    intro fw Q n mm ep past al pq dad a I h
+    have h : (bif' (A.testBit (Nat.div s'.pos.st 2)) (part m tb fuel t s'.pos.st s'.pos.e fw Q n mm s'.rd ep past al pq dad) true) = true := h
+    rw [(cell_ok I.pos).2, h1] at h
+    exact ih s' h2 _ _ _ _ _ _ _ _ _ _ I h
 
 /-! ### 조각들이 모든 경우를 덮는가 -/
-
-def tls (c : Nat) : List (List Nat) → List (List Nat)
-  | [] => []
-  | [] :: ps => tls c ps
-  | (A :: t) :: ps => if A.testBit c then t :: tls c ps else tls c ps
-/-- 어떤 칸들로 가든 조각 하나는 맞는다 -/
-def coverP : Nat → List (List Nat) → Bool
-  | 0, _ => false
-  | n+1, ps => ps.any List.isEmpty || (List.range 5).all fun c => coverP n (tls c ps)
-
-theorem tls_mem {c t} : ∀ {ps : List (List Nat)}, t ∈ tls c ps → ∃ A, A :: t ∈ ps ∧ A.testBit c = true := by
-  intro ps; induction ps with
-  | nil => intro h; cases h
-  | cons p ps ih =>
-    intro h
-    cases p with
-    | nil => obtain ⟨A, h1, h2⟩ := ih h; exact ⟨A, List.mem_cons_of_mem _ h1, h2⟩
-    | cons A u =>
-      unfold tls at h
-      split at h
-      · rename_i hA
-        rcases List.mem_cons.1 h with rfl | h
-        · exact ⟨A, List.mem_cons_self .., hA⟩
-        · obtain ⟨A, h1, h2⟩ := ih h; exact ⟨A, List.mem_cons_of_mem _ h1, h2⟩
-      · obtain ⟨A, h1, h2⟩ := ih h; exact ⟨A, List.mem_cons_of_mem _ h1, h2⟩
-
-theorem coverP_ne : ∀ {n ps}, coverP n ps = true → ∃ p, p ∈ ps := by
-  intro n; induction n with
-  | zero => intro ps h; cases h
-  | succ n ih =>
-    intro ps h
-    unfold coverP at h
-    rw [Bool.or_eq_true] at h
-    rcases h with h | h
-    · obtain ⟨p, h1, _⟩ := List.any_eq_true.1 h; exact ⟨p, h1⟩
-    · obtain ⟨t, ht⟩ := ih (List.all_eq_true.1 h 0 (by decide))
-      obtain ⟨A, h1, _⟩ := tls_mem ht; exact ⟨_, h1⟩
 
 /-- 칸 번호가 5 미만인 자리 -/
 def PosU (m : Nat) : Pos → Prop | .firm c => c < 5 ∧ m.testBit c = true | .on e x _ => Used m e ∧ x < 5
@@ -643,28 +584,14 @@ theorem mv_u (hW : W.Ok m) {f p p'} (hp : PosU m p) (h : W.mv m f p = some p') :
   | firm c => have hU := firm_used hp.1 hp.2; exact key hU (fun y δ e => (hW.ok c hU).lt y (hop_mem e)) h
   | on e x δ => exact key hp.1 (fun y δ' e1 => (hW.ok e hp.1).lt y (hop_mem e1)) h
 
-theorem coverP_ok (hW : W.Ok m) : ∀ {n ps s}, PosU m s.pos → coverP n ps = true → ∃ p ∈ ps, PathOk W m p s := by
-  intro n; induction n with
-  | zero => intro ps s _ h; cases h
-  | succ n ih =>
-    intro ps s hu h
-    unfold coverP at h
-    rw [Bool.or_eq_true] at h
-    rcases h with h | h
-    · obtain ⟨p, h1, h2⟩ := List.any_eq_true.1 h
-      exact ⟨p, h1, by rw [List.isEmpty_iff.1 h2]; trivial⟩
-    · have hc : s.pos.cell < 5 := by cases hs : s.pos with | firm c => rw [hs] at hu; exact hu.1 | on e x δ => rw [hs] at hu; exact hu.2
-      have h := List.all_eq_true.1 h s.pos.cell (List.mem_range.2 hc)
-      cases e : W.step m inp0 s with
-      | none =>
-        obtain ⟨t, ht⟩ := coverP_ne h
-        obtain ⟨A, h1, h2⟩ := tls_mem ht
-        exact ⟨_, h1, h2, fun s' hs => by rw [e] at hs; cases hs⟩
-      | some s' =>
-        obtain ⟨f, _, hmv⟩ := step_eq.1 e
-        obtain ⟨t, ht, hp⟩ := ih (s := s') (mv_u hW hu hmv) h
-        obtain ⟨A, h1, h2⟩ := tls_mem ht
-        exact ⟨_, h1, h2, fun s'' hs => by rw [e] at hs; cases hs; exact hp⟩
+theorem cvr_wk (hW : W.Ok m) {n ps s} (hs : PosU m s.pos) (h : cvr 5 n ps = true) : ∃ p ∈ ps, Hits (W.step m inp0) (fun s => s.pos.cell) p s := by
+  refine cvr_ok (I := fun s => PosU m s.pos) (by decide) (fun s s' hs e => ?_) hs h
+  obtain ⟨f, _, hmv⟩ := step_eq.1 e
+  have := mv_u hW hs hmv
+  refine ⟨this, ?_⟩
+  cases hp : s'.pos with
+  | firm c => rw [hp] at this; exact this.1
+  | on e x δ => rw [hp] at this; exact this.2
 
 /-! ### 시작 -/
 
@@ -679,7 +606,7 @@ theorem nth_map (tb : List Tab) (e : Nat) : nth 0 (tb.map Tab.full) e = (nth noT
     | succ e => exact ih e
 
 theorem start_ok (hW : W.Ok m) (h6 : tb.length = 6) (hF : Flights W m tb i R) {path rd} (hrd : rd ≤ 20) (h : start' m tb rd path = true)
-    (hp : PathOk W m path ⟨pos0 m, [], rd⟩) : W.Fin m inp0 ⟨pos0 m, [], rd⟩ := by
+    (hp : Hits (W.step m inp0) (fun s => s.pos.cell) path ⟨pos0 m, [], rd⟩) : W.Fin m inp0 ⟨pos0 m, [], rd⟩ := by
   have key : ∀ (l : List Tab) (k : List Nat → Bool),
       List.rec (motive := fun _ => (List Nat → Bool) → Bool) (fun k => k []) (fun T _ ih k => frc T.full fun a => ih fun l => k (a :: l)) l k = k (l.map Tab.full) := by
     intro l; induction l with
@@ -708,7 +635,7 @@ theorem start_ok (hW : W.Ok m) (h6 : tb.length = 6) (hF : Flights W m tb i R) {p
 
 /-- **조각들이 모두 참이고 표가 빠짐없으면, 어떤 배치든 `Fin` 이다.** -/
 theorem pieces_ok (hW : W.Ok m) (h6 : tb.length = 6) (hT : ∀ e, Used m e → Covers (nth noTab tb e) m (cellOf e)) {ps rd} (hrd : rd ≤ 20)
-    (hc : coverP 100 ps = true) (h : ∀ p ∈ ps, start' m tb rd p = true) : W.Fin m inp0 ⟨pos0 m, [], rd⟩ := by
+    (hc : cvr 5 100 ps = true) (h : ∀ p ∈ ps, start' m tb rd p = true) : W.Fin m inp0 ⟨pos0 m, [], rd⟩ := by
   have : ∀ e, ∃ i R, Used m e → Follows (nth noTab tb e) m (cellOf e) (W.S e) (W.b e) i R := fun e => by
     by_cases he : Used m e
     · obtain ⟨i, R, h⟩ := hT e he (W.S e) (hW.ok e he) (hW.base e he) (W.b e); exact ⟨i, R, fun _ => h⟩
@@ -720,7 +647,7 @@ theorem pieces_ok (hW : W.Ok m) (h6 : tb.length = 6) (hT : ∀ e, Used m e → C
     cases g : m.testBit 1 with
     | true => exact ⟨by decide, g⟩
     | false => exact ⟨.inr ⟨rfl, g⟩, by decide⟩
-  obtain ⟨p, h1, h2⟩ := coverP_ok hW (s := ⟨pos0 m, [], rd⟩) hu hc
+  obtain ⟨p, h1, h2⟩ := cvr_wk hW (s := ⟨pos0 m, [], rd⟩) hu hc
   exact start_ok hW h6 hF hrd (h p h1) h2
 
 end Aheui

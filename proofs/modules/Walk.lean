@@ -134,10 +134,10 @@ def node (m0 : Nat) (tb : List Tab) (go : Go) : Go := fun st e fw q n m rd ep pa
 /-- 탐색. 걸음이 fuel 을 넘으면 거짓. -/
 def walk (m0 : Nat) (tb : List Tab) (fuel : Nat) : Go :=
   Nat.rec (motive := fun _ => Go) (fun _ _ _ _ _ _ _ _ _ _ _ _ => false) (fun _ go => node m0 tb go) fuel
-/-- 탐색의 한 조각: 처음 몇 걸음은 path 가 정한 칸으로만 간다 -/
+/-- 탐색의 한 조각: 처음 몇 걸음은 path 가 정한 칸으로만 간다. 나머지는 다른 조각이 맡는다. -/
 def part (m0 : Nat) (tb : List Tab) (fuel : Nat) (path : List Nat) : Go :=
-  List.rec (motive := fun _ => Go) (walk m0 tb fuel) (fun s _ go => fun st e fw q n m rd ep past al pq dad =>
-    bif' (s.testBit (Nat.div st 2)) (node m0 tb go st e fw q n m rd ep past al pq dad) true) path
+  List.rec (motive := fun _ => Go) (walk m0 tb fuel) (fun s _ go => node m0 tb fun st e fw q n m rd ep past al pq dad =>
+    bif' (s.testBit (Nat.div st 2)) (go st e fw q n m rd ep past al pq dad) true) path
 /-- 빈 큐로 밯 에서 시작한다 -/
 def start' (m0 : Nat) (tb : List Tab) (rd : Nat) (path : List Nat) : Bool :=
   List.rec (motive := fun _ => (List Nat → Bool) → Bool) (fun k => k []) (fun T _ ih k => frc T.full fun a => ih fun l => k (a :: l)) tb fun al =>

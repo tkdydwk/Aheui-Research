@@ -1,4 +1,5 @@
 import Scan
+import Split
 /-! # 되풀이할 때까지 따라가기
   빈 큐로 `밯` 에 온 때부터 `ㅊ` 이 0 을 보지 않는 동안의 길은 자리와 큐의 길이만으로 정해진다. `goK` 는 모든 배치에서 그 길을 따라가,
   큐가 비거나 같은 자리로 (길이가 같거나, 모자란 적 없이 길어져서) 돌아올 때까지 본다. 돌아왔을 때의 명령 순서가 `tb` 에 있어야 참이다. -/
@@ -273,60 +274,23 @@ theorem go_ok (hT : TabOk T N H) (hQ : TbOk T N H W tb Q p0) (hl : ∀ r, r < 20
 
 /-- 다음 자리의 번호: 칸과 떠나는 방향 -/
 def Wd.cd (W : Wd) (p : Ps) : Nat := let o := (W.ty p.c).out p.v p.s p.d true; Nat.add (Nat.mul 8 p.c) (Nat.add (Bool.rec 0 4 o.1) (Nat.add (Bool.rec 0 2 o.2.1) (Bool.rec 0 1 o.2.2)))
-/-- p 에서 길이 n 으로 떠난 길이 path 가 정한 쪽으로 간다 -/
-def Hits (W : Wd) : List Nat → Ps → Nat → Prop
-  | [], _, _ => True
-  | S :: t, p, n => ∀ p', W.mv p (decide (nC p.c ≤ n)) = some p' → S.testBit (W.cd p') = true ∧ Hits W t p' (lnC p.c n)
+/-- 자리와 큐의 길이로 본 한 걸음 -/
+def Wd.stp (W : Wd) (s : Ps × Nat) : Option (Ps × Nat) := (W.mv s.1 (decide (nC s.1.c ≤ s.2))).map fun p' => (p', lnC s.1.c s.2)
 
 theorem goS_ok (hT : TabOk T N H) (hQ : TbOk T N H W tb Q p0) (hl : ∀ r, r < 20 → (nth [] T r).length = 5) (hN : N.length = 5) : ∀ path {len rd h past XA XB Z m F a first p o cs},
-    Now T N H W p0 len rd h past XA XB Z m F a p o cs → Hits W path p (lnL cs 0) → cs.length + path.length + 40 ≤ 60 → go2S T N tb path len rd h past XA XB Z m F p.c a p.v p.s p.d first o.1 o.2.1 o.2.2 = true → Out W Q p0 := by
+    Now T N H W p0 len rd h past XA XB Z m F a p o cs → Hits W.stp (fun s => W.cd s.1) path (p, lnL cs 0) → cs.length + path.length + 40 ≤ 60 → go2S T N tb path len rd h past XA XB Z m F p.c a p.v p.s p.d first o.1 o.2.1 o.2.2 = true → Out W Q p0 := by
   intro path; induction path with
   | nil => intro len rd h past XA XB Z m F a first p o cs hn _ hf hg; exact go_ok hT hQ hl hN 40 hn (by simpa using hf) hg
   | cons S t ih =>
     intro len rd h past XA XB Z m F a first p o cs hn hh hf hg
     simp only [List.length_cons] at hf
     refine stp_ok (ih := sel2 S (go2S T N tb t)) hT hQ hl hN hn (by omega) (fun {len' rd' h' past' XA' XB' Z' m' F' a' first' p' o'} hm h1 h2 => ?_) hg
-    obtain ⟨h3, h4⟩ := hh p' hm
+    obtain ⟨h3, h4⟩ := hh (p', lnC p.c (lnL cs 0)) (by unfold Wd.stp; simp only; rw [hm]; rfl)
     have h1 : (bif' (Nat.testBit S (Nat.add (Nat.mul 8 p'.c) (Nat.add (Bool.rec 0 4 o'.1) (Nat.add (Bool.rec 0 2 o'.2.1) (Bool.rec 0 1 o'.2.2))))) (go2S T N tb t len' rd' h' past' XA' XB' Z' m' F' p'.c a' p'.v p'.s p'.d first' o'.1 o'.2.1 o'.2.2) true) = true := h1
     have e : Nat.testBit S (Nat.add (Nat.mul 8 p'.c) (Nat.add (Bool.rec 0 4 o'.1) (Nat.add (Bool.rec 0 2 o'.2.1) (Bool.rec 0 1 o'.2.2)))) = true := by rw [h2.o]; exact h3
     rw [e] at h1
     exact ih h2 (by rw [lnL_app]; exact h4) (by simp; omega) h1
 
-/-! ### 조각들이 모든 경우를 덮는다 -/
-
-def tl2 (k : Nat) : List (List Nat) → List (List Nat)
-  | [] => []
-  | [] :: ps => tl2 k ps
-  | (A :: t) :: ps => if A.testBit k then t :: tl2 k ps else tl2 k ps
-def cvr : Nat → List (List Nat) → Bool
-  | 0, _ => false
-  | n+1, ps => ps.any List.isEmpty || (List.range 40).all fun k => cvr n (tl2 k ps)
-theorem tl2_mem {k t} : ∀ {ps : List (List Nat)}, t ∈ tl2 k ps → ∃ A, A :: t ∈ ps ∧ A.testBit k = true := by
-  intro ps; induction ps with
-  | nil => intro h; cases h
-  | cons p ps ih =>
-    intro h
-    cases p with
-    | nil => obtain ⟨A, h1, h2⟩ := ih h; exact ⟨A, List.mem_cons_of_mem _ h1, h2⟩
-    | cons A u =>
-      unfold tl2 at h
-      split at h
-      · rename_i hA
-        rcases List.mem_cons.1 h with rfl | h
-        · exact ⟨A, List.mem_cons_self .., hA⟩
-        · obtain ⟨A, h1, h2⟩ := ih h; exact ⟨A, List.mem_cons_of_mem _ h1, h2⟩
-      · obtain ⟨A, h1, h2⟩ := ih h; exact ⟨A, List.mem_cons_of_mem _ h1, h2⟩
-theorem cvr_ne : ∀ {n ps}, cvr n ps = true → ∃ p, p ∈ ps := by
-  intro n; induction n with
-  | zero => intro ps h; cases h
-  | succ n ih =>
-    intro ps h
-    unfold cvr at h
-    rw [Bool.or_eq_true] at h
-    rcases h with h | h
-    · obtain ⟨p, h1, _⟩ := List.any_eq_true.1 h; exact ⟨p, h1⟩
-    · obtain ⟨t, ht⟩ := ih (List.all_eq_true.1 h 0 (by decide))
-      obtain ⟨A, h1, _⟩ := tl2_mem ht; exact ⟨_, h1⟩
 theorem at_c (W : Wd) (y v s d) : (W.at' y v s d).c = y := by unfold Wd.at'; split <;> rfl
 theorem mv_lt {p p' f} (hW : W.Ok) (hp : p.c < 5) (h : W.mv p f = some p') : p'.c < 5 := by
   unfold Wd.mv at h; simp only at h
@@ -336,31 +300,17 @@ theorem mv_lt {p p' f} (hW : W.Ok) (hp : p.c < 5) (h : W.mv p f = some p') : p'.
     rw [e] at h
     have : p'.c = y := by have h := Option.some.inj h; rw [← h]; exact at_c ..
     rw [this]; exact (hW.ok _ _ hp).lt y (rail_nxt_mem e)
-theorem cvr_ok (hW : W.Ok) : ∀ {n ps p len}, p.c < 5 → cvr n ps = true → ∃ q ∈ ps, Hits W q p len := by
-  intro n; induction n with
-  | zero => intro ps p len _ h; cases h
-  | succ n ih =>
-    intro ps p len hp h
-    unfold cvr at h
-    rw [Bool.or_eq_true] at h
-    rcases h with h | h
-    · obtain ⟨q, h1, h2⟩ := List.any_eq_true.1 h
-      exact ⟨q, h1, by rw [List.isEmpty_iff.1 h2]; trivial⟩
-    · cases e : W.mv p (decide (nC p.c ≤ len)) with
-      | none =>
-        obtain ⟨t, ht⟩ := cvr_ne (List.all_eq_true.1 h 0 (by decide))
-        obtain ⟨A, h1, h2⟩ := tl2_mem ht
-        exact ⟨_, h1, fun p' hm => by rw [e] at hm; cases hm⟩
-      | some p' =>
-        have hp' := mv_lt hW hp e
-        have hc : W.cd p' < 40 := by
-          unfold Wd.cd; simp only
-          generalize (W.ty p'.c).out p'.v p'.s p'.d true = o
-          obtain ⟨a, b, c⟩ := o
-          cases a <;> cases b <;> cases c <;> show 8 * p'.c + _ < 40 <;> simp <;> omega
-        obtain ⟨t, ht, hh⟩ := ih (len := lnC p.c len) hp' (List.all_eq_true.1 h _ (List.mem_range.2 hc))
-        obtain ⟨A, h1, h2⟩ := tl2_mem ht
-        exact ⟨_, h1, fun p2 hm => by rw [e] at hm; cases hm; exact ⟨h2, hh⟩⟩
+theorem cvr_mv (hW : W.Ok) {n ps p len} (hp : p.c < 5) (h : cvr 40 n ps = true) : ∃ q ∈ ps, Hits W.stp (fun s => W.cd s.1) q (p, len) := by
+  refine cvr_ok (I := fun s => s.1.c < 5) (by decide) (fun s s' hs e => ?_) hp h
+  unfold Wd.stp at e
+  obtain ⟨p', e1, e2⟩ := Option.map_eq_some_iff.1 e
+  subst e2
+  have hp' := mv_lt hW hs e1
+  refine ⟨hp', ?_⟩
+  unfold Wd.cd; simp only
+  generalize (W.ty p'.c).out p'.v p'.s p'.d true = o
+  obtain ⟨a, b, c⟩ := o
+  cases a <;> cases b <;> cases c <;> show 8 * p'.c + _ < 40 <;> simp <;> omega
 
 /-! ### 시작 -/
 
@@ -376,9 +326,9 @@ def Stt (W : Wd) (p : Ps) (s : Bool) (a : Nat) : Prop := match a with
   | _ => (∃ b, W.ty 1 = .slide true b) ∧ p = ⟨1, false, s, true⟩
 
 theorem strt_ok (hT : TabOk T N H) (hQ : TbOk T N H W tb Q p0) (hl : ∀ r, r < 20 → (nth [] T r).length = 5) (hN : N.length = 5) (hH : H.length = 5) (hW : W.Ok) {s a} (ha : a < 3) (hs : Stt W p0 s a) {ps n}
-    (hc : cvr n ps = true) (hall : ∀ q ∈ ps, q.length ≤ 20 ∧ strt T N H tb s a q = true) : Out W Q p0 := by
+    (hc : cvr 40 n ps = true) (hall : ∀ q ∈ ps, q.length ≤ 20 ∧ strt T N H tb s a q = true) : Out W Q p0 := by
   have hc1 : p0.c = 1 := by match a, ha, hs with | 0, _, h => rw [h.2] | 1, _, h => rw [h.2] | 2, _, h => rw [h.2]
-  obtain ⟨q, h1, h2⟩ := cvr_ok (len := 0) hW (by rw [hc1]; decide) hc
+  obtain ⟨q, h1, h2⟩ := cvr_mv (len := 0) hW (by rw [hc1]; decide) hc
   obtain ⟨h3, h4⟩ := hall q h1
   have small : ∀ x z, x < 256 → z < 5 → fld (Nat.mul 256 x) z = if z = 1 then x else 0 := fun x z hx hz => by
     rw [fld_eq]; show 256 * x / 2^(8*z) % 256 = _

@@ -21,7 +21,7 @@ theorem xt_eq : (pt5.map fun x => x ++ cod [200, 202, 204]) = xt5 := by decide +
 theorem lay_out (W : Wd) (p0 : Ps) (s : Bool) (a : Nat) (hW : W.Ok) (ha : a < 3) (hs : Stt W p0 s a) :
     Out W (fun u v p => QP tRow tN tH xt5 wtree [ztree1, ztree0] W p0 u v p ∧ QR tRow tN tH prs W p0 u v p) p0 := by
   have hQ : TbOk tRow tN tH W tbW (fun u v p => QP tRow tN tH xt5 wtree [ztree1, ztree0] W p0 u v p ∧ QR tRow tN tH prs W p0 u v p) p0 := tbA_ok (tbP_ok tab_ok (by decide +kernel)) (tbR_ok tab_ok (by decide +kernel))
-  have go : ∀ {ps}, cvr 9 ps = true → (∀ q ∈ ps, q.length ≤ 20 ∧ strt tRow tN tH tbW s a q = true) → Out W _ p0 := fun h1 h2 =>
+  have go : ∀ {ps}, cvr 40 9 ps = true → (∀ q ∈ ps, q.length ≤ 20 ∧ strt tRow tN tH tbW s a q = true) → Out W _ p0 := fun h1 h2 =>
     strt_ok tab_ok hQ (by decide +kernel) (by decide +kernel) (by decide +kernel) hW ha hs h1 h2
   match s, a, ha with
 '''
