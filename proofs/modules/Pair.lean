@@ -101,12 +101,17 @@ theorem adjB_ok (hT : TabOk T N H) (hS : SideOk T) {G : Tile .add g} {V XA XB Fm
 
 /-- 옳은 실행은 p 를 f 쪽으로 (z 이면 맨 앞에 0 을 두고) 떠나지 않는다 -/
 def Nev (G : Tile .add g) (V : View2) (p : Ps) (f z : Bool) : Prop := ∀ n l i T, veval wrap64 g n (next g (G.k V p) f) 21 l i = some T → Sg T → (z = true → ∃ t, l = 0 :: t) → False
+/-- s 에서 한 걸음 가면 S 에 든다 -/
+def To3 (G : Tile .add g) (V : View2) (S : Z3 → Prop) (s : Z3) : Prop := ∃ p, p.c < 5 ∧ s.1 = ky p ∧ ∀ o ∈ nx3 p.c s.2.1 s.2.2, (∃ p', G.Clr V p o.1 p' ∧ S (ky p', o.2)) ∨ Nev G V p o.1 o.2.2
+theorem To3.mono {G : Tile .add g} {V} {S S' : Z3 → Prop} {s} (hS : ∀ x, S x → S' x) (h : To3 G V S s) : To3 G V S' s := by
+  obtain ⟨p, a, b, c⟩ := h
+  exact ⟨p, a, b, fun o ho => (c o ho).imp_left fun ⟨p', d, e⟩ => ⟨p', d, hS _ e⟩⟩
 /-- 자리의 모임 S 는 큐에 값이 둘 이상인 동안 벗어날 수 없다 -/
-def Cl3 (G : Tile .add g) (V : View2) (S : Z3 → Prop) : Prop := ∀ s, S s → ∃ p, p.c < 5 ∧ s.1 = ky p ∧ ∀ o ∈ nx3 p.c s.2.1 s.2.2, (∃ p', G.Clr V p o.1 p' ∧ S (ky p', o.2)) ∨ Nev G V p o.1 o.2.2
+def Cl3 (G : Tile .add g) (V : View2) (S : Z3 → Prop) : Prop := ∀ s, S s → To3 G V S s
 
 theorem clz_ok (hT : TabOk T N H) (hl : ∀ r, r < 20 → (nth [] T r).length = 5) (hN : N.length = 5) (hS : SideOk T) {G : Tile .add g} {V} : ∀ n {XA XB F E D todo seen}, Sv T N H (G.wd V) XA XB F → EOk G V E →
     (∀ e ∈ D, ∀ p f, p.c < 5 → e.1 = ekey (ky p) f → Nev G V p f (!e.2)) → (∀ s ∈ todo, ∃ p, p.c < 5 ∧ s.1 = ky p) →
-    (∀ s ∈ seen, ∃ p, p.c < 5 ∧ s.1 = ky p ∧ ∀ o ∈ nx3 p.c s.2.1 s.2.2, (∃ p', G.Clr V p o.1 p' ∧ ((ky p', o.2) ∈ seen ∨ (ky p', o.2) ∈ todo)) ∨ Nev G V p o.1 o.2.2) →
+    (∀ s ∈ seen, To3 G V (fun x => x ∈ seen ∨ x ∈ todo) s) →
     clz T N n XA XB F E D todo seen = true → ∃ S : Z3 → Prop, Cl3 G V S ∧ (∀ s ∈ todo, S s) ∧ ∀ s ∈ seen, S s := by
   intro n; induction n with
   | zero => intro XA XB F E D todo seen _ _ _ _ _ h; cases h
@@ -114,12 +119,7 @@ theorem clz_ok (hT : TabOk T N H) (hl : ∀ r, r < 20 → (nth [] T r).length = 
     intro XA XB F E D todo seen hW hE hD ht hs h
     cases todo with
     | nil =>
-      refine ⟨fun s => s ∈ seen, fun s hm => ?_, fun _ h => (nomatch h), fun _ h => h⟩
-      obtain ⟨p, h1, h2, h3⟩ := hs s hm
-      refine ⟨p, h1, h2, fun o ho => ?_⟩
-      rcases h3 o ho with ⟨p', a, b⟩ | h
-      · exact .inl ⟨p', a, b.resolve_right (fun h => nomatch h)⟩
-      · exact .inr h
+      exact ⟨fun s => s ∈ seen, fun s hm => (hs s hm).mono fun _ h => h.resolve_right (fun h => nomatch h), fun _ h => (nomatch h), fun _ h => h⟩
     | cons s t =>
       obtain ⟨key, r, z⟩ := s
       obtain ⟨p, hp, hk⟩ := ht _ (List.mem_cons_self ..)
@@ -130,17 +130,7 @@ theorem clz_ok (hT : TabOk T N H) (hl : ∀ r, r < 20 → (nth [] T r).length = 
       split at h
       · rename_i hm
         have hm : (ky p, r, z) ∈ seen := List.contains_iff_mem.1 hm
-        obtain ⟨S, h1, h2, h3⟩ := ih hW hE hD (fun s h => ht s (List.mem_cons_of_mem _ h)) (fun s1 h1 => by
-          obtain ⟨p1, a1, a2, a3⟩ := hs s1 h1
-          refine ⟨p1, a1, a2, fun o ho => ?_⟩
-          rcases a3 o ho with ⟨p', a, b⟩ | h
-          · refine .inl ⟨p', a, ?_⟩
-            rcases b with b | b
-            · exact .inl b
-            · rcases List.mem_cons.1 b with b | b
-              · exact .inl (b ▸ hm)
-              · exact .inr b
-          · exact .inr h) h
+        obtain ⟨S, h1, h2, h3⟩ := ih hW hE hD (fun s h => ht s (List.mem_cons_of_mem _ h)) (wl_hit (R := To3 G V) To3.mono hm hs) h
         exact ⟨S, h1, fun s1 h' => by rcases List.mem_cons.1 h' with rfl | h'; exact h3 _ hm; exact h2 _ h', h3⟩
       · split at h
         · -- 모르는 길
@@ -193,22 +183,7 @@ theorem clz_ok (hT : TabOk T N H) (hl : ∀ r, r < 20 → (nth [] T r).length = 
                 rw [e] at h; cases h
                 obtain ⟨p', rfl, h1⟩ := hE.get (fnd_mem e)
                 exact ⟨p', h1.2.1, rfl⟩
-            · exact ht s (List.mem_cons_of_mem _ h)) (fun s1 h1 => by
-            rcases List.mem_cons.1 h1 with rfl | h1
-            · refine ⟨p, hp, rfl, fun o ho => ?_⟩
-              rcases hstep o ho with ⟨p', a, b⟩ | h
-              · exact .inl ⟨p', a, .inr (List.mem_append_left _ b)⟩
-              · exact .inr h
-            · obtain ⟨p1, a1, a2, a3⟩ := hs s1 h1
-              refine ⟨p1, a1, a2, fun o ho => ?_⟩
-              rcases a3 o ho with ⟨p', a, b⟩ | h
-              · refine .inl ⟨p', a, ?_⟩
-                rcases b with b | b
-                · exact .inl (List.mem_cons_of_mem _ b)
-                · rcases List.mem_cons.1 b with b | b
-                  · exact .inl (b ▸ List.mem_cons_self ..)
-                  · exact .inr (List.mem_append_right _ b)
-              · exact .inr h) h
+            · exact ht s (List.mem_cons_of_mem _ h)) (wl_push (R := To3 G V) To3.mono ⟨p, hp, rfl, hstep⟩ hs) h
           exact ⟨S, h1, fun s1 h' => by
             rcases List.mem_cons.1 h' with rfl | h'
             · exact h3 _ (List.mem_cons_self ..)

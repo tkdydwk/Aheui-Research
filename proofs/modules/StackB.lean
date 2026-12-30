@@ -10,9 +10,7 @@ def SS (w : Int → Int) (g : List (List Char)) (q : Md) (u : List Int) (o : Lis
 /-- 한 걸음의 네 종류 -/
 inductive Kind (w : Int → Int) (g : List (List Char)) (c : Cfg) (o : List Char) (c' : Cfg) : Prop where
   | top (u u' l : List Int) (h1 : c.l = u ++ l) (h2 : c'.l = u' ++ l) (hs : SS w g c.q u o c'.q u')
-      (h3 : (u = [] ∧ u' = []) ∨ (fetch g c.q.k ≠ .nop ∧
-        ((u = [] ∧ ∃ v, u' = [v]) ∨ (∃ a, u = [a] ∧ (u' = [] ∨ (∃ v, u' = [v]) ∨ ∃ v y, u' = [v, y])) ∨
-          (∃ a b, u = [a, b] ∧ ((∃ v, u' = [v]) ∨ ∃ v y, u' = [v, y])))))
+      (h3 : u' = [] ∨ (fetch g c.q.k ≠ .nop ∧ ((∃ v, u' = [v]) ∨ (1 ≤ u.length ∧ ∃ v y, u' = [v, y]))))
   | fail (h1 : c'.l = c.l) (h2 : c.l.length ≤ 1)
   | reset (h1 : c'.l = [])
   | read (r : List Char → Option (Int × List Char)) (v : Int) (hr : r = parseNum ∨ r = rchr) (h : r c.i = some (v, c'.i)) (h1 : c'.l = v :: c.l)
@@ -26,10 +24,7 @@ theorem kind {c o c'} (h : sstep w g c = .ok o c') : Kind w g c o c' := by
       ((u = []) ∨ (fetch g q.k ≠ .nop ∧ ∃ v, u = [v])) → Kind w g ⟨q, l, i⟩ o c' := by
     intro p u e hu
     simp only [sstep, e] at h; cases h
-    refine .top [] u l rfl rfl (fun r i => by simp only [sstep, e]; rfl) ?_
-    rcases hu with x | ⟨x, y⟩
-    · exact .inl ⟨rfl, x⟩
-    · exact .inr ⟨x, .inl ⟨rfl, y⟩⟩
+    exact .top [] u l rfl rfl (fun r i => by simp only [sstep, e]; rfl) (hu.imp_right fun ⟨x, y⟩ => ⟨x, .inl y⟩)
   have on : ∀ f, act w (fetch g q.k) q.s q.p = .one f → fetch g q.k ≠ .nop →
       (∀ a, (f a).2.2.2 = [] ∨ (∃ v, (f a).2.2.2 = [v]) ∨ ∃ v y, (f a).2.2.2 = [v, y]) → Kind w g ⟨q, l, i⟩ o c' := by
     intro f e hn hu
@@ -38,7 +33,7 @@ theorem kind {c o c'} (h : sstep w g c = .ok o c') : Kind w g c o c' := by
     | nil => simp only at h; cases h; exact .fail rfl (by simp)
     | cons a l =>
       simp only at h; cases h
-      exact .top [a] _ l rfl rfl (fun r i => by simp only [sstep, e]; rfl) (.inr ⟨hn, .inr (.inl ⟨a, rfl, hu a⟩)⟩)
+      exact .top [a] _ l rfl rfl (fun r i => by simp only [sstep, e]; rfl) ((hu a).imp_right fun x => ⟨hn, x.imp_right fun x => ⟨by simp, x⟩⟩)
   have tw : ∀ f, act w (fetch g q.k) q.s q.p = .two f → fetch g q.k ≠ .nop →
       (∀ a b u, f a b = some u → (∃ v, u = [v]) ∨ ∃ v y, u = [v, y]) → Kind w g ⟨q, l, i⟩ o c' := by
     intro f e hn hu
@@ -52,7 +47,7 @@ theorem kind {c o c'} (h : sstep w g c = .ok o c') : Kind w g c o c' := by
       | some u =>
         rw [e2] at h; simp only at h; cases h
         exact .top [a, b] u l rfl rfl (fun r i => by simp only [sstep, e, List.cons_append, List.nil_append, e2])
-          (.inr ⟨hn, .inr (.inr ⟨a, b, rfl, hu a b u e2⟩)⟩)
+          (.inr ⟨hn, (hu a b u e2).imp_right fun x => ⟨by simp, x⟩⟩)
   have rd : ∀ r, act w (fetch g q.k) q.s q.p = .rd r → fetch g q.k ≠ .nop → (r = parseNum ∨ r = rchr) →
       Kind w g ⟨q, l, i⟩ o c' := by
     intro r e hn hr
@@ -73,16 +68,8 @@ theorem kind {c o c'} (h : sstep w g c = .ok o c') : Kind w g c o c' := by
   cases e : fetch g q.k with
   | nop => exact fr _ _ (by rw [e]; rfl) (.inl rfl)
   | halt => simp only [sstep, e, act] at h; cases h
-  | add => exact bi _ (by rw [e]; rfl) (by simp [e])
-  | mul => exact bi _ (by rw [e]; rfl) (by simp [e])
-  | sub => exact bi _ (by rw [e]; rfl) (by simp [e])
-  | div => exact bi _ (by rw [e]; rfl) (by simp [e])
-  | mod => exact bi _ (by rw [e]; rfl) (by simp [e])
-  | cmp => exact bi _ (by rw [e]; rfl) (by simp [e])
-  | br => exact on _ (by rw [e]; rfl) (by simp [e]) (fun _ => .inl rfl)
-  | pop => exact on _ (by rw [e]; rfl) (by simp [e]) (fun _ => .inl rfl)
-  | printNum => exact on _ (by rw [e]; rfl) (by simp [e]) (fun _ => .inl rfl)
-  | printChr => exact on _ (by rw [e]; rfl) (by simp [e]) (fun _ => .inl rfl)
+  | add | mul | sub | div | mod | cmp => exact bi _ (by rw [e]; rfl) (by simp [e])
+  | br | pop | printNum | printChr => exact on _ (by rw [e]; rfl) (by simp [e]) (fun _ => .inl rfl)
   | push n => exact fr _ _ (by rw [e]; rfl) (.inr ⟨by simp [e], _, rfl⟩)
   | readNum => exact rd _ (by rw [e]; rfl) (by simp [e]) (.inl rfl)
   | readChr => exact rd _ (by rw [e]; rfl) (by simp [e]) (.inr rfl)
@@ -225,10 +212,6 @@ theorem HI.step {Mk h c o c'} (h1 : 1 ≤ h) (H : HI w g Mk h c) (k : Kind w g c
           rcases List.mem_cons.1 hm' with x | x
           · subst x; exact hM hn v (by rw [e2, hu']; simp)
           · exact up_mk hm m x
-      have one : ∀ (v : Int), 1 ≤ u.length → u' = [v] → HI w g Mk h c' := by
-        intro v hu hu'
-        refine ⟨(ms.drop (u.length-1)).map Mark.up, v :: ys1, rest, by rw [e2, hu']; simp, hrest, ⟨by simp; omega, pw _, ?_⟩, up_mk hm⟩
-        intro i m hi; simpa using keep v [] hu hu' i m hi
       have low : ∀ i m, ((ms.drop u.length).map Mark.up)[i]? = some m → RR w g m.n m.q [m.x] c'.q (u' ++ ys1.take (i+1)) := by
         intro i m hi
         rw [List.getElem?_map] at hi
@@ -241,40 +224,25 @@ theorem HI.step {Mk h c o c'} (h1 : 1 ≤ h) (H : HI w g Mk h c) (k : Kind w g c
         intro hu'
         refine ⟨(ms.drop u.length).map Mark.up, ys1, rest, by rw [e2, hu']; simp, hrest, ⟨by simp; omega, pw _, ?_⟩, up_mk hm⟩
         intro i m hi; simpa [hu'] using low i m hi
-      rcases h3 with ⟨_, x⟩ | ⟨hn, x⟩
+      rcases h3 with x | ⟨hn, ⟨v, y⟩ | ⟨hu, v, z, y⟩⟩
       · exact zero x
-      · rcases x with ⟨x, v, y⟩ | ⟨a, x, y | ⟨v, y⟩ | ⟨v, z, y⟩⟩ | ⟨a, b, x, ⟨v, y⟩ | ⟨v, z, y⟩⟩
-        · refine ⟨⟨c'.q, v, 0⟩ :: (ms.drop u.length).map Mark.up, v :: ys1, rest, by rw [e2, y]; simp, hrest, ?_, ?_⟩
-          · refine Tw.cons v (by simp; omega) (pw _) up_pos ?_
-            intro i m hi; simpa [y] using low i m hi
-          · intro m hm'
-            rcases List.mem_cons.1 hm' with x | x
-            · subst x; exact hM hn v (by rw [e2, y]; simp)
-            · exact up_mk hm m x
-        · exact zero y
-        · exact one v (by simp [x]) y
-        · exact two v z (by simp [x]) y hn
-        · exact one v (by simp [x]) y
-        · exact two v z (by simp [x]) y hn
+      · refine ⟨⟨c'.q, v, 0⟩ :: (ms.drop u.length).map Mark.up, v :: ys1, rest, by rw [e2, y]; simp, hrest, ?_, ?_⟩
+        · refine Tw.cons v (by simp; omega) (pw _) up_pos ?_
+          intro i m hi; simpa [y] using low i m hi
+        · intro m hm'
+          rcases List.mem_cons.1 hm' with x | x
+          · subst x; exact hM hn v (by rw [e2, y]; simp)
+          · exact up_mk hm m x
+      · exact two v z hu y hn
     · -- 표지가 붙은 부분보다 깊이 꺼낸 경우
       have hl : l.length + u.length = ys.length + rest.length := by
         have := congrArg List.length e; simp at this; omega
       have small : l.length + 1 ≤ h := by omega
-      have mk1 : ∀ v y, u' = [v, y] → fetch g c.q.k ≠ .nop → HI w g Mk h c' := by
-        intro v y hu' hn
-        refine ⟨[⟨c'.q, v, 0⟩], [v], y :: l, by rw [e2, hu']; rfl, by simp; omega, Tw.cons v rfl .nil (by simp) (by simp), ?_⟩
+      rcases h3 with x | ⟨hn, ⟨v, y⟩ | ⟨_, v, z, hu'⟩⟩
+      · exact .base (by rw [e2, x]; simp; omega)
+      · exact .base (by rw [e2, y]; simp; omega)
+      · refine ⟨[⟨c'.q, v, 0⟩], [v], z :: l, by rw [e2, hu']; rfl, by simp; omega, Tw.cons v rfl .nil (by simp) (by simp), ?_⟩
         intro m hm'; simp at hm'; subst hm'; exact hM hn v (by rw [e2, hu']; simp)
-      have mk0 : u'.length ≤ 1 → HI w g Mk h c' := by
-        intro hu'; exact .base (by rw [e2]; simp; omega)
-      rcases h3 with ⟨_, x⟩ | ⟨hn, x⟩
-      · exact mk0 (by simp [x])
-      · rcases x with ⟨x, v, y⟩ | ⟨a, x, y | ⟨v, y⟩ | ⟨v, z, y⟩⟩ | ⟨a, b, x, ⟨v, y⟩ | ⟨v, z, y⟩⟩
-        · exact mk0 (by simp [y])
-        · exact mk0 (by simp [y])
-        · exact mk0 (by simp [y])
-        · exact mk1 v z y hn
-        · exact mk0 (by simp [y])
-        · exact mk1 v z y hn
 
 /-- 서로 다른 (상태, 값) 쌍이 G 가지뿐이면 표지의 수는 G 이하이다: 끝나는 실행에서는. -/
 theorem HI.len {Mk : Md → Int → Prop} {G h c N T} (hG : ∀ L : List (Md × Int), L.Nodup → (∀ a ∈ L, Mk a.1 a.2) → L.length ≤ G)

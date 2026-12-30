@@ -165,6 +165,18 @@ theorem post_ok {k : Kont} {l Q n m rd ep f a} (h : Enc l Q n m a) (e : post k Q
   | false =>
     rw [h1] at e; exact .inr e
 
+/-- 명령 c 뒤에는 멈추거나, 진 큐이거나, 탐색이 그대로 이어진다 -/
+def OpOk (k : Kont) (c : Nat) (q : List Elt) (Q m rd ep : Nat) (a : Elt) : Prop :=
+  aop inp0 c q rd = none ∨ ∃ q' rd' f, aop inp0 c q rd = some (q', rd', f) ∧ rd' ≤ 24 ∧ q' ≠ [] ∧ (Bad q' ∨ Cont k c Q m ep a q' rd' f)
+
+/-- 새로 세기 시작한다 -/
+theorem new_ok {k : Kont} {l Q n m rd ep ep' f a c Q0 m0 a0} (h : Enc l Q n m a) (hp : ep < ep') (e : post k Q n m rd ep' f = true) : Bad l ∨ Cont k c Q0 m0 ep a0 l rd f :=
+  (post_ok h e).imp_right fun g => ⟨_, _, _, _, a, g, h, .inl hp⟩
+/-- 맨 앞이 그대로다 -/
+theorem keep_ok {k : Kont} {l Q n m rd ep f a c Q0 m0} (h : Enc l Q n m a) (hz : z Q = z Q0) (hL : LiftOp (z Q0) a c f m0 m) (e : post k Q n m rd ep f = true) :
+    Bad l ∨ Cont k c Q0 m0 ep a l rd f :=
+  (post_ok h e).imp_right fun g => ⟨_, _, _, _, a, g, h, .inr ⟨rfl, hz, rfl, hL⟩⟩
+
 /-- 맨 앞이 바뀌면 새로 센다 -/
 theorem enc_fresh {l n} (hs : ∀ x ∈ l, x.Small) (hn : n = l.length) (hl : l ≠ []) : ∃ a, Enc l (pack l) n (nif (z (pack l)) n 1) a := by
   cases h : z (pack l) with
@@ -183,9 +195,7 @@ theorem fresh_ok {k : Kont} {l Q n rd ep f c Q0 m0 a0} (hQ : Q = pack l) (hs : �
   rw [frc_eq] at e
   subst hQ
   obtain ⟨a, ha⟩ := enc_fresh hs hn hl
-  rcases post_ok ha e with h | h
-  · exact .inl h
-  · exact .inr ⟨_, _, _, _, a, h, ha, .inl (Nat.lt_succ_self _)⟩
+  exact new_ok ha (Nat.lt_succ_self _) e
 
 theorem inp0_code (i : Nat) : (inp0 i).code = rdc i := by
   unfold inp0 rdc
@@ -273,29 +283,24 @@ theorem pair_ok {k : Kont} {r : List Elt} {Q n m rd ep a} (hs : ∀ x ∈ a :: a
     rcases List.mem_append.1 hy with hy | hy
     · exact hs y (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ hy))
     · rw [List.mem_singleton.1 hy]; constructor <;> decide
-  have hz : z (pack r) = false := by
-    cases g : z (pack r) with
-    | false => rfl
-    | true =>
+  have hz : z (pack r) = false := Bool.eq_false_iff.2 fun g => by
       have g := z_iff.1 g
       have : a.code = 0 := by rw [hr] at g; have : a.code + 1048576 * pack (List.replicate j a ++ t) = 0 := g; omega
       have : z Q = true := z_iff.2 (by rw [hQ]; show a.code + 1048576 * (a.code + 1048576 * pack r) = 0; rw [g, this])
       rw [hzQ] at this; cases this
   have he : Enc (r ++ [.con 0]) (pack r) (Nat.pred n) (Nat.sub (j+3) 2) a :=
     ⟨(pack_snoc0 r).symm, by rw [hn]; simp, sr, by rw [hz]; exact ⟨t ++ [.con 0], by rw [hr, List.append_assoc]; rfl, fun h => by cases h⟩, fun _ => by show 1 ≤ j + 1; omega⟩
-  rcases post_ok he e with g | g
-  · exact .inl g
-  · refine .inr ⟨_, _, _, _, a, g, he, .inr ⟨rfl, hz.trans hzQ.symm, rfl, ?_⟩⟩
-    rw [hzQ]
-    rintro σ k l rd ⟨t', hl', hz'⟩
-    refine ⟨⟨_, ⟨t', hl', hz'⟩, by omega, fun _ => by omega, fun _ => .inl (by omega)⟩, ?_⟩
-    refine ⟨_, rd, ?_, t' ++ [.con 0], rfl, fun h => by cases h⟩
-    rw [hl', show j + 3 + k = (j + k) + 3 by omega, aop_pair]
-    congr 2
-    rw [show Nat.sub (j+3) 2 + k = (j + k) + 1 by show j + 1 + k = _; omega]
+  refine keep_ok he (hz.trans hzQ.symm) ?_ e
+  rw [hzQ]
+  rintro σ k l rd ⟨t', hl', hz'⟩
+  refine ⟨⟨_, ⟨t', hl', hz'⟩, by omega, fun _ => by omega, fun _ => .inl (by omega)⟩, ?_⟩
+  refine ⟨_, rd, ?_, t' ++ [.con 0], rfl, fun h => by cases h⟩
+  rw [hl', show j + 3 + k = (j + k) + 3 by omega, aop_pair]
+  congr 2
+  rw [show Nat.sub (j+3) 2 + k = (j + k) + 1 by show j + 1 + k = _; omega]
 
 theorem oper0 {k : Kont} {q Q n m rd ep a} (h : Enc q Q n m a) (hq : q = [] → 0 = 1) (hr : rd ≤ 24) (e : oper k Q n m rd ep 0 = true) :
-    aop inp0 0 q rd = none ∨ ∃ q' rd' f, aop inp0 0 q rd = some (q', rd', f) ∧ rd' ≤ 24 ∧ q' ≠ [] ∧ (Bad q' ∨ Cont k 0 Q m ep a q' rd' f) := by
+    OpOk k 0 q Q m rd ep a := by
   obtain ⟨hQ, hn, hs, hl, hp⟩ := h
   cases q with
   | nil => exact absurd (hq rfl) (by decide)
@@ -354,16 +359,14 @@ theorem oper0 {k : Kont} {q Q n m rd ep a} (h : Enc q Q n m a) (hq : q = [] → 
                 rw [g] at this; cases this
           have he : Enc (y :: u) (pack (y :: u)) (Nat.pred n) (Nat.pred (m+2)) a :=
             ⟨rfl, hn', sr, by rw [hzz]; exact ⟨t, hu, hz⟩, fun _ => by show 1 ≤ m + 1; omega⟩
-          rcases post_ok he e with g | g
-          · exact .inl g
-          · refine .inr ⟨_, _, _, _, a, g, he, .inr ⟨rfl, hzz, rfl, ?_⟩⟩
-            rintro σ k l rd ⟨t', hl', hz'⟩
-            refine ⟨⟨_, ⟨t', hl', hz'⟩, by omega, fun _ => by omega, fun h => absurd h (by decide)⟩, ?_⟩
-            refine ⟨List.replicate (m + 1 + k) a ++ t', rd, ?_, t', rfl, hz'⟩
-            subst hl'
-            rw [show m + 2 + k = (m + 1 + k) + 1 by omega, rep_snoc, ← hxa]
-            refine hlift _ _ _ (by rw [show m + 1 + k = (m + k) + 1 by omega]; exact List.cons_ne_nil _ _) fun i hi => ?_
-            rw [show m + 1 + k = (m + k) + 1 by omega, rep_snoc, hi]; rfl
+          refine keep_ok he hzz ?_ e
+          rintro σ k l rd ⟨t', hl', hz'⟩
+          refine ⟨⟨_, ⟨t', hl', hz'⟩, by omega, fun _ => by omega, fun h => absurd h (by decide)⟩, ?_⟩
+          refine ⟨List.replicate (m + 1 + k) a ++ t', rd, ?_, t', rfl, hz'⟩
+          subst hl'
+          rw [show m + 2 + k = (m + 1 + k) + 1 by omega, rep_snoc, ← hxa]
+          refine hlift _ _ _ (by rw [show m + 1 + k = (m + k) + 1 by omega]; exact List.cons_ne_nil _ _) fun i hi => ?_
+          rw [show m + 1 + k = (m + k) + 1 by omega, rep_snoc, hi]; rfl
       cases x with
       | con c =>
         rw [odd_con] at e
@@ -389,7 +392,7 @@ theorem oper0 {k : Kont} {q Q n m rd ep a} (h : Enc q Q n m a) (hq : q = [] → 
           rw [← hf]; exact e
 
 theorem oper1 {k : Kont} {q Q n m rd ep a} (h : Enc q Q n m a) (_ : q = [] → 1 = 1) (hr : rd ≤ 24) (e : oper k Q n m rd ep 1 = true) :
-    aop inp0 1 q rd = none ∨ ∃ q' rd' f, aop inp0 1 q rd = some (q', rd', f) ∧ rd' ≤ 24 ∧ q' ≠ [] ∧ (Bad q' ∨ Cont k 1 Q m ep a q' rd' f) := by
+    OpOk k 1 q Q m rd ep a := by
   obtain ⟨hQ, hn, hs, hl, hp⟩ := h
   right
   have e : (bif' (Nat.ble rd 23) (bif' (z Q) (post k (snoc Q n (rdc rd)) (Nat.succ n) 1 (Nat.succ rd) (Nat.succ ep) true)
@@ -424,25 +427,21 @@ theorem oper1 {k : Kont} {q Q n m rd ep a} (h : Enc q Q n m a) (_ : q = [] → 1
       have he : ∃ a, Enc (q ++ [inp0 rd]) (pack (q ++ [inp0 rd])) (Nat.succ n) 1 a := by
         have := enc_fresh sm' hn' (by simp); rw [nz] at this; exact this
       obtain ⟨a', he⟩ := he
-      rcases post_ok he e with g | g
-      · exact .inl g
-      · exact .inr ⟨_, _, _, _, a', g, he, .inl (Nat.lt_succ_self _)⟩
+      exact new_ok he (Nat.lt_succ_self _) e
     | false =>
       rw [h3] at e
       obtain ⟨t, ht, hz⟩ := hl
       have qn : q ≠ [] := fun g => by rw [hQ, g] at h3; cases h3
       have he : Enc (q ++ [inp0 rd]) (pack (q ++ [inp0 rd])) (Nat.succ n) m a :=
         ⟨rfl, hn', sm', by rw [nz]; exact ⟨t ++ [inp0 rd], by rw [ht]; simp, fun h => by cases h⟩, fun _ => hp qn⟩
-      rcases post_ok he e with g | g
-      · exact .inl g
-      · refine .inr ⟨_, _, _, _, a, g, he, .inr ⟨rfl, nz.trans h3.symm, rfl, ?_⟩⟩
-        rintro σ k l rd ⟨t', hl', hz'⟩
-        refine ⟨⟨_, ⟨t', hl', hz'⟩, by have := hp qn; omega, fun h => absurd h (by decide), fun h => absurd h (by decide)⟩, ?_⟩
-        rw [h3]
-        exact ⟨_, _, rfl, t' ++ [σ rd], by rw [hl']; simp, fun h => by cases h⟩
+      refine keep_ok he (nz.trans h3.symm) ?_ e
+      rintro σ k l rd ⟨t', hl', hz'⟩
+      refine ⟨⟨_, ⟨t', hl', hz'⟩, by have := hp qn; omega, fun h => absurd h (by decide), fun h => absurd h (by decide)⟩, ?_⟩
+      rw [h3]
+      exact ⟨_, _, rfl, t' ++ [σ rd], by rw [hl']; simp, fun h => by cases h⟩
 
 theorem tak1 {k : Kont} {Q n m rd ep a} {x : Elt} (h : Enc ([x]) Q n m a) (hr : rd ≤ 24) (e : tak k Q n m rd ep = true) :
-    aop inp0 2 ([x]) rd = none ∨ ∃ q' rd' f, aop inp0 2 ([x]) rd = some (q', rd', f) ∧ rd' ≤ 24 ∧ q' ≠ [] ∧ (Bad q' ∨ Cont k 2 Q m ep a q' rd' f) := by
+    OpOk k 2 ([x]) Q m rd ep a := by
   obtain ⟨hQ, hn, hs, hl, hp⟩ := h
   unfold tak at e
   rw [frc_eq, frc_eq, frc_eq, frc_eq] at e
@@ -451,12 +450,10 @@ theorem tak1 {k : Kont} {Q n m rd ep a} {x : Elt} (h : Enc ([x]) Q n m a) (hr : 
   rw [show Nat.ble n 1 = true by rw [hn1]; rfl] at e
   refine ⟨[x], rd, false, rfl, hr, by simp, ?_⟩
   have he : Enc [x] Q n m a := ⟨hQ, hn, hs, hl, hp⟩
-  rcases post_ok he e with g | g
-  · exact .inl g
-  · exact .inr ⟨_, _, _, _, a, g, he, .inl (Nat.lt_succ_self _)⟩
+  exact new_ok he (Nat.lt_succ_self _) e
 
 theorem tak2 {k : Kont} {Q n m rd ep a} {x y : Elt} {r : List Elt} (h : Enc (x :: y :: r) Q n m a) (hr : rd ≤ 24) (e : tak k Q n m rd ep = true) :
-    aop inp0 2 (x :: y :: r) rd = none ∨ ∃ q' rd' f, aop inp0 2 (x :: y :: r) rd = some (q', rd', f) ∧ rd' ≤ 24 ∧ q' ≠ [] ∧ (Bad q' ∨ Cont k 2 Q m ep a q' rd' f) := by
+    OpOk k 2 (x :: y :: r) Q m rd ep a := by
   obtain ⟨hQ, hn, hs, hl, hp⟩ := h
   unfold tak at e
   rw [frc_eq, frc_eq, frc_eq, frc_eq] at e
@@ -557,20 +554,18 @@ theorem tak2 {k : Kont} {Q n m rd ep a} {x y : Elt} {r : List Elt} (h : Enc (x :
         have pz := pack_rep0
         have he : Enc (r ++ [.con (0 - 0)]) 0 (Nat.pred n) (Nat.pred m) (.con 0) :=
           ⟨by rw [hr1, pz], hn' _, ss _ s0, ⟨[], by rw [hr1, hm]; simp, fun _ => ⟨rfl, rfl⟩⟩, fun _ => by rw [hm]; show 1 ≤ r.length + 1; omega⟩
-        rcases post_ok he e with g | g
-        · exact .inl g
-        · refine .inr ⟨_, _, _, _, _, g, he, .inr ⟨rfl, h6.symm ▸ rfl, rfl, ?_⟩⟩
-          rw [h6]
-          rintro σ k l rd ⟨t', hl', hz'⟩
-          refine ⟨⟨_, ⟨t', hl', hz'⟩, by omega, fun _ => by omega, fun _ => .inr ⟨rfl, by omega⟩⟩, ?_⟩
-          obtain ⟨_, rfl⟩ := hz' rfl
-          refine ⟨List.replicate (r.length + k) (.con 0) ++ [.con (0 - 0)], rd, ?_, [], ?_, fun _ => ⟨rfl, rfl⟩⟩
-          · rw [hl', hm, List.append_nil, show r.length + 2 + k = (r.length + k) + 2 by omega]; rfl
-          · show List.replicate (r.length + k) (Elt.con 0) ++ [.con 0] = _
-            rw [zero_snoc, List.append_nil, hm]
-            congr 1
-            show r.length + k + 1 = r.length + 1 + k
-            omega
+        refine keep_ok he (h6.symm ▸ rfl) ?_ e
+        rw [h6]
+        rintro σ k l rd ⟨t', hl', hz'⟩
+        refine ⟨⟨_, ⟨t', hl', hz'⟩, by omega, fun _ => by omega, fun _ => .inr ⟨rfl, by omega⟩⟩, ?_⟩
+        obtain ⟨_, rfl⟩ := hz' rfl
+        refine ⟨List.replicate (r.length + k) (.con 0) ++ [.con (0 - 0)], rd, ?_, [], ?_, fun _ => ⟨rfl, rfl⟩⟩
+        · rw [hl', hm, List.append_nil, show r.length + 2 + k = (r.length + k) + 2 by omega]; rfl
+        · show List.replicate (r.length + k) (Elt.con 0) ++ [.con 0] = _
+          rw [zero_snoc, List.append_nil, hm]
+          congr 1
+          show r.length + k + 1 = r.length + 1 + k
+          omega
       | false =>
         rw [h6] at e
         cases h7 : Nat.ble 3 m with
@@ -592,7 +587,7 @@ theorem tak2 {k : Kont} {Q n m rd ep a} {x y : Elt} {r : List Elt} (h : Enc (x :
           exact fresh_ok rfl (ss _ sv) (hn' _) (by simp) e
 
 theorem oper2 {k : Kont} {q Q n m rd ep a} (h : Enc q Q n m a) (hq : q = [] → 2 = 1) (hr : rd ≤ 24) (e : oper k Q n m rd ep 2 = true) :
-    aop inp0 2 q rd = none ∨ ∃ q' rd' f, aop inp0 2 q rd = some (q', rd', f) ∧ rd' ≤ 24 ∧ q' ≠ [] ∧ (Bad q' ∨ Cont k 2 Q m ep a q' rd' f) := by
+    OpOk k 2 q Q m rd ep a := by
   have e : tak k Q n m rd ep = true := e
   match q, h with
   | [], _ => exact absurd (hq rfl) (by decide)
@@ -600,7 +595,7 @@ theorem oper2 {k : Kont} {q Q n m rd ep a} (h : Enc q Q n m a) (hq : q = [] → 
   | x :: y :: r, h => exact tak2 h hr e
 
 theorem oper3 {k : Kont} {q Q n m rd ep a} (h : Enc q Q n m a) (hq : q = [] → 3 = 1) (hr : rd ≤ 24) (e : oper k Q n m rd ep 3 = true) :
-    aop inp0 3 q rd = none ∨ ∃ q' rd' f, aop inp0 3 q rd = some (q', rd', f) ∧ rd' ≤ 24 ∧ q' ≠ [] ∧ (Bad q' ∨ Cont k 3 Q m ep a q' rd' f) := by
+    OpOk k 3 q Q m rd ep a := by
   obtain ⟨hQ, hn, hs, hl, hp⟩ := h
   cases q with
   | nil => exact absurd (hq rfl) (by decide)
@@ -624,17 +619,15 @@ theorem oper3 {k : Kont} {q Q n m rd ep a} (h : Enc q Q n m a) (hq : q = [] → 
     have he : Enc (x :: x :: r) (pack (x :: x :: r)) (Nat.succ n) (Nat.succ (m+1)) a :=
       ⟨rfl, by rw [hn]; rfl, fun y hy => hs y (by rcases List.mem_cons.1 hy with rfl | hy; exact List.mem_cons_self ..; exact hy),
         by rw [hzz]; exact ⟨t, by rw [ht, hxa]; rfl, hz⟩, fun _ => by show 1 ≤ m + 2; omega⟩
-    rcases post_ok he e with g | g
-    · exact .inl g
-    · refine .inr ⟨_, _, _, _, a, g, he, .inr ⟨rfl, hzz, rfl, ?_⟩⟩
-      rintro σ k l rd ⟨t', hl', hz'⟩
-      refine ⟨⟨_, ⟨t', hl', hz'⟩, by omega, fun h => absurd h (by decide), fun h => absurd h (by decide)⟩, ?_⟩
-      refine ⟨a :: l, rd, ?_, t', ?_, hz'⟩
-      · rw [hl', show m + 1 + k = (m + k) + 1 by omega]; rfl
-      · rw [hl', show Nat.succ (m+1) + k = (m + 1 + k) + 1 by omega]; rfl
+    refine keep_ok he hzz ?_ e
+    rintro σ k l rd ⟨t', hl', hz'⟩
+    refine ⟨⟨_, ⟨t', hl', hz'⟩, by omega, fun h => absurd h (by decide), fun h => absurd h (by decide)⟩, ?_⟩
+    refine ⟨a :: l, rd, ?_, t', ?_, hz'⟩
+    · rw [hl', show m + 1 + k = (m + k) + 1 by omega]; rfl
+    · rw [hl', show Nat.succ (m+1) + k = (m + 1 + k) + 1 by omega]; rfl
 
 theorem oper4 {k : Kont} {q Q n m rd ep a} (h : Enc q Q n m a) (hq : q = [] → 4 = 1) (hr : rd ≤ 24) (e : oper k Q n m rd ep 4 = true) :
-    aop inp0 4 q rd = none ∨ ∃ q' rd' f, aop inp0 4 q rd = some (q', rd', f) ∧ rd' ≤ 24 ∧ q' ≠ [] ∧ (Bad q' ∨ Cont k 4 Q m ep a q' rd' f) := by
+    OpOk k 4 q Q m rd ep a := by
   obtain ⟨hQ, hn, hs, hl, hp⟩ := h
   right
   have e : k Q n m rd ep true = true := e
@@ -643,7 +636,7 @@ theorem oper4 {k : Kont} {q Q n m rd ep a} (h : Enc q Q n m a) (hq : q = [] → 
 
 /-- **명령 하나를 옳게 따라간다.** -/
 theorem oper_ok {k : Kont} {q Q n m rd ep c a} (h : Enc q Q n m a) (hc : c < 5) (hq : q = [] → c = 1) (hr : rd ≤ 24) (e : oper k Q n m rd ep c = true) :
-    aop inp0 c q rd = none ∨ ∃ q' rd' f, aop inp0 c q rd = some (q', rd', f) ∧ rd' ≤ 24 ∧ q' ≠ [] ∧ (Bad q' ∨ Cont k c Q m ep a q' rd' f) := by
+    OpOk k c q Q m rd ep a := by
   match c, hc with
   | 0, _ => exact oper0 h hq hr e
   | 1, _ => exact oper1 h hq hr e

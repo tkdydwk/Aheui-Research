@@ -52,61 +52,34 @@ theorem not_mem_six {r o x : Op} (hr : r = .readNum ∨ r = .readChr) (ho : o �
 /-- **64비트 하한 1.** 모든 풀이에는 한글이 7자 이상 있다. -/
 theorem lower7_64 (h : Solves wrap64 src) : 7 ≤ hangulCount src := by
   by_cases hc : hangulCount src ≤ 2^20
-  · obtain ⟨r, o, hr, ho, nd, hu⟩ := need_six h
+  · obtain ⟨r, o, hr, ho, hu⟩ := need_six h
     obtain ⟨x, hx, ux⟩ := need_mover h hc
-    refine count_ops src (x :: [r, o, .halt, .printChr, .br, .dup]) (List.nodup_cons.2 ⟨not_mem_six hr ho hx, nd⟩) ?_
-    intro y hy
-    rcases List.mem_cons.1 hy with e | e
-    · exact e ▸ ⟨(mover_ne hx).1, ux⟩
-    · exact hu y e
+    exact (hu.cons (not_mem_six hr ho hx) (mover_ne hx).1 ux).count
   · have : (7 : Nat) ≤ 2^20 := by decide
     omega
 
 theorem makers_list (h : Solves wrap64 src) (hr : ¬ Uses src .readChr) (hc : hangulCount src ≤ 2^20) :
-    ∃ x a b, Mover x ∧ [x, a, b, .readNum, .halt, .printChr, .br, .dup].Nodup ∧ Maker a ∧ Maker b ∧
-      ∀ y ∈ [x, a, b, .readNum, .halt, .printChr, .br, .dup], y ≠ .nop ∧ Uses src y := by
+    ∃ x a b, Mover x ∧ Maker a ∧ Maker b ∧ Has src [x, a, b, .readNum, .halt, .printChr, .br, .dup] := by
   obtain ⟨x, hx, ux⟩ := need_mover h hc
-  obtain ⟨a, b, hab, ma, mb, ua, ub⟩ := need_two_makers nice_wrap64 h hr
-  have hN : Uses src .readNum := (need_read h).resolve_right hr
-  have na := maker_ne ma
-  have nb := maker_ne mb
+  obtain ⟨a, b, ma, mb, hu⟩ := need_makers nice_wrap64 h hr
   have nx := mover_ne hx
   have xa : x ≠ a := fun e => nx.2.2.2.2.2.2.2.2 (e ▸ ma)
   have xb : x ≠ b := fun e => nx.2.2.2.2.2.2.2.2 (e ▸ mb)
-  refine ⟨x, a, b, hx, by simp [hab, na, nb, nx, xa, xb], ma, mb, ?_⟩
-  intro y hy
-  simp only [List.mem_cons, List.not_mem_nil, or_false] at hy
-  rcases hy with e | e | e | e | e | e | e | e <;> subst e
-  · exact ⟨nx.1, ux⟩
-  · exact ⟨na.1, ua⟩
-  · exact ⟨nb.1, ub⟩
-  · exact ⟨by decide, hN⟩
-  · exact ⟨by decide, need_halt h⟩
-  · exact ⟨by decide, need_printChr h⟩
-  · exact ⟨by decide, need_br h⟩
-  · exact ⟨by decide, need_dup h⟩
+  exact ⟨x, a, b, hx, ma, mb, hu.cons (by simp [nx, xa, xb]) nx.1 ux⟩
 
 /-- **64비트 하한 2.** `밯` 을 쓰지 않는 풀이에는 한글이 8자 이상 있다. -/
 theorem lower8_64 (h : Solves wrap64 src) (hr : ¬ Uses src .readChr) : 8 ≤ hangulCount src := by
   by_cases hc : hangulCount src ≤ 2^20
-  · obtain ⟨x, a, b, _, nd, _, _, hu⟩ := makers_list h hr hc
-    exact count_ops src _ nd hu
+  · obtain ⟨x, a, b, _, _, _, hu⟩ := makers_list h hr hc
+    exact hu.count
   · have : (8 : Nat) ≤ 2^20 := by decide
     omega
 
 /-- **64비트 하한 3.** `밯` 을 쓰지 않고 `망` 을 쓰는 풀이에는 한글이 9자 이상 있다. -/
 theorem lower9_64 (h : Solves wrap64 src) (hr : ¬ Uses src .readChr) (hp : Uses src .printNum) : 9 ≤ hangulCount src := by
   by_cases hc : hangulCount src ≤ 2^20
-  · obtain ⟨x, a, b, hx, nd, ma, mb, hu⟩ := makers_list h hr hc
-    have na := maker_ne ma
-    have nb := maker_ne mb
-    have nx := mover_ne hx
-    refine count_ops src (.printNum :: [x, a, b, .readNum, .halt, .printChr, .br, .dup]) (List.nodup_cons.2 ⟨?_, nd⟩) ?_
-    · simp [na.2.2.2.2.2.2.2.symm, nb.2.2.2.2.2.2.2.symm, nx.2.2.2.1.symm]
-    · intro y hy
-      rcases List.mem_cons.1 hy with e | e
-      · exact e ▸ ⟨by decide, hp⟩
-      · exact hu y e
+  · obtain ⟨x, a, b, hx, ma, mb, hu⟩ := makers_list h hr hc
+    exact (hu.cons (x := .printNum) (by simp [(maker_ne ma).2.2.2.2.2.2.2.symm, (maker_ne mb).2.2.2.2.2.2.2.symm, (mover_ne hx).2.2.2.1.symm]) (by decide) hp).count
   · have : (9 : Nat) ≤ 2^20 := by decide
     omega
 
@@ -119,17 +92,10 @@ theorem seven_only (h : Solves wrap64 src) (h7 : hangulCount src ≤ 7) :
   · exact seven_shape nice_wrap64 h h7 hq
   · exfalso
     have hc : hangulCount src ≤ 2^20 := Nat.le_trans h7 (by decide)
-    obtain ⟨r, o, hr, ho, nd, hu⟩ := need_six h
+    obtain ⟨r, o, hr, ho, hu⟩ := need_six h
     obtain ⟨x, y, hxy, hx, hy, ux, uy⟩ := two_movers h hc hq
-    have := count_ops src (x :: y :: [r, o, .halt, .printChr, .br, .dup])
-      (List.nodup_cons.2 ⟨by simp only [List.mem_cons]; exact fun h => h.elim hxy (fun h => not_mem_six hr ho hx (by simpa using h)),
-        List.nodup_cons.2 ⟨not_mem_six hr ho hy, nd⟩⟩) (by
-      intro z hz
-      rcases List.mem_cons.1 hz with e | e
-      · exact e ▸ ⟨(mover_ne hx).1, ux⟩
-      · rcases List.mem_cons.1 e with e | e
-        · exact e ▸ ⟨(mover_ne hy).1, uy⟩
-        · exact hu z e)
+    have := ((hu.cons (not_mem_six hr ho hy) (mover_ne hy).1 uy).cons
+      (fun h => (List.mem_cons.1 h).elim hxy (not_mem_six hr ho hx)) (mover_ne hx).1 ux).count
     simp at this; omega
 
 end Aheui

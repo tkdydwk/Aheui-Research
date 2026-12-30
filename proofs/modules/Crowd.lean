@@ -333,9 +333,7 @@ theorem crowd_false {G : Tile .add g} {V p0 p u v} {pfx o : List Char} (hL : Lp 
         · rcases List.mem_append.1 h with h | h
           · exact h
           · have := hR0 v h; omega
-    have := hc.len (List.range (8^28)) List.nodup_range (fun a ha => List.mem_range.1 ha)
-    rw [List.length_range] at this
-    exact absurd this (by decide)
+    exact absurd hc.le (by decide)
 
 end Aheui
 #print axioms Aheui.dmr_ok

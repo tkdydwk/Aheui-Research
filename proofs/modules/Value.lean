@@ -79,6 +79,18 @@ structure DStep (c rd : Nat) (D D' : List Dat) (q' : List Elt) (f : Bool) : Prop
 
 variable {D : List Dat} {rd : Nat} {q' : List Elt} {rd' : Nat} {f : Bool}
 
+/-- 바로 뒤도 같은 자유 숫자이면 사본이다 -/
+theorem dis_copy {i p c t} (hS : Dis (.fr i p c :: t)) (h : (t.map Dat.elt).head? = some (.fr i)) : ∃ t', t = .fr i p c :: t' := by
+  rcases dis_front hS with h' | nd
+  · exact h'
+  · exfalso
+    cases t with
+    | nil => cases h
+    | cons b t =>
+      cases b with
+      | con _ => cases h
+      | fr j _ _ => cases h; exact (List.nodup_cons.1 nd).1 (List.mem_cons_self ..)
+
 theorem dstep0 (hF : ∀ d ∈ D, d.Fine) (hS : D ≠ [] → Dis D) (h : aop inp0 0 (D.map Dat.elt) rd = some (q', rd', f)) : rd' = rd ∧ ∃ D', DStep 0 rd D D' q' f := by
   cases D with
   | nil => cases h
@@ -99,16 +111,7 @@ theorem dstep0 (hF : ∀ d ∈ D, d.Fine) (hS : D ≠ [] → Dis D) (h : aop inp
       split at h
       · rename_i ht
         cases h
-        obtain ⟨t', rfl⟩ : ∃ t', t = .fr i p c :: t' := by
-          rcases dis_front hS with h | h
-          · exact h
-          · exfalso
-            cases t with
-            | nil => cases ht
-            | cons b t =>
-              cases b with
-              | con _ => cases ht
-              | fr j _ _ => cases ht; exact (List.nodup_cons.1 h).1 (List.mem_cons_self ..)
+        obtain ⟨t', rfl⟩ := dis_copy hS ht
         refine ⟨rfl, _, rfl, by simp, fun d hd => hF d (List.mem_cons_of_mem _ hd), dis_tail hS (by simp), fun j => by simp [ids_fr], fun x hx J J' hJ => ?_⟩
         rw [if_neg (by decide)] at hJ; subst hJ
         have : wrap64 (p * x i + c) ≠ 0 := fr_ne (hx i) (hF (.fr i p c) (by simp))
@@ -166,6 +169,14 @@ theorem push2 {a b v : Dat} {r} (hF : ∀ d ∈ a :: b :: r, d.Fine) (hv : v.Fin
     show VEff.ok true [] 21 (ins 21 (wrap64 (b.val x - a.val x)) (r.map (Dat.val x))) _ = _
     rw [hx x hxo]; simp [ins]
 
+/-- 자유 숫자 하나와 상수: 숫자가 뒤로 간다 -/
+theorem move2 {a b : Dat} {i p c r} (hF : ∀ d ∈ a :: b :: r, d.Fine) (e : ids (a :: b :: r) = i :: ids r) (hd : (ids (a :: b :: r)).Nodup) (hv : (Dat.fr i p c).Fine)
+    (hx : ∀ x : Nat → Int, wrap64 (b.val x - a.val x) = wrap64 (p * x i + c)) : DStep 2 rd (a :: b :: r) (r ++ [.fr i p c]) (r.map Dat.elt ++ [.fr i]) true := by
+  rw [e] at hd
+  have nd := List.nodup_cons.1 hd
+  refine push2 hF hv (dis_of (by simp) (nodup_snoc nd.2 fun j hj => by cases hj; exact nd.1)) (fun j => ?_) (fun x _ => hx x)
+  rw [ids_app, e, show ids [Dat.fr i p c] = [i] from rfl]; simp [or_comm]
+
 theorem dstep2 (hF : ∀ d ∈ D, d.Fine) (hS : D ≠ [] → Dis D) (h : aop inp0 2 (D.map Dat.elt) rd = some (q', rd', f)) : rd' = rd ∧ ∃ D', DStep 2 rd D D' q' f := by
   match D, hF, hS, h with
   | [], _, _, h => cases h
@@ -203,20 +214,10 @@ theorem dstep2 (hF : ∀ d ∈ D, d.Fine) (hS : D ≠ [] → Dis D) (h : aop inp
           rcases dis_front hS with ⟨_, h⟩ | h
           · cases h
           · exact h
-        have nd' := List.nodup_cons.1 nd
-        refine ⟨rfl, _, push2 hF (v := .fr j p (e - c)) ?_ ?_ (fun i => ?_) (fun x _ => ?_)⟩
+        refine ⟨rfl, _, move2 (p := p) (c := e - c) hF rfl nd ⟨fb.1, ?_⟩ fun x => ?_⟩
         · have fa : c % 2 = 0 := fa
-          exact ⟨fb.1, by have := fb.2; omega⟩
-        · exact dis_of (by simp) (nodup_snoc nd'.2 fun i hi => by cases hi; exact nd'.1)
-        · rw [ids_app, List.mem_append, ids_one, ids_con, ids_fr, List.mem_cons]
-          constructor
-          · rintro (h | h)
-            · exact .inr h
-            · cases h; exact .inl rfl
-          · rintro (h | h)
-            · subst h; exact .inr rfl
-            · exact .inl h
-        · show wrap64 (wrap64 (p * x j + e) - c) = wrap64 (p * x j + (e - c))
+          have := fb.2; omega
+        · show wrap64 (wrap64 (p * x j + e) - c) = _
           rw [wrap_r]; congr 1; omega
     | fr i p c =>
       cases b with
@@ -227,21 +228,10 @@ theorem dstep2 (hF : ∀ d ∈ D, d.Fine) (hS : D ≠ [] → Dis D) (h : aop inp
           rcases dis_front hS with ⟨_, h⟩ | h
           · cases h
           · exact h
-        have nd' := List.nodup_cons.1 nd
-        refine ⟨rfl, _, push2 hF (v := .fr i (-p) (d - c)) ?_ ?_ (fun j => ?_) (fun x _ => ?_)⟩
-        · have fb : d % 2 = 0 := fb
-          refine ⟨?_, by have := fa.2; omega⟩
-          rcases fa.1 with e | e <;> subst e <;> simp
-        · exact dis_of (by simp) (nodup_snoc (D := r) nd'.2 fun j hj => by cases hj; exact nd'.1)
-        · rw [ids_app, List.mem_append, ids_one, ids_fr, List.mem_cons, ids_con]
-          constructor
-          · rintro (h | h)
-            · exact .inr h
-            · cases h; exact .inl rfl
-          · rintro (h | h)
-            · subst h; exact .inr rfl
-            · exact .inl h
-        · show wrap64 (d - wrap64 (p * x i + c)) = wrap64 (-p * x i + (d - c))
+        have fb : d % 2 = 0 := fb
+        refine ⟨rfl, _, move2 (p := -p) (c := d - c) hF rfl nd ⟨?_, by have := fa.2; omega⟩ fun x => ?_⟩
+        · rcases fa.1 with e | e <;> subst e <;> simp
+        · show wrap64 (d - wrap64 (p * x i + c)) = _
           rw [wrap_l, Int.neg_mul]; congr 1; omega
       | fr j p' c' =>
         have h9 : (if i = j ∧ (r.map Dat.elt).head? = some (.fr i) then some (r.map Dat.elt ++ [.con 0], rd, true) else none) = some (q', rd', f) := h
@@ -255,16 +245,7 @@ theorem dstep2 (hF : ∀ d ∈ D, d.Fine) (hS : D ≠ [] → Dis D) (h : aop inp
             · exact absurd (List.mem_cons_self ..) (List.nodup_cons.1 h).1
           cases e1
           have hS2 := dis_tail hS (by simp)
-          obtain ⟨r', rfl⟩ : ∃ r', r = .fr i p c :: r' := by
-            rcases dis_front hS2 with h | h
-            · exact h
-            · exfalso
-              cases r with
-              | nil => cases hh
-              | cons b r =>
-                cases b with
-                | con _ => cases hh
-                | fr j _ _ => cases hh; exact (List.nodup_cons.1 h).1 (List.mem_cons_self ..)
+          obtain ⟨r', rfl⟩ := dis_copy hS2 hh
           refine ⟨rfl, _, push2 hF (v := .con 0) h0 (dis_snoc (dis_tail hS2 (by simp)) con0) (fun j => ?_) (fun x _ => ?_)⟩
           · rw [ids_app, show ids [Dat.con 0] = [] from rfl]; simp [ids_fr]
           · show wrap64 (wrap64 (p * x i + c) - wrap64 (p * x i + c)) = 0

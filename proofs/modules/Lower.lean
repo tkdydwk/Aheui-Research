@@ -264,34 +264,29 @@ theorem arith_ne {o : Op} (h : o ∈ arith) :
   simp [arith] at h
   rcases h with e | e | e | e | e | e <;> subst e <;> decide
 
+/-- 서로 다른 명령 L 이 모두 쓰인다 -/
+def Has (src : List Char) (L : List Op) : Prop := L.Nodup ∧ ∀ x ∈ L, x ≠ .nop ∧ Uses src x
+theorem Has.cons {L x} (h : Has src L) (h1 : x ∉ L) (h2 : x ≠ .nop) (h3 : Uses src x) : Has src (x :: L) :=
+  ⟨List.nodup_cons.2 ⟨h1, h.1⟩, fun y hy => (List.mem_cons.1 hy).elim (fun e => e ▸ ⟨h2, h3⟩) (h.2 y)⟩
+theorem Has.count {L} (h : Has src L) : L.length ≤ hangulCount src := count_ops src _ h.1 h.2
+
+theorem need_four (h : Solves w src) : Has src [.halt, .printChr, .br, .dup] :=
+  (((Has.cons ⟨List.nodup_nil, fun _ h => nomatch h⟩ (by simp) (by decide) (need_dup h)).cons (by decide) (by decide) (need_br h)).cons
+    (by decide) (by decide) (need_printChr h)).cons (by decide) (by decide) (need_halt h)
+
 /-- 꼭 필요한 명령 여섯 가지 -/
-theorem need_six (h : Solves w src) : ∃ r o, (r = .readNum ∨ r = .readChr) ∧ o ∈ arith ∧
-    [r, o, .halt, .printChr, .br, .dup].Nodup ∧ ∀ x ∈ [r, o, .halt, .printChr, .br, .dup], x ≠ .nop ∧ Uses src x := by
+theorem need_six (h : Solves w src) : ∃ r o, (r = .readNum ∨ r = .readChr) ∧ o ∈ arith ∧ Has src [r, o, .halt, .printChr, .br, .dup] := by
   obtain ⟨o, ho, hu⟩ := need_arith h
   have n := arith_ne ho
-  have mk : ∀ r : Op, (r = .readNum ∨ r = .readChr) → Uses src r → ∃ r o, (r = .readNum ∨ r = .readChr) ∧ o ∈ arith ∧
-    [r, o, .halt, .printChr, .br, .dup].Nodup ∧ ∀ x ∈ [r, o, .halt, .printChr, .br, .dup], x ≠ .nop ∧ Uses src x := by
-    intro r hr hru
-    refine ⟨r, o, hr, ho, ?_, ?_⟩
-    · have : r ≠ o := by rcases hr with e | e <;> subst e <;> intro e' <;> simp_all
-      rcases hr with e | e <;> subst e <;> simp_all
-    · intro x hx
-      simp only [List.mem_cons, List.not_mem_nil, or_false] at hx
-      rcases hx with e | e | e | e | e | e <;> subst e
-      · exact ⟨by rcases hr with e | e <;> subst e <;> decide, hru⟩
-      · exact ⟨n.1, hu⟩
-      · exact ⟨by decide, need_halt h⟩
-      · exact ⟨by decide, need_printChr h⟩
-      · exact ⟨by decide, need_br h⟩
-      · exact ⟨by decide, need_dup h⟩
+  have h5 := (need_four h).cons (x := o) (by simp [n]) n.1 hu
   rcases need_read h with e | e
-  · exact mk _ (.inl rfl) e
-  · exact mk _ (.inr rfl) e
+  · exact ⟨_, o, .inl rfl, ho, h5.cons (by simp [n.2.2.2.1.symm]) (by decide) e⟩
+  · exact ⟨_, o, .inr rfl, ho, h5.cons (by simp [n.2.2.2.2.1.symm]) (by decide) e⟩
 
 /-- **정리 1.** 산술의 정밀도(`w`)가 무엇이든, BOJ 2750 을 푸는 아희 코드에는 한글이 6자 이상 있다. -/
 theorem lower6 (h : Solves w src) : 6 ≤ hangulCount src := by
-  obtain ⟨r, o, _, _, nd, hu⟩ := need_six h
-  exact count_ops src _ nd hu
+  obtain ⟨r, o, _, _, hu⟩ := need_six h
+  exact hu.count
 
 /-! ## 정리 2: 입력을 `방`(수 읽기)으로만 받으면 7자 이상
   숫자 10 을 만들려면 {상수 넣기, 다 따 타 나 라 자} 중 서로 다른 두 가지가 필요하다. -/
@@ -454,43 +449,23 @@ theorem maker_ne {o : Op} (h : Maker o) :
   · exact arith_ne h
   · subst e; simp
 
+/-- `밯` 이 없으면 꼭 필요한 명령 일곱 가지 -/
+theorem need_makers (W : Nice w) (h : Solves w src) (hr : ¬ Uses src .readChr) :
+    ∃ a b, Maker a ∧ Maker b ∧ Has src [a, b, .readNum, .halt, .printChr, .br, .dup] := by
+  obtain ⟨a, b, hab, ha, hb, ua, ub⟩ := need_two_makers W h hr
+  have na := maker_ne ha; have nb := maker_ne hb
+  exact ⟨a, b, ha, hb, (((need_four h).cons (by decide) (by decide) ((need_read h).resolve_right hr)).cons (by simp [nb]) nb.1 ub).cons (by simp [na, hab]) na.1 ua⟩
+
 /-- **정리 2.** 문자 입력(밯)을 쓰지 않는 풀이에는 한글이 7자 이상 있다. (무한 정밀도 정수) -/
 theorem lower7 (h : Solves id src) (hr : ¬ Uses src .readChr) : 7 ≤ hangulCount src := by
-  obtain ⟨a, b, hab, ha, hb, ua, ub⟩ := need_two_makers nice_id h hr
-  have na := maker_ne ha; have nb := maker_ne hb
-  have hread : Uses src .readNum := (need_read h).resolve_right hr
-  refine count_ops src [a, b, .readNum, .halt, .printChr, .br, .dup] ?_ ?_
-  · simp_all
-  · intro x hx
-    simp at hx
-    rcases hx with e | e | e | e | e | e | e <;> subst e
-    · exact ⟨na.1, ua⟩
-    · exact ⟨nb.1, ub⟩
-    · exact ⟨by decide, hread⟩
-    · exact ⟨by decide, need_halt h⟩
-    · exact ⟨by decide, need_printChr h⟩
-    · exact ⟨by decide, need_br h⟩
-    · exact ⟨by decide, need_dup h⟩
+  obtain ⟨a, b, _, _, hu⟩ := need_makers nice_id h hr
+  exact hu.count
 
 /-- **정리 3.** 입력은 방, 출력에 망을 쓰는 보통의 풀이에는 한글이 8자 이상 있다. -/
 theorem lower8 (h : Solves id src) (hr : ¬ Uses src .readChr) (hp : Uses src .printNum) :
     8 ≤ hangulCount src := by
-  obtain ⟨a, b, hab, ha, hb, ua, ub⟩ := need_two_makers nice_id h hr
-  have na := maker_ne ha; have nb := maker_ne hb
-  have hread : Uses src .readNum := (need_read h).resolve_right hr
-  refine count_ops src [a, b, .readNum, .halt, .printChr, .br, .dup, .printNum] ?_ ?_
-  · simp_all
-  · intro x hx
-    simp at hx
-    rcases hx with e | e | e | e | e | e | e | e <;> subst e
-    · exact ⟨na.1, ua⟩
-    · exact ⟨nb.1, ub⟩
-    · exact ⟨by decide, hread⟩
-    · exact ⟨by decide, need_halt h⟩
-    · exact ⟨by decide, need_printChr h⟩
-    · exact ⟨by decide, need_br h⟩
-    · exact ⟨by decide, need_dup h⟩
-    · exact ⟨by decide, hp⟩
+  obtain ⟨a, b, ha, hb, hu⟩ := need_makers nice_id h hr
+  exact (hu.cons (x := .printNum) (by simp [(maker_ne ha).2.2.2.2.2.2.2.symm, (maker_ne hb).2.2.2.2.2.2.2.symm]) (by decide) hp).count
 
 #print axioms lower6
 #print axioms lower7

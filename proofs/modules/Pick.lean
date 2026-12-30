@@ -81,12 +81,7 @@ theorem card_late (h : Solves wrap64 src) (hc : hangulCount src ≤ 7) (hnn : �
   obtain ⟨_, _, ⟨t1, ht1⟩, _⟩ := two_runs ha ha2
   rw [inp1, inp_split hlt] at e
   obtain ⟨m, T1, f1, f2⟩ := hz _ _ _ e
-  have hb : ∃ b, o = ob b := by
-    rcases o with _ | ⟨c1, _ | ⟨c2, o⟩⟩
-    · exact ⟨true, rfl⟩
-    · refine ⟨false, ?_⟩; rw [f2] at ht1; simp at ht1; rw [ht1.1]; rfl
-    · simp at ho
-  obtain ⟨b, rfl⟩ := hb
+  obtain ⟨b, rfl⟩ := ob_of ho (ht1.symm.trans f2)
   have cut : hd9 ++ text (bl 444 0 a) = (hd9 ++ text (bl 66 0 a)) ++ text (bl 378 66 (a / 6^66)) := by rw [bl_cut a, text_app, List.append_assoc]
   rcases suf_or (cut ▸ hx2) with hx | ⟨w, rfl⟩
   · obtain ⟨k', hl⟩ := veval_land f1

@@ -243,29 +243,18 @@ theorem feed_of (hP : Rsv P) (hK : 5 ≤ K ∧ K ≤ 6) {a} (ha : a < 6^444) (hR
           have : (text L1 ++ showInt v') ++ y = (text L1 ++ showInt v') ++ (w ++ '\n' :: text L2) := by
             rw [h50, e1, text_app, text_cons', e3]; simp
           exact List.append_cancel_left this
-        have hlt : L1.length < 132 := by
-          apply Nat.lt_of_not_le; intro hge
-          have : ∃ M, L1 = bl 66 0 a ++ M ∧ bl 378 66 (a / 6^66) = M ++ v :: L2 := by
-            have hh := eL.symm.trans e1
-            have h1 : (bl 66 0 a ++ bl 378 66 (a / 6^66)).take 132 = bl 66 0 a := by rw [List.take_append_of_le_length (by omega), List.take_of_length_le (by omega)]
-            have h2 : (L1 ++ v :: L2).take 132 = L1.take 132 := by rw [List.take_append_of_le_length hge]
-            have h3 : L1.take 132 = bl 66 0 a := by rw [← h2, ← hh, h1]
-            refine ⟨L1.drop 132, by rw [← h3, List.take_append_drop], ?_⟩
-            have h4 : (bl 66 0 a ++ bl 378 66 (a / 6^66)).drop 132 = bl 378 66 (a / 6^66) := List.drop_left' l66
-            rw [← h4, hh, List.drop_append_of_le_length hge]
-          obtain ⟨M, _, hM⟩ := this
+        have no : ∀ M, bl 378 66 (a / 6^66) ≠ M ++ v :: L2 := fun M hM => by
           have h1 := congrArg List.length (hyy.symm.trans hy2)
           rw [hM, text_app, text_cons', e3] at h1
           have := List.length_pos_iff.2 hu
           simp only [List.length_append, List.length_cons] at h1; omega
-        refine ⟨hlt, fun t ht => ?_⟩
-        have hmem : t ∈ bl 66 0 a := by
-          have hh := e1.symm.trans eL
-          have h1 : (L1 ++ v :: L2).take (L1.length + 1) = L1 ++ [v] := by
-            rw [List.take_append]; simp [List.take_of_length_le]
-          have h2 : t ∈ (bl 66 0 a ++ bl 378 66 (a / 6^66)).take (L1.length + 1) := by rw [← hh, h1]; exact ht
-          rw [List.take_append_of_le_length (by omega)] at h2
-          exact List.mem_of_mem_take h2
+        obtain ⟨M, hM⟩ : ∃ M, bl 66 0 a = L1 ++ v :: M := by
+          rcases List.append_eq_append_iff.1 (eL.symm.trans e1) with ⟨M, _, h⟩ | ⟨_ | ⟨x, M⟩, h1, h2⟩
+          · exact absurd h (no M)
+          · exact absurd h2.symm (no [])
+          · cases h2; exact ⟨M, h1⟩
+        refine ⟨by have := congrArg List.length hM; simp at this; omega, fun t ht => ?_⟩
+        have hmem : t ∈ bl 66 0 a := by rw [hM]; simp at ht ⊢; rcases ht with h | h <;> simp [h]
         have hpw := bl_pw 444 0 a (by omega)
         rw [eL] at hpw
         have hx0 : bs 66 + (pq (a / 6^66 % 6)).1 ∈ bl 378 66 (a / 6^66) := List.mem_cons_self ..
@@ -346,10 +335,7 @@ theorem Jt.head (J : Jt P K p c neg A C) (hP : Rsv P) {ns T} (hn : Gd P K neg ns
   obtain ⟨v, hv⟩ := acc ha
   obtain ⟨r, e⟩ := srt_head (l := nms A C neg ns) (m := -1000) (mem_nms.2 (.inr (.inr rfl))) (fun v h' => ((J.valid hP hn).2.2.1 v h').1)
   rw [e, text_cons', show showInt (-1000) = ['-', '1', '0', '0', '0'] by decide] at hv
-  rcases T with _ | ⟨a, _ | ⟨b, T⟩⟩
-  · unfold nlv at hv; split at hv <;> simp at hv
-  · unfold nlv at hv; split at hv <;> simp at hv
-  · simp at hv; exact ⟨T, by rw [hv.1, hv.2.1]⟩
+  exact head2 hv
 /-- 정답이 같으면 이어 붙인 수도 같다 -/
 theorem Jt.same (J : Jt P K p c neg A C) (hP : Rsv P) {ns ms T} (hn : Gd P K neg ns) (hm : Gd P K neg ms) (ha : Accept (nms A C neg ns) T) (ha' : Accept (nms A C neg ms) T) :
     ∀ v ∈ sgn neg ns, v ∈ sgn neg ms := by

@@ -417,43 +417,13 @@ theorem only_length {src : List Char} {L K : List Op} (hK : UsesOnly src K) (hn 
   nodup_length L K hn (fun o ho => (hK o (hu o ho).2).resolve_left (hu o ho).1)
 
 theorem kinds_lower6 {src : List Char} (h : Solves w src) {K : List Op} (hK : UsesOnly src K) : 6 ≤ K.length := by
-  obtain ⟨o, ho, hu⟩ := need_arith h
-  have n := arith_ne ho
-  have mk : ∀ r : Op, (r = .readNum ∨ r = .readChr) → Uses src r → 6 ≤ K.length := by
-    intro r hr hru
-    refine only_length (L := [r, o, .halt, .printChr, .br, .dup]) hK ?_ ?_
-    · have : r ≠ o := by rcases hr with e | e <;> subst e <;> intro e' <;> simp_all
-      rcases hr with e | e <;> subst e <;> simp_all
-    · intro x hx
-      simp at hx
-      rcases hx with e | e | e | e | e | e <;> subst e
-      · exact ⟨by rcases hr with e | e <;> subst e <;> decide, hru⟩
-      · exact ⟨n.1, hu⟩
-      · exact ⟨by decide, need_halt h⟩
-      · exact ⟨by decide, need_printChr h⟩
-      · exact ⟨by decide, need_br h⟩
-      · exact ⟨by decide, need_dup h⟩
-  rcases need_read h with e | e
-  · exact mk _ (.inl rfl) e
-  · exact mk _ (.inr rfl) e
+  obtain ⟨r, o, _, _, hu⟩ := need_six h
+  exact only_length hK hu.1 hu.2
 
 theorem kinds_lower7 {src : List Char} (h : Solves id src) (hr : ¬ Uses src .readChr) {K : List Op}
     (hK : UsesOnly src K) : 7 ≤ K.length := by
-  obtain ⟨a, b, hab, ha, hb, ua, ub⟩ := need_two_makers nice_id h hr
-  have na := maker_ne ha; have nb := maker_ne hb
-  have hread : Uses src .readNum := (need_read h).resolve_right hr
-  refine only_length (L := [a, b, .readNum, .halt, .printChr, .br, .dup]) hK ?_ ?_
-  · simp_all
-  · intro x hx
-    simp at hx
-    rcases hx with e | e | e | e | e | e | e <;> subst e
-    · exact ⟨na.1, ua⟩
-    · exact ⟨nb.1, ub⟩
-    · exact ⟨by decide, hread⟩
-    · exact ⟨by decide, need_halt h⟩
-    · exact ⟨by decide, need_printChr h⟩
-    · exact ⟨by decide, need_br h⟩
-    · exact ⟨by decide, need_dup h⟩
+  obtain ⟨a, b, _, _, hu⟩ := need_makers nice_id h hr
+  exact only_length hK hu.1 hu.2
 
 theorem tree_solves {T : Tree} (hs : T.Simple) (h : ∀ xs, Valid xs → T.run w (mem0 xs) = some (text (sort xs))) :
     Solves w (prog T ' ') := by

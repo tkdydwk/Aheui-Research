@@ -310,16 +310,8 @@ theorem SInv.step {t c o c'} (ho : ∀ k, OneStack t (fetch g k)) (I : SInv t c)
   cases e : fetch g q.k with
   | nop => exact z (by rw [e]; rfl) h3 (by simp)
   | halt => simp only [sstep, e, act] at h; cases h
-  | add => exact bi _ (by rw [e]; rfl)
-  | mul => exact bi _ (by rw [e]; rfl)
-  | sub => exact bi _ (by rw [e]; rfl)
-  | div => exact bi _ (by rw [e]; rfl)
-  | mod => exact bi _ (by rw [e]; rfl)
-  | cmp => exact bi _ (by rw [e]; rfl)
-  | br => exact on (by rw [e]; rfl) (fun a ha => ⟨h3, by simp⟩)
-  | pop => exact on (by rw [e]; rfl) (fun a ha => ⟨h3, by simp⟩)
-  | printNum => exact on (by rw [e]; rfl) (fun a ha => ⟨h3, by simp⟩)
-  | printChr => exact on (by rw [e]; rfl) (fun a ha => ⟨h3, by simp⟩)
+  | add | mul | sub | div | mod | cmp => exact bi _ (by rw [e]; rfl)
+  | br | pop | printNum | printChr => exact on (by rw [e]; rfl) (fun a ha => ⟨h3, by simp⟩)
   | push n =>
     have hn := push_le e
     have hv : VB (n : Int) := by unfold VB; omega

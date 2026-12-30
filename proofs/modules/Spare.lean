@@ -51,28 +51,23 @@ theorem padR_res (hP : Fre P) : ∀ n i a, i + n ≤ 450 → ∀ v ∈ bl n i (p
   | succ n ih =>
     intro i a hi v h
     obtain ⟨s1, s2⟩ := hP.s i (by omega)
-    have two : ∀ j, okj P i j = true → ∀ v, v = bs i + (pq j).1 ∨ v = bs i + (pq j).2 → P v = false := fun j hj v hv => by
+    have two : ∀ j a', okj P i j = true → v ∈ (bs i + (pq j).1) :: (bs i + (pq j).2) :: bl n (i+1) (padR P n (i+1) a') → P v = false := fun j a' hj hv => by
       unfold okj at hj; simp only [Bool.and_eq_true, Bool.not_eq_true'] at hj
-      rcases hv with rfl | rfl; exact hj.1; exact hj.2
+      simp only [List.mem_cons] at hv
+      rcases hv with rfl | rfl | h
+      · exact hj.1
+      · exact hj.2
+      · exact ih _ _ (by omega) v h
     unfold padR at h
     split at h
     · unfold bl at h
       rw [show (slj P i + 6 * padR P n (i+1) a) % 6 = slj P i by omega, show (slj P i + 6 * padR P n (i+1) a) / 6 = padR P n (i+1) a by omega] at h
-      simp only [List.mem_cons] at h
-      rcases h with h | h | h
-      · exact two _ s2 v (.inl h)
-      · exact two _ s2 v (.inr h)
-      · exact ih _ _ (by omega) v h
+      exact two _ _ s2 h
     · rename_i hh
       unfold bl at h
       rw [show (a % 6 + 6 * padR P n (i+1) (a/6)) % 6 = a % 6 by omega, show (a % 6 + 6 * padR P n (i+1) (a/6)) / 6 = padR P n (i+1) (a/6) by omega] at h
       have hh : (List.range 6).all (okj P i) = true := by unfold heldR at hh; simpa using hh
-      have hj := List.all_eq_true.1 hh (a % 6) (List.mem_range.2 (Nat.mod_lt _ (by decide)))
-      simp only [List.mem_cons] at h
-      rcases h with h | h | h
-      · exact two _ hj v (.inl h)
-      · exact two _ hj v (.inr h)
-      · exact ih _ _ (by omega) v h
+      exact two _ _ (List.all_eq_true.1 hh (a % 6) (List.mem_range.2 (Nat.mod_lt _ (by decide)))) h
 
 theorem ba_app {a} (h : a < 6^444) : ba a = bl 444 0 a ++ bl 6 444 0 := by
   show bl (444 + 6) 0 a = _
@@ -89,9 +84,7 @@ theorem free_pick (hP : Fre P) {Q : Nat → Prop} {N} (cd : Card (fun a : Nat =>
       rcases List.mem_append.1 hv with h | h
       · exact padR_res hP 444 0 a (by omega) v h
       · exact hP.e v h⟩⟩) (fun a a' h h' e => padR_inj 444 0 a a' h h' e)
-  have := cd.len (List.range (6^(leftR P 444 0))) List.nodup_range (fun a ha => List.mem_range.1 ha)
-  rw [List.length_range] at this
-  exact absurd hN (Nat.not_lt.2 this)
+  exact absurd hN (Nat.not_lt.2 cd.le)
 
 /-- 다다른 자리는 그때까지 읽은 앞부분 p 만으로 정해진다. 뒤에 무엇이 오든 같은 자리를 지나고, 그때까지의 출력도 같다. -/
 theorem rch_prefix {A} {g : List (List Char)} (hok : ∀ k, Okay A (fetch g k)) {I k s l i} (h : Rch g I k s l i) :

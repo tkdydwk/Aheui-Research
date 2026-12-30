@@ -18,62 +18,36 @@ theorem seven_shape (W : Nice w) (h : Solves w src) (h7 : hangulCount src ≤ 7)
     ∃ o, (o = .add ∨ o = .sub) ∧
       (∀ x ∈ [.halt, .printChr, .readChr, .br, .dup, .sel 21, o], Uses src x) ∧
       (∀ x, Uses src x → x = .nop ∨ x ∈ [.halt, .printChr, .readChr, .br, .dup, .sel 21, o]) := by
-  have hH := need_halt h
-  have hP := need_printChr h
-  have hB := need_br h
-  have hD := need_dup h
   have hR : Uses src .readChr := by
     apply Classical.byContradiction
     intro hr
-    have hN : Uses src .readNum := (need_read h).resolve_right hr
-    obtain ⟨a, b, hab, ma, mb, ua, ub⟩ := need_two_makers W h hr
-    have hs : ∀ x, Maker x → x ≠ .sel 21 := by
+    obtain ⟨a, b, ma, mb, hu⟩ := need_makers W h hr
+    have hs : ∀ x, Maker x → .sel 21 ≠ x := by
       rintro x (hx | ⟨n, e⟩) e'
       · subst e'; simp [arith] at hx
-      · rw [e'] at e; cases e
-    have na := maker_ne ma
-    have nb := maker_ne mb
-    have := count_ops src [a, b, .sel 21, .readNum, .halt, .printChr, .br, .dup]
-      (by simp [hab, na, nb, hs a ma, hs b mb]) (by
-        intro x hx
-        simp only [List.mem_cons, List.not_mem_nil, or_false] at hx
-        rcases hx with e | e | e | e | e | e | e | e <;> subst e
-        · exact ⟨na.1, ua⟩
-        · exact ⟨nb.1, ub⟩
-        · exact ⟨by decide, hq⟩
-        · exact ⟨by decide, hN⟩
-        · exact ⟨by decide, hH⟩
-        · exact ⟨by decide, hP⟩
-        · exact ⟨by decide, hB⟩
-        · exact ⟨by decide, hD⟩)
+      · rw [← e'] at e; cases e
+    have := (hu.cons (x := .sel 21) (by simp [hs a ma, hs b mb]) (by decide) hq).count
     simp at this; omega
   obtain ⟨o, ho, hu⟩ := need_arith h
   have no := arith_ne ho
   have ns : o ≠ .sel 21 := by intro e; subst e; simp [arith] at ho
-  have all : ∀ x ∈ [Op.halt, .printChr, .readChr, .br, .dup, .sel 21, o], x ≠ .nop ∧ Uses src x := by
-    intro x hx
-    simp only [List.mem_cons, List.not_mem_nil, or_false] at hx
-    rcases hx with e | e | e | e | e | e | e <;> subst e
-    · exact ⟨by decide, hH⟩
-    · exact ⟨by decide, hP⟩
-    · exact ⟨by decide, hR⟩
-    · exact ⟨by decide, hB⟩
-    · exact ⟨by decide, hD⟩
-    · exact ⟨by decide, hq⟩
-    · exact ⟨no.1, hu⟩
-  have nd : [Op.halt, .printChr, .readChr, .br, .dup, .sel 21, o].Nodup := by
-    simp [no.2.1.symm, no.2.2.1.symm, no.2.2.2.2.1.symm, no.2.2.2.2.2.1.symm, no.2.2.2.2.2.2.1.symm, ns.symm]
+  have all : Has src [.halt, .printChr, .readChr, .br, .dup, .sel 21, o] := by
+    refine ⟨by simp [no.2.1.symm, no.2.2.1.symm, no.2.2.2.2.1.symm, no.2.2.2.2.2.1.symm, no.2.2.2.2.2.2.1.symm, ns.symm], fun x hx => ?_⟩
+    have h4 := (need_four h).2
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at hx h4
+    rcases hx with e | e | e | e | e | e | e
+    · exact h4 x (by simp [e])
+    · exact h4 x (by simp [e])
+    · exact e ▸ ⟨by decide, hR⟩
+    · exact h4 x (by simp [e])
+    · exact h4 x (by simp [e])
+    · exact e ▸ ⟨by decide, hq⟩
+    · exact e ▸ ⟨no.1, hu⟩
   have cover : ∀ x, Uses src x → x = .nop ∨ x ∈ [Op.halt, .printChr, .readChr, .br, .dup, .sel 21, o] := by
     intro x hx
     apply Classical.byContradiction
     intro hc
-    have hc1 : x ≠ .nop := fun e => hc (.inl e)
-    have hc2 := fun e => hc (.inr e)
-    have := count_ops src (x :: [Op.halt, .printChr, .readChr, .br, .dup, .sel 21, o]) (List.nodup_cons.2 ⟨hc2, nd⟩) (by
-      intro y hy
-      rcases List.mem_cons.1 hy with e | e
-      · exact e ▸ ⟨hc1, hx⟩
-      · exact all y e)
+    have := (all.cons (fun e => hc (.inr e)) (fun e => hc (.inl e)) hx).count
     simp at this; omega
   have ok : ∀ A : List Op, o ∈ A → ∀ k, Okay A (fetch (rows src) k) := by
     intro A hA k
@@ -84,7 +58,7 @@ theorem seven_shape (W : Nice w) (h : Solves w src) (h7 : hangulCount src ≤ 7)
       · exact .inl e
       · simp only [List.mem_cons, List.not_mem_nil, or_false] at e
         rcases e with e | e | e | e | e | e | e <;> rw [e] <;> simp [hA, ho]
-  refine ⟨o, ?_, fun x hx => (all x hx).2, cover⟩
+  refine ⟨o, ?_, fun x hx => (all.2 x hx).2, cover⟩
   simp only [arith, List.mem_cons, List.not_mem_nil, or_false] at ho
   rcases ho with e | e | e | e | e | e <;> subst e
   · simp

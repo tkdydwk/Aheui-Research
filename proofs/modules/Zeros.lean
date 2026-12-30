@@ -20,19 +20,39 @@ theorem fnd_mem {e} : ∀ {E b}, fnd e E = some b → (e, b) ∈ E := by
     · rename_i h1; cases h; rw [Nat.eq_of_beq_eq_true h1]; exact List.mem_cons_self ..
     · exact List.mem_cons_of_mem _ (ih h)
 
+/-! 할 일 목록으로 훑기. `R S s` 는 s 에서 한 걸음 가면 S 에 든다는 뜻이고, 본 것은 모두 한 걸음 뒤에 본 것이나 할 일에 든다. -/
+section
+variable {α : Type} {R : (α → Prop) → α → Prop} (mono : ∀ {S S' : α → Prop} {s}, (∀ x, S x → S' x) → R S s → R S' s) {s : α} {seen todo ss : List α}
+include mono
+/-- 할 일의 첫째를 이미 보았다 -/
+theorem wl_hit (hm : s ∈ seen) (hs : ∀ x ∈ seen, R (fun y => y ∈ seen ∨ y ∈ s :: todo) x) : ∀ x ∈ seen, R (fun y => y ∈ seen ∨ y ∈ todo) x := fun x hx =>
+  mono (fun _ h => h.elim .inl fun h => (List.mem_cons.1 h).elim (fun e => .inl (e ▸ hm)) .inr) (hs x hx)
+/-- 할 일의 첫째를 보고, 거기서 가는 곳 ss 를 할 일에 넣는다 -/
+theorem wl_push (h : R (fun y => y ∈ ss) s) (hs : ∀ x ∈ seen, R (fun y => y ∈ seen ∨ y ∈ s :: todo) x) : ∀ x ∈ s :: seen, R (fun y => y ∈ s :: seen ∨ y ∈ ss ++ todo) x := fun x hx => by
+  rcases List.mem_cons.1 hx with rfl | hx
+  · exact mono (fun _ h => .inr (List.mem_append_left _ h)) h
+  · refine mono (fun y h => ?_) (hs x hx)
+    rcases h with h | h
+    · exact .inl (List.mem_cons_of_mem _ h)
+    · rcases List.mem_cons.1 h with rfl | h
+      · exact .inl (List.mem_cons_self ..)
+      · exact .inr (List.mem_append_right _ h)
+end
+
+/-- s 에서 가는 곳이 모두 S 에 든다 -/
+def ToA (E : List (Nat × Nat)) (md hz : Bool) (S : Nat → Prop) (s : Nat) : Prop := ∃ ss, suc E md hz s = some ss ∧ ∀ s' ∈ ss, S s'
+theorem ToA.mono {E md hz} {S S' : Nat → Prop} {s} (hS : ∀ x, S x → S' x) (h : ToA E md hz S s) : ToA E md hz S' s := by
+  obtain ⟨ss, a, b⟩ := h; exact ⟨ss, a, fun x hx => hS _ (b x hx)⟩
 /-- 닫힌 그림 -/
-def Clo (E : List (Nat × Nat)) (md hz : Bool) (S : Nat → Prop) : Prop := ∀ s, S s → ∃ ss, suc E md hz s = some ss ∧ ∀ s' ∈ ss, S s'
-theorem dfs_ok {E md hz} : ∀ n todo seen, dfs E md hz n todo seen = true → (∀ s ∈ seen, ∃ ss, suc E md hz s = some ss ∧ ∀ s' ∈ ss, s' ∈ seen ∨ s' ∈ todo) →
+def Clo (E : List (Nat × Nat)) (md hz : Bool) (S : Nat → Prop) : Prop := ∀ s, S s → ToA E md hz S s
+theorem dfs_ok {E md hz} : ∀ n todo seen, dfs E md hz n todo seen = true → (∀ s ∈ seen, ToA E md hz (fun x => x ∈ seen ∨ x ∈ todo) s) →
     ∃ S, Clo E md hz S ∧ (∀ s ∈ todo, S s) ∧ ∀ s ∈ seen, S s := by
   intro n; induction n with
   | zero => intro todo seen h; cases h
   | succ n ih =>
     intro todo seen h hs
     cases todo with
-    | nil =>
-      refine ⟨fun s => s ∈ seen, fun s hm => ?_, fun _ h => (nomatch h), fun _ h => h⟩
-      obtain ⟨ss, h1, h2⟩ := hs s hm
-      exact ⟨ss, h1, fun s' h' => (h2 s' h').resolve_right (fun h => nomatch h)⟩
+    | nil => exact ⟨fun s => s ∈ seen, fun s hm => (hs s hm).mono fun _ h => h.resolve_right (fun h => nomatch h), fun _ h => (nomatch h), fun _ h => h⟩
     | cons s todo =>
       unfold dfs at h
       split at h
@@ -40,28 +60,12 @@ theorem dfs_ok {E md hz} : ∀ n todo seen, dfs E md hz n todo seen = true → (
         have hm : s ∈ seen := by
           obtain ⟨x, h1, h2⟩ := List.any_eq_true.1 hm
           rw [Nat.eq_of_beq_eq_true h2]; exact h1
-        obtain ⟨S, h1, h2, h3⟩ := ih todo seen h (fun s1 h1 => by
-          obtain ⟨ss, a1, a2⟩ := hs s1 h1
-          refine ⟨ss, a1, fun s' h' => ?_⟩
-          rcases a2 s' h' with h | h
-          · exact .inl h
-          · rcases List.mem_cons.1 h with rfl | h
-            · exact .inl hm
-            · exact .inr h)
+        obtain ⟨S, h1, h2, h3⟩ := ih todo seen h (wl_hit (R := ToA E md hz) ToA.mono hm hs)
         exact ⟨S, h1, fun s1 h' => by rcases List.mem_cons.1 h' with rfl | h'; exact h3 _ hm; exact h2 _ h', h3⟩
       · split at h
         · cases h
         · rename_i ss e
-          obtain ⟨S, h1, h2, h3⟩ := ih (ss ++ todo) (s :: seen) h (fun s1 h1 => by
-            rcases List.mem_cons.1 h1 with rfl | h1
-            · exact ⟨ss, e, fun s' h' => .inr (List.mem_append_left _ h')⟩
-            · obtain ⟨ss1, a1, a2⟩ := hs s1 h1
-              refine ⟨ss1, a1, fun s' h' => ?_⟩
-              rcases a2 s' h' with h | h
-              · exact .inl (List.mem_cons_of_mem _ h)
-              · rcases List.mem_cons.1 h with rfl | h
-                · exact .inl (List.mem_cons_self ..)
-                · exact .inr (List.mem_append_right _ h))
+          obtain ⟨S, h1, h2, h3⟩ := ih (ss ++ todo) (s :: seen) h (wl_push (R := ToA E md hz) ToA.mono ⟨ss, e, fun _ h => h⟩ hs)
           exact ⟨S, h1, fun s1 h' => by
             rcases List.mem_cons.1 h' with rfl | h'
             · exact h3 _ (List.mem_cons_self ..)

@@ -211,14 +211,12 @@ theorem one_card (ho : ∀ k, OneStack t (fetch (rows src) k)) (hc : hangulCount
     Card (fun x => x < 6^444 ∧ OneS src V E (x % NA) (x / NA)) (nX * NB + NA * nK M) := by
   classical
   -- a 마다 스택의 내용을 고른다
-  have hSf : ∃ Sf : Nat → List Int, ∀ a, (∃ b, OneS src V E a b) → ∃ (q0 : Md) (o0 : List Char) (n0 : Nat), KK (rows src) q0.k ∧ (Sf a).length ≤ nH ∧
-      ∀ Y, run wrap64 (rows src) n0 ⟨q00, [], pA a ++ Y⟩ = some (o0, ⟨q0, Sf a, Y⟩) := by
-    have key : ∀ a, (∃ b, OneS src V E a b) → ∃ S : List Int, ∃ (q0 : Md) (o0 : List Char) (n0 : Nat), KK (rows src) q0.k ∧ S.length ≤ nH ∧
-        ∀ Y, run wrap64 (rows src) n0 ⟨q00, [], pA a ++ Y⟩ = some (o0, ⟨q0, S, Y⟩) := fun a ⟨b, hb⟩ => first2 ho hc hb
-    refine ⟨fun a => if h : ∃ b, OneS src V E a b then (key a h).choose else [], fun a h => ?_⟩
-    have := (key a h).choose_spec
-    simpa only [dif_pos h] using this
-  obtain ⟨Sf, hSf⟩ := hSf
+  have hSf : ∀ a, ∃ S : List Int, (∃ b, OneS src V E a b) → ∃ (q0 : Md) (o0 : List Char) (n0 : Nat), KK (rows src) q0.k ∧ S.length ≤ nH ∧
+      ∀ Y, run wrap64 (rows src) n0 ⟨q00, [], pA a ++ Y⟩ = some (o0, ⟨q0, S, Y⟩) := fun a => by
+    by_cases h : ∃ b, OneS src V E a b
+    · obtain ⟨b, hb⟩ := h; obtain ⟨S, hS⟩ := first2 ho hc hb; exact ⟨S, fun _ => hS⟩
+    · exact ⟨[], fun h' => absurd h' h⟩
+  obtain ⟨Sf, hSf⟩ := Classical.axiomOfChoice hSf
   have dm : ∀ x, x < 6^444 → x % NA < NA ∧ x / NA < NB := by
     intro x hx
     refine ⟨Nat.mod_lt _ (Nat.pow_pos (by decide)), Nat.div_lt_of_lt_mul ?_⟩
@@ -261,25 +259,14 @@ theorem theorem_S (ht : t ≠ 21) (ho : ∀ k, OneStack t (fetch (rows src) k)) 
     intro x hx
     obtain ⟨n, T, e, ha⟩ := solve_view h ht ho (valid_ba x 1000 (.inl rfl))
     obtain ⟨n2, T2, e2, ha2⟩ := solve_view h ht ho (valid_ba x (-1000) (.inr rfl))
-    obtain ⟨v, hv⟩ := acc ha
-    obtain ⟨v2, hv2⟩ := acc ha2
-    obtain ⟨r2, hr2⟩ := srt2 x
-    obtain ⟨r1, hr1⟩ := ba_head x
-    rw [srt1] at hv
-    rw [hr2] at hv2
-    have hv3 : ∃ y r, T ++ nlv v = '-' :: '9' :: y :: r := by
-      rw [hv, hr1]; cases r1 <;> exact ⟨_, _, rfl⟩
-    obtain ⟨y, r, hv3⟩ := hv3
-    obtain ⟨⟨t1, ht1⟩, t2, ht2⟩ := two_heads hv3 hv2
+    obtain ⟨v, hv, ⟨t1, ht1⟩, t2, ht2⟩ := two_runs ha ha2
     have split : ∀ f, (hd9 ++ text (ba x)) ++ f = pA (x % NA) ++ (tB (x / NA) ++ (yy ++ f)) := by
       intro f; rw [ba_split hx, text_ab]; simp [pA]
     rw [inp1, split] at e
     rw [inp2, split] at e2
     exact ⟨hx, n, T, [], v, e, by rw [ht1]; simp, ⟨(), trivial, rfl⟩, by rw [List.append_nil, hv, ba_split hx, text_ab]; simp [F1],
       n2, T2, e2, fun _ => ⟨t2, ht2⟩⟩
-  have := (c.sub (P := fun x => x < 6^444) all).len (List.range (6^444)) List.nodup_range (fun a ha => List.mem_range.1 ha)
-  rw [List.length_range] at this
-  exact absurd numbers (Nat.not_lt.2 this)
+  exact absurd numbers (Nat.not_lt.2 (c.sub all).le)
 
 end
 end Aheui

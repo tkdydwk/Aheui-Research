@@ -33,6 +33,11 @@ theorem Card.len {α} {P : α → Prop} {N} (h : Card P N) (L : List α) (hn : L
     intro x hx; obtain ⟨a, ha, e⟩ := List.mem_map.1 hx; subst e; exact h1 a (hp a ha))
   simpa using this
 
+/-- M 보다 작은 수가 모두 들면 M 가지 이상이다 -/
+theorem Card.le {M N : Nat} (h : Card (fun a : Nat => a < M) N) : M ≤ N := by
+  have := h.len (List.range M) List.nodup_range (fun a ha => List.mem_range.1 ha)
+  rwa [List.length_range] at this
+
 theorem Card.comap {α β} {P : α → Prop} {Q : β → Prop} {N} (h : Card Q N) (g : α → β) (h1 : ∀ a, P a → Q (g a))
     (h2 : ∀ a b, P a → P b → g a = g b → a = b) : Card P N := by
   obtain ⟨f, f1, f2⟩ := h
@@ -77,30 +82,13 @@ theorem Card.or {α β} {P : α → Prop} {Q : β → Prop} {A B} (h : Card P A)
 
 theorem Card.nat (N : Nat) : Card (fun x : Nat => x < N) N := ⟨id, fun _ h => h, fun _ _ _ _ e => e⟩
 
-theorem idx_inj {α} [DecidableEq α] : ∀ (L : List α) (a b : α), a ∈ L → b ∈ L → L.idxOf a = L.idxOf b → a = b := by
-  intro L
-  induction L with
-  | nil => intro a b h; cases h
-  | cons c l ih =>
-    intro a b ha hb e
-    have ea : ∀ x, (c :: l).idxOf x = if c = x then 0 else l.idxOf x + 1 := by
-      intro x; rw [List.idxOf_cons]; by_cases h : c = x
-      · simp [h]
-      · have : (c == x) = false := by simpa using h
-        simp [this, h]
-    rw [ea, ea] at e
-    by_cases h1 : c = a <;> by_cases h2 : c = b
-    · rw [← h1, ← h2]
-    · rw [if_pos h1, if_neg h2] at e; omega
-    · rw [if_neg h1, if_pos h2] at e; omega
-    · rw [if_neg h1, if_neg h2] at e
-      exact ih a b ((List.mem_cons.1 ha).resolve_left (Ne.symm h1)) ((List.mem_cons.1 hb).resolve_left (Ne.symm h2)) (by omega)
-
 theorem Card.list {α} (L : List α) : Card (fun x => x ∈ L) L.length := by
   classical
-  refine ⟨fun x => L.idxOf x, fun a ha => List.idxOf_lt_length_of_mem ha, ?_⟩
-  intro a b ha hb e
-  exact idx_inj L a b ha hb e
+  refine ⟨fun x => L.idxOf x, fun a ha => List.idxOf_lt_length_of_mem ha, fun a b ha hb e => ?_⟩
+  have h : ∀ x (hx : x ∈ L), L[L.idxOf x]? = some x := fun x hx => by
+    rw [List.getElem?_eq_getElem (List.idxOf_lt_length_of_mem hx)]
+    exact congrArg some (eq_of_beq (List.findIdx_getElem (p := (· == x)) (w := List.idxOf_lt_length_of_mem hx)))
+  exact Option.some.inj ((h a ha).symm.trans ((congrArg (L[·]?) e).trans (h b hb)))
 
 /-- 부호 있는 64비트 정수 -/
 def VB (v : Int) : Prop := -9223372036854775808 ≤ v ∧ v < 9223372036854775808

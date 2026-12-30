@@ -99,6 +99,12 @@ theorem we_det {g w T T'} (h : WE g w T) (h' : WE g w T') : T = T' := by
 
 variable {src : List Char}
 
+theorem ob_of {o T' t : List Char} (ho : o.length ≤ 1) (h : '-' :: t = o ++ T') : ∃ b, o = ob b := by
+  rcases o with _ | ⟨x, _ | ⟨y, o⟩⟩
+  · exact ⟨true, rfl⟩
+  · refine ⟨false, ?_⟩; simp at h; rw [← h.1]; rfl
+  · simp at ho
+
 /-- 다 읽기 전의 출력이 짧은 갈래 -/
 abbrev SC := Bool × Bool × WC
 def VS (src : List Char) (c : SC) : Prop := (fun _ => True) c.1 ∧ (fun _ => True) c.2.1 ∧ WV (rows src) c.2.2
@@ -125,23 +131,6 @@ theorem solve_veval {A} (h : Solves wrap64 src) (hok : ∀ k, Okay A (fetch (row
 
 theorem inp_split {a} (hlt : a < 6^444) (f : List Char) : (hd9 ++ text (ba a)) ++ f = (hd9 ++ text (bl 444 0 a)) ++ (yy ++ f) := by
   rw [ba_split hlt]; simp
-
-/-- 정답의 첫 글자는 `-`, 둘째 글자는 마지막 수가 1000 이면 `9`, -1000 이면 `1` 이다. -/
-theorem two_runs {a T T2} (ha : Accept (ba a ++ [1000]) T) (ha2 : Accept (ba a ++ [-1000]) T2) :
-    ∃ v, T ++ nlv v = text (ba a) ++ fin1 ∧ (∃ t, T = '-' :: '9' :: t) ∧ ∃ t, T2 = '-' :: '1' :: t := by
-  obtain ⟨v, hv⟩ := acc ha
-  obtain ⟨v2, hv2⟩ := acc ha2
-  rw [srt1] at hv
-  obtain ⟨r2, hr2⟩ := srt2 a
-  rw [hr2] at hv2
-  obtain ⟨r1, hr1⟩ := ba_head a
-  have hv3 : ∃ x r, T ++ nlv v = '-' :: '9' :: x :: r := by
-    rw [hv, hr1]
-    cases r1 with
-    | nil => exact ⟨_, _, rfl⟩
-    | cons x r => exact ⟨_, _, rfl⟩
-  obtain ⟨x, r, hv3⟩ := hv3
-  exact ⟨v, hv, two_heads hv3 hv2⟩
 
 theorem late_card {A} (h : Solves wrap64 src) (hc : hangulCount src ≤ 2^20) (hok : ∀ k, Okay A (fetch (rows src) k)) :
     Card (fun a => a < 6^444 ∧ ¬ Early src a) (nS + (nX * NB + NA * nK nW)) := by
@@ -213,14 +202,7 @@ theorem late_card {A} (h : Solves wrap64 src) (hc : hangulCount src ≤ 2^20) (h
           · simp at h2
           · simp at k2; exact ⟨o2, by rw [← k2.1, ← k2.2.1]⟩
       · left
-        have : ∃ b, o = ob b := by
-          rcases o with _ | ⟨x1, _ | ⟨x2, o⟩⟩
-          · exact ⟨true, rfl⟩
-          · refine ⟨false, ?_⟩
-            rw [g2] at ht1; simp at ht1; rw [ht1.1]; rfl
-          · simp at ho2
-        obtain ⟨b, hb⟩ := this
-        subst hb
+        obtain ⟨b, rfl⟩ := ob_of (by omega) (ht1.symm.trans g2)
         exact ⟨(v, b, w), ⟨trivial, trivial, hw1⟩, T', hw2, by rw [← g2]; exact hv⟩
   have c2 : Card (fun x => x < 6^444 ∧ ∃ c, VS src c ∧ RS src x c) nS :=
     (show Card (VS src) nS from card_bool.prod (card_bool.prod (card_wv hc))).rel (R := RS src) (fun x hx => hx.2) (by
@@ -245,8 +227,6 @@ theorem early_sel {A} (h : Solves wrap64 src) (hc : hangulCount src ≤ 2^20) (h
   intro hno
   have cd : Card (fun a : Nat => a < 6^444) (nS + (nX * NB + NA * nK nW)) :=
     (late_card h hc hok).sub fun a ha => ⟨ha, fun he => hno ⟨a, ha, he⟩⟩
-  have := cd.len (List.range (6^444)) List.nodup_range (fun a ha => List.mem_range.1 ha)
-  rw [List.length_range] at this
-  exact absurd numEarly (Nat.not_lt.2 this)
+  exact absurd numEarly (Nat.not_lt.2 cd.le)
 
 end Aheui

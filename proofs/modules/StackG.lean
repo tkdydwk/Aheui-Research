@@ -271,16 +271,12 @@ theorem ba_split {a} (h : a < 6^444) : text (ba a) = text (bl 444 0 a) ++ yy := 
   show text (bl (444 + 6) 0 a) = _
   rw [bl_app, text_app, Nat.div_eq_of_lt h]; rfl
 def hd9 : List Char := ['9', '0', '1', '\n']
-theorem inp1 (a) : inputText (ba a ++ [1000]) = (hd9 ++ text (ba a)) ++ fin1 := by
-  have h : (ba a ++ [1000]).length = 901 := by simp [bl_len]
-  have t : text [1000] = fin1 := by decide
+theorem inp_ba (a z) : inputText (ba a ++ [z]) = (hd9 ++ text (ba a)) ++ text [z] := by
+  have h : (ba a ++ [z]).length = 901 := by simp [bl_len]
   have s : showNat 901 = ['9', '0', '1'] := by decide
-  unfold inputText; rw [h, text_app, t, s]; simp [hd9]
-theorem inp2 (a) : inputText (ba a ++ [-1000]) = (hd9 ++ text (ba a)) ++ fin2 := by
-  have h : (ba a ++ [-1000]).length = 901 := by simp [bl_len]
-  have t : text [-1000] = fin2 := by decide
-  have s : showNat 901 = ['9', '0', '1'] := by decide
-  unfold inputText; rw [h, text_app, t, s]; simp [hd9]
+  unfold inputText; rw [h, text_app, s]; simp [hd9]
+theorem inp1 (a) : inputText (ba a ++ [1000]) = (hd9 ++ text (ba a)) ++ fin1 := inp_ba a 1000
+theorem inp2 (a) : inputText (ba a ++ [-1000]) = (hd9 ++ text (ba a)) ++ fin2 := inp_ba a (-1000)
 
 theorem srt1 (a) : text (sort (ba a ++ [1000])) = text (ba a) ++ fin1 := by
   have t : text [1000] = fin1 := by decide
@@ -292,14 +288,14 @@ theorem srt2 (a) : ∃ r, text (sort (ba a ++ [-1000])) = '-' :: '1' :: '0' :: r
   have : showInt (-1000) = ['-', '1', '0', '0', '0'] := by decide
   rw [this]; exact ⟨_, rfl⟩
 
-theorem ba_head (a) : ∃ r, text (ba a) = '-' :: '9' :: r := by
+theorem bl_head (n a) : ∃ r, text (bl (n+1) 0 a) = '-' :: '9' :: r := by
   have hp := pq_r (a % 6)
-  have e : ba a = (bs 0 + (pq (a % 6)).1) :: (bs 0 + (pq (a % 6)).2) :: bl 449 1 (a / 6) := rfl
   have h0 : bs 0 = -999 := by decide
-  rw [e, text_cons']
+  rw [bl, text_cons']
   obtain ⟨m, h1, h2, h3, h4⟩ := showA (v := bs 0 + (pq (a % 6)).1) (by unfold DA; omega)
   rw [h4, show3 h2 h3, show m / 100 = 9 by omega]
   exact ⟨_, rfl⟩
+theorem ba_head (a) : ∃ r, text (ba a) = '-' :: '9' :: r := bl_head 449 a
 
 def nlv (v : Bool) : List Char := if v then [] else ['\n']
 theorem acc {xs T} (h : Accept xs T) : ∃ v, T ++ nlv v = text (sort xs) := by
@@ -307,15 +303,31 @@ theorem acc {xs T} (h : Accept xs T) : ∃ v, T ++ nlv v = text (sort xs) := by
   · exact ⟨true, by simpa [nlv] using h⟩
   · exact ⟨false, h⟩
 
+/-- 마지막 줄바꿈이 없어도 앞의 두 글자는 그대로다 -/
+theorem head2 {T : List Char} {v} {c d e : Char} {r} (h : T ++ nlv v = c :: d :: e :: r) : ∃ t, T = c :: d :: t := by
+  rcases T with _ | ⟨a, _ | ⟨b, T⟩⟩
+  · unfold nlv at h; split at h <;> simp at h
+  · unfold nlv at h; split at h <;> simp at h
+  · simp at h; exact ⟨T, by rw [h.1, h.2.1]⟩
 theorem two_heads {T v v' r r'} {x y : Char} {T2 : List Char} (h1 : T ++ nlv v = '-' :: '9' :: x :: r) (h2 : T2 ++ nlv v' = '-' :: '1' :: y :: r') :
-    (∃ t, T = '-' :: '9' :: t) ∧ ∃ t, T2 = '-' :: '1' :: t := by
-  have key : ∀ {T : List Char} {v} {c d e : Char} {r}, T ++ nlv v = c :: d :: e :: r → ∃ t, T = c :: d :: t := by
-    intro T v c d e r h
-    rcases T with _ | ⟨a, _ | ⟨b, T⟩⟩
-    · unfold nlv at h; split at h <;> simp at h
-    · unfold nlv at h; split at h <;> simp at h
-    · simp at h; exact ⟨T, by rw [h.1, h.2.1]⟩
-  exact ⟨key h1, key h2⟩
+    (∃ t, T = '-' :: '9' :: t) ∧ ∃ t, T2 = '-' :: '1' :: t := ⟨head2 h1, head2 h2⟩
+
+/-- 정답의 첫 글자는 `-`, 둘째 글자는 마지막 수가 1000 이면 `9`, -1000 이면 `1` 이다. -/
+theorem two_runs {a T T2} (ha : Accept (ba a ++ [1000]) T) (ha2 : Accept (ba a ++ [-1000]) T2) :
+    ∃ v, T ++ nlv v = text (ba a) ++ fin1 ∧ (∃ t, T = '-' :: '9' :: t) ∧ ∃ t, T2 = '-' :: '1' :: t := by
+  obtain ⟨v, hv⟩ := acc ha
+  obtain ⟨v2, hv2⟩ := acc ha2
+  rw [srt1] at hv
+  obtain ⟨r2, hr2⟩ := srt2 a
+  rw [hr2] at hv2
+  obtain ⟨r1, hr1⟩ := ba_head a
+  have hv3 : ∃ x r, T ++ nlv v = '-' :: '9' :: x :: r := by
+    rw [hv, hr1]
+    cases r1 with
+    | nil => exact ⟨_, _, rfl⟩
+    | cons x r => exact ⟨_, _, rfl⟩
+  obtain ⟨x, r, hv3⟩ := hv3
+  exact ⟨v, hv, two_heads hv3 hv2⟩
 
 /-! ### 입력을 앞뒤로 나누기 -/
 
@@ -366,15 +378,7 @@ theorem tA_inj {a a'} (h : a < NA) (h' : a' < NA) (e : tA a = tA a') : a = a' :=
 theorem tB_inj {a a'} (h : a < NB) (h' : a' < NB) (e : tB a = tB a') : a = a' :=
   bl_inj 219 225 a a' h h' (text_inj2 _ _ (fun _ hv => .inr (mB (by omega) (by omega) hv)) (fun _ hv => .inr (mB (by omega) (by omega) hv)) e)
 
-theorem tA_head (a) : ∃ r, tA a = '-' :: '9' :: r := by
-  have hp := pq_r (a % 6)
-  have e : bl 225 0 a = (bs 0 + (pq (a % 6)).1) :: (bs 0 + (pq (a % 6)).2) :: bl 224 1 (a / 6) := rfl
-  have h0 : bs 0 = -999 := by decide
-  unfold tA
-  rw [e, text_cons']
-  obtain ⟨m, h1, h2, h3, h4⟩ := showA (v := bs 0 + (pq (a % 6)).1) (by unfold DA; omega)
-  rw [h4, show3 h2 h3, show m / 100 = 9 by omega]
-  exact ⟨_, rfl⟩
+theorem tA_head (a) : ∃ r, tA a = '-' :: '9' :: r := bl_head 224 a
 
 def F1 : List Char := yy ++ fin1
 def F2 : List Char := yy ++ fin2
