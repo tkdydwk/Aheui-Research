@@ -43,11 +43,6 @@ theorem cross_eq {p q c d a l : Int} (hp : p = 1 ∨ p = -1) (hq : q = 1 ∨ q =
     wrap64 (wrap64 (q * (a + 2) + d) - wrap64 (p * rh p q l + c)) = wrap64 (wrap64 (q * a + d) - wrap64 (p * lh p q l + c)) := by
   unfold lh rh wrap64
   rcases hp with e1 | e1 <;> rcases hq with e2 | e2 <;> subst e1 <;> subst e2 <;> simp <;> omega
-theorem cross_eq' {p q c d a l : Int} (hp : p = 1 ∨ p = -1) (hq : q = 1 ∨ q = -1) :
-    wrap64 (wrap64 (p * rh p q l + c) - wrap64 (q * (a + 2) + d)) = wrap64 (wrap64 (p * lh p q l + c) - wrap64 (q * a + d)) := by
-  unfold lh rh wrap64
-  rcases hp with e1 | e1 <;> rcases hq with e2 | e2 <;> subst e1 <;> subst e2 <;> simp <;> omega
-
 /-- 맨 앞이 i 의 사본들이고 바로 뒤가 j 이다 -/
 theorem bad_front (hok : ∀ k, Okay [.sub] (fetch g k)) {n i p c j q d r k rd} (h : Run g F N k (List.replicate n (.fr i p c) ++ .fr i p c :: .fr j q d :: r) rd)
     (hp : p = 1 ∨ p = -1) (hc : c % 2 = 0) (hq : q = 1 ∨ q = -1) (nd : (ids (.fr i p c :: .fr j q d :: r)).Nodup)
@@ -94,94 +89,6 @@ theorem bad_front (hok : ∀ k, Okay [.sub] (fetch g k)) {n i p c j q d r k rd} 
     rw [e2] at h3; cases h3
     exact val_inj (c := c) hp ne ((h2 _ rfl).trans (h4 _ rfl).symm)
 
-/-- 앞쪽 값이 첫 출력의 문자가 되지 않게 숫자를 고른다 -/
-theorem avoid : ∀ (L : List Dat), (∀ d ∈ L, d.Fine) → (ids L).Nodup → ∃ x, On F.lo x ∧ (∀ d ∈ L, d.val x ≠ F.e) ∧ ∀ l, l ∉ ids L → x l = F.lo l := by
-  intro L; induction L with
-  | nil => intro _ _; exact ⟨F.lo, on_lo, by simp, fun _ _ => rfl⟩
-  | cons d L ih =>
-    intro hF nd
-    obtain ⟨x, h1, h2, h3⟩ := ih (fun d hd => hF d (List.mem_cons_of_mem _ hd)) (nodup_tail nd)
-    have fd := hF d (by simp)
-    cases d with
-    | con c =>
-      refine ⟨x, h1, fun d hd => ?_, h3⟩
-      rcases List.mem_cons.1 hd with e | e
-      · subst e; exact val_con_ne fd
-      · exact h2 d e
-    | fr i p c =>
-      have hi := (List.nodup_cons.1 nd).1
-      let v := if wrap64 (p * F.lo i + c) = F.e then F.lo i + 2 else F.lo i
-      refine ⟨upd x i v, h1.upd (by show (if _ then _ else _) = _ ∨ (if _ then _ else _) = _; split <;> simp), fun d hd => ?_, fun l hl => ?_⟩
-      · rcases List.mem_cons.1 hd with e | e
-        · subst e
-          show wrap64 (p * upd x i v i + c) ≠ _
-          rw [upd_at]
-          show wrap64 (p * (if _ then _ else _) + c) ≠ _
-          split
-          · rename_i e; rw [← e]; exact val_inj (a := F.lo i + 2) (b := F.lo i) fd.1 (.inl (by omega))
-          · assumption
-        · rw [val_not_id (x' := x) fun l hl => upd_ne (ne_of hi (mem_ids.2 ⟨d, e, hl⟩))]; exact h2 d e
-      · rw [ids_fr, List.mem_cons, not_or] at hl
-        rw [upd_ne hl.1]; exact h3 l hl.2
-
-/-- 끝에 서로 다른 셋 i, j, l 이 붙었다 -/
-theorem bad_back (hok : ∀ k, Okay [.sub] (fetch g k)) {P L i p c j q d l u v k rd} (h : Run g F N k (P ++ [.fr i p c, .fr j q d, .fr l u v]) rd)
-    (hL : ∀ d ∈ P, d ∈ L) (hF : ∀ d ∈ L, d.Fine) (nd : (ids L).Nodup) (h1 : i ∉ ids L) (h2 : j ∉ ids L) (h3 : l ∉ ids L) (hij : i ≠ j) (hjl : j ≠ l) (hil : i ≠ l)
-    (hp : (p = 1 ∨ p = -1) ∧ c % 2 = 0) (hq : (q = 1 ∨ q = -1) ∧ d % 2 = 0) (hu : (u = 1 ∨ u = -1) ∧ v % 2 = 0)
-    (hi : Free i ∧ r0 ≤ i ∧ i < rd) (hj : Free j ∧ r0 ≤ j ∧ j < rd) (hl : l < rd) (hr : rd ≤ 20) : False := by
-  obtain ⟨b, b1, b2, b3⟩ := avoid (F := F) L hF nd
-  let x (a e f : Int) := upd (upd (upd b l f) j e) i a
-  have xi : ∀ a e f, x a e f i = a := fun a e f => upd_at ..
-  have xj : ∀ a e f, x a e f j = e := fun a e f => (upd_ne (Ne.symm hij)).trans (upd_at ..)
-  have xl : ∀ a e f, x a e f l = f := fun a e f => ((upd_ne (Ne.symm hil)).trans (upd_ne (Ne.symm hjl))).trans (upd_at ..)
-  have xo : ∀ a e f t, t ≠ i → t ≠ j → t ≠ l → x a e f t = b t := fun a e f t h1 h2 h3 => ((upd_ne h1).trans (upd_ne h2)).trans (upd_ne h3)
-  have on : ∀ a e f, (a = F.lo i ∨ a = F.lo i + 2) → (e = F.lo j ∨ e = F.lo j + 2) → (f = F.lo l ∨ f = F.lo l + 2) → On F.lo (x a e f) := fun a e f ha he hf => ((b1.upd hf).upd he).upd ha
-  have inP : ∀ t ∈ ids P, t ∈ ids L := fun t ht => by obtain ⟨d, a, b⟩ := mem_ids.1 ht; exact mem_ids.2 ⟨d, hL d a, b⟩
-  have run : ∀ a e f, (a = F.lo i ∨ a = F.lo i + 2) → (e = F.lo j ∨ e = F.lo j + 2) → (f = F.lo l ∨ f = F.lo l + 2) →
-      ∃ n' T, veval wrap64 g n' k 21 (P.map (Dat.val b) ++ wrap64 (p * a + c) :: wrap64 (q * e + d) :: wrap64 (u * f + v) :: []) (F.I b rd) = some T ∧ F.Good (x a e f) T := fun a e f ha he hf => by
-    obtain ⟨n', T, _, h4, h5⟩ := h _ (on a e f ha he hf)
-    refine ⟨n', T, ?_, h5⟩
-    rw [F.tail _ b (on a e f ha he hf) b1 rd (by omega) (by omega) (fun t ht => xo a e f t (by omega) (by omega) (by omega)), List.map_append,
-      map_same (D := P) (x' := b) (fun t ht => xo a e f t (ne_of h1 (inP t ht)) (ne_of h2 (inP t ht)) (ne_of h3 (inP t ht)))] at h4
-    have e1 : (Dat.fr i p c).val (x a e f) = wrap64 (p * a + c) := by show wrap64 (p * x a e f i + c) = _; rw [xi]
-    have e2 : (Dat.fr j q d).val (x a e f) = wrap64 (q * e + d) := by show wrap64 (q * x a e f j + d) = _; rw [xj]
-    have e3 : (Dat.fr l u v).val (x a e f) = wrap64 (u * f + v) := by show wrap64 (u * x a e f l + v) = _; rw [xl]
-    simp only [List.map_cons, List.map_nil, e1, e2, e3] at h4; exact h4
-  have i1 := lh_on p q (F.lo i)
-  have i2 := rh_on p q (F.lo i)
-  have l1 := lh_on u q (F.lo l)
-  have l2 := rh_on u q (F.lo l)
-  have j1 : F.lo j = F.lo j ∨ F.lo j = F.lo j + 2 := .inl rfl
-  have j2 : F.lo j + 2 = F.lo j ∨ F.lo j + 2 = F.lo j + 2 := .inr rfl
-  obtain ⟨_, T, t0, g0⟩ := run _ _ _ i1 j1 l1
-  obtain ⟨_, Ta, ta, ga⟩ := run _ _ _ i2 j1 l1
-  obtain ⟨_, Tb, tb, gb⟩ := run _ _ _ i2 j2 l1
-  obtain ⟨_, Tc, tc, gc⟩ := run _ _ _ i1 j2 l1
-  obtain ⟨_, Td, td, gd⟩ := run _ _ _ i1 j2 l2
-  have oi : ∀ a, (a = F.lo i ∨ a = F.lo i + 2) → wrap64 (p * a + c) ≠ 0 := fun a ha => fr_ne (by have := F.hlo i; omega) hp
-  have oj : ∀ a, (a = F.lo j ∨ a = F.lo j + 2) → wrap64 (q * a + d) ≠ 0 := fun a ha => fr_ne (by have := F.hlo j; omega) hq
-  have K1 := trio_of (y1 := wrap64 (q * F.lo j + d)) (oi _ i1) (oi _ i2) (oi _ i2) (cross_eq (c := c) (d := d) (a := F.lo j) (l := F.lo i) hp.1 hq.1)
-  have K2 := trio_of (y1 := wrap64 (u * lh u q (F.lo l) + v)) (oj _ j1) (oj _ j2) (oj _ j2) (cross_eq' (c := v) (d := d) (a := F.lo j) (l := F.lo l) hu.1 hq.1)
-  have ne := lh_rh p q (F.lo i)
-  have o0 := on _ _ _ i1 j1 l1
-  have oa := on _ _ _ i2 j1 l1
-  have ob := on _ _ _ i2 j2 l1
-  have oc := on _ _ _ i1 j2 l1
-  have od := on _ _ _ i1 j2 l2
-  have fst : ∀ {a e f y r}, On F.lo (x a e f) → F.Good (x a e f) (chr y :: r) → y = F.e := fun ho hg => by
-    obtain ⟨_, _, h1, h2⟩ := F.first _ _ ho hg
-    cases h1; exact h2 _ rfl
-  rcases blocked3 K1 K2 hok _ _ _ _ _ _ _ _ _ _ _ _ _ _ t0 ta tb tc td with (e | e | e | e) | ⟨y, hy, r, e⟩ | ⟨r, ra, _, e1, e2, _⟩ | ⟨r, rc, _, e1, e2, _⟩
-  · subst e; have := F.det _ _ _ o0 oa g0 ga i hi.1 hi.2.1 (by omega); rw [xi, xi] at this; omega
-  · subst e; have := F.det _ _ _ o0 ob g0 gb i hi.1 hi.2.1 (by omega); rw [xi, xi] at this; omega
-  · subst e; have := F.det _ _ _ o0 oc g0 gc j hj.1 hj.2.1 (by omega); rw [xj, xj] at this; omega
-  · subst e; have := F.det _ _ _ o0 od g0 gd j hj.1 hj.2.1 (by omega); rw [xj, xj] at this; omega
-  · subst e
-    obtain ⟨d, hd, rfl⟩ := List.mem_map.1 hy
-    exact b2 d (hL d hd) (fst o0 g0)
-  · subst e1; subst e2; exact val_inj (c := c) hp.1 ne ((fst o0 g0).trans (fst oa ga).symm)
-  · subst e1; subst e2; exact val_inj (c := d) (a := F.lo j) (b := F.lo j + 2) hq.1 (.inr (by omega)) ((fst o0 g0).trans (fst oc gc).symm)
-
 theorem rep_split {α} {A B C : α} {R T : List α} (hA : A ∉ R) (hBC : B ≠ C) : ∀ n k, List.replicate n A ++ A :: R = List.replicate (k+1) B ++ C :: T → A = B ∧ R = C :: T := by
   intro n; induction n with
   | zero =>
@@ -211,82 +118,29 @@ theorem elt_id {d : Dat} {i} (h : d.elt = .fr i) : d.id = some i := by obtain �
 theorem bad_false (hok : ∀ k, Okay [.sub] (fetch g k)) {s D k} (S : Tally r0 s D) (h : Run g F N k D s.rd) (hr : s.rd ≤ 20) (hb : Bad s.q) : False := by
   have h0 : D ≠ [] := fun e => by
     have := S.elt; rw [e] at this
-    rcases hb with ⟨i, j, k, t, h, _⟩ | ⟨P, i, j, k, h, _⟩ <;> rw [← this] at h <;> have := congrArg List.length h <;> simp at this <;> omega
+    obtain ⟨i, j, k, t, h, _⟩ := hb; rw [← this] at h; have := congrArg List.length h; simp at this; omega
   obtain ⟨n, a, r, rfl, nd⟩ := S.dis h0
   have elt := S.elt
   rw [List.map_append, List.map_replicate, List.map_cons] at elt
-  have mid : ∀ i, i ∈ ids (a :: r) → Free i ∧ r0 ≤ i ∧ i < s.rd := fun i hi => (S.ids i).1 (by rw [ids_app]; exact List.mem_append_right _ hi)
-  have fine : ∀ d ∈ a :: r, d.Fine := fun d hd => S.fine d (List.mem_append_right _ hd)
-  have front : ∀ {i j b t}, a.elt = .fr i → r = b :: t → b.elt = .fr j → False := fun {i j b t} h1 h2 h3 => by
-    obtain ⟨p, c, rfl⟩ := elt_fr h1
+  obtain ⟨i, j, k, t, h1, hij⟩ := hb
+  rw [← elt] at h1
+  have hA : a.elt ∉ r.map Dat.elt := fun hm => by
+    cases a with
+    | con c => cases n <;> cases h1
+    | fr i' p c =>
+      obtain ⟨d, h2, h3⟩ := List.mem_map.1 hm
+      exact (List.nodup_cons.1 nd).1 (mem_ids.2 ⟨d, h2, elt_id h3⟩)
+  obtain ⟨h2, h3⟩ := rep_split hA (fun e => hij (Elt.fr.inj e)) _ _ h1
+  cases r with
+  | nil => cases h3
+  | cons b t =>
+    have h3 := (List.cons.inj h3).1
+    obtain ⟨p, c, rfl⟩ := elt_fr h2
     obtain ⟨q, d, rfl⟩ := elt_fr h3
-    subst h2
-    have f1 := fine (.fr i p c) (by simp)
-    have f2 := fine (.fr j q d) (by simp)
+    have mid : ∀ l, l ∈ ids (.fr i p c :: .fr j q d :: t) → Free l ∧ r0 ≤ l ∧ l < s.rd := fun l hi => (S.ids l).1 (by rw [ids_app]; exact List.mem_append_right _ hi)
+    have f1 := S.fine (.fr i p c) (by simp)
+    have f2 := S.fine (.fr j q d) (by simp)
     exact bad_front hok h f1.1 f1.2 f2.1 nd (mid i (List.mem_cons_self ..)) (mid j (List.mem_cons_of_mem _ (List.mem_cons_self ..))).2.2 hr
-  rcases hb with ⟨i, j, k, t, h1, hij⟩ | ⟨P, i, j, l, h1, hij, hjl⟩
-  · rw [← elt] at h1
-    have hA : a.elt ∉ r.map Dat.elt := fun hm => by
-      cases a with
-      | con c => cases n <;> cases h1
-      | fr i' p c =>
-        obtain ⟨d, h2, h3⟩ := List.mem_map.1 hm
-        exact (List.nodup_cons.1 nd).1 (mem_ids.2 ⟨d, h2, elt_id h3⟩)
-    obtain ⟨h2, h3⟩ := rep_split hA (fun e => hij (Elt.fr.inj e)) _ _ h1
-    cases r with
-    | nil => cases h3
-    | cons b t => exact front h2 rfl (List.cons.inj h3).1
-  · rw [← elt] at h1
-    -- 끝의 셋이 어디까지 닿는가
-    rcases Nat.lt_or_ge r.length 3 with hlen | hlen
-    · match r, hlen with
-      | [b, c], _ =>
-        have h1 : (List.replicate n a.elt) ++ [a.elt, b.elt, c.elt] = P ++ [.fr i, .fr j, .fr l] := h1
-        have := (List.append_inj' h1 rfl).2
-        obtain ⟨e1, e⟩ := List.cons.inj this
-        exact front e1 rfl (List.cons.inj e).1
-      | [c], _ =>
-        cases n with
-        | zero => have := congrArg List.length h1; simp at this
-        | succ n =>
-          rw [List.replicate_succ', List.append_assoc] at h1
-          have h1 : (List.replicate n a.elt ++ [a.elt]) ++ [a.elt, c.elt] = (P ++ [.fr i]) ++ [.fr j, .fr l] := by simpa using h1
-          have e := List.append_inj' h1 rfl
-          have e1 := (List.append_inj' e.1 rfl).2
-          exact hij (Elt.fr.inj ((List.cons.inj e1).1.symm.trans (List.cons.inj e.2).1))
-      | [], _ =>
-        cases n with
-        | zero => have := congrArg List.length h1; simp at this
-        | succ n =>
-          rw [List.replicate_succ', List.append_assoc] at h1
-          have h1 : List.replicate n a.elt ++ [a.elt, a.elt] = (P ++ [.fr i]) ++ [.fr j, .fr l] := by simpa using h1
-          have e := (List.append_inj' h1 rfl).2
-          exact hjl (Elt.fr.inj ((List.cons.inj e).1.symm.trans (List.cons.inj (List.cons.inj e).2).1))
-      | _ :: _ :: _ :: _, h => simp at h; omega
-    · obtain ⟨r1, b, c, d, rfl⟩ : ∃ r1 b c d, r = r1 ++ [b, c, d] := by
-        have e := (List.take_append_drop (r.length - 3) r).symm
-        have hl : (r.drop (r.length - 3)).length = 3 := by rw [List.length_drop]; omega
-        match hd : r.drop (r.length - 3), hl with
-        | [b, c, d], _ => exact ⟨r.take (r.length - 3), b, c, d, by rw [← hd]; exact e⟩
-      have h1 : (List.replicate n a.elt ++ a.elt :: r1.map Dat.elt) ++ [b.elt, c.elt, d.elt] = P ++ [.fr i, .fr j, .fr l] := by simpa using h1
-      have e := (List.append_inj' h1 rfl).2
-      obtain ⟨p, c1, rfl⟩ := elt_fr (List.cons.inj e).1
-      obtain ⟨q, c2, rfl⟩ := elt_fr (List.cons.inj (List.cons.inj e).2).1
-      obtain ⟨u, c3, rfl⟩ := elt_fr (List.cons.inj (List.cons.inj (List.cons.inj e).2).2).1
-      have e2 : a :: (r1 ++ [.fr i p c1, .fr j q c2, .fr l u c3]) = (a :: r1) ++ [.fr i p c1, .fr j q c2, .fr l u c3] := rfl
-      rw [e2] at nd mid fine
-      rw [ids_app] at nd mid
-      have nd' := List.nodup_append.1 nd
-      have three : ids [Dat.fr i p c1, .fr j q c2, .fr l u c3] = [i, j, l] := rfl
-      rw [three] at nd' mid
-      have out : ∀ t ∈ [i, j, l], t ∉ ids (a :: r1) := fun t ht h => nd'.2.2 t h t ht rfl
-      have hil : i ≠ l := by have := nd'.2.1; simp at this; exact fun e => this.1.2 e
-      have h' : Run g F N k ((List.replicate n a ++ a :: r1) ++ [.fr i p c1, .fr j q c2, .fr l u c3]) s.rd := by simpa using h
-      refine bad_back (L := a :: r1) hok h' (fun d hd => ?_) (fun d hd => fine d (List.mem_append_left _ hd)) nd'.1 (out i (by simp)) (out j (by simp)) (out l (by simp)) hij hjl hil
-        (fine (.fr i p c1) (by simp)) (fine (.fr j q c2) (by simp)) (fine (.fr l u c3) (by simp)) (mid i (by simp)) (mid j (by simp)) (mid l (by simp)).2.2 hr
-      rcases List.mem_append.1 hd with hd | hd
-      · rw [(List.mem_replicate.1 hd).2]; simp
-      · exact hd
 
 /-! ### 영원히 돈다 -/
 

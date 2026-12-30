@@ -121,80 +121,6 @@ theorem blocked (K : Trio w A x1 y1 x2 x3 y3) (hok : ∀ k, Okay A (fetch g k)) 
           exact go (f := true) (m' := m) (B' := B ++ [v]) (i' := i) (by rw [vexec_bin hf]; simp [vbin, List.replicate_succ, hv, ins])
             (by rw [vexec_bin hf]; simp [vbin, List.replicate_succ, s2, ins]) (by rw [vexec_bin hf]; simp [vbin, List.replicate_succ, s3, ins])
 
-/-- **셋이 붙으면 진다.** 큐의 어디든 x, y, z 가 붙어 있으면, 앞의 것이 다 나간 뒤에 x 가 맨 앞에 서거나(뒤가 y)
-바로 앞의 값과 함께 x 가 나가고 y 가 맨 앞에 선다(뒤가 z). 어느 쪽이든 `blocked` 이다.
-다섯 실행을 나란히 돌린다: 처음, x 를 바꾼 둘, y 를 바꾼 둘. 첫 출력이 앞쪽의 값 p 이면 다섯이 모두 같은 글자로 시작한다. -/
-theorem blocked3 {x y z xa xb yb yc yd zd : Int} (K1 : Trio w A x y xa xb yb) (K2 : Trio w A y z yc yd zd) (hok : ∀ k, Okay A (fetch g k)) :
-    ∀ n na nb nc nd k P B i T Ta Tb Tc Td, veval w g n k 21 (P ++ x :: y :: z :: B) i = some T →
-      veval w g na k 21 (P ++ xa :: y :: z :: B) i = some Ta → veval w g nb k 21 (P ++ xb :: yb :: z :: B) i = some Tb →
-      veval w g nc k 21 (P ++ x :: yc :: z :: B) i = some Tc → veval w g nd k 21 (P ++ x :: yd :: zd :: B) i = some Td →
-      (T = Ta ∨ T = Tb ∨ T = Tc ∨ T = Td) ∨ (∃ p ∈ P, ∃ r, T = chr p :: r) ∨
-      (∃ r ra rb, T = chr x :: r ∧ Ta = chr xa :: ra ∧ Tb = chr xb :: rb) ∨ (∃ r rc rd, T = chr y :: r ∧ Tc = chr yc :: rc ∧ Td = chr yd :: rd) := by
-  intro n; induction n with
-  | zero => intro na nb nc nd k P B i T Ta Tb Tc Td h; simp [veval] at h
-  | succ n ih =>
-    intro na nb nc nd k P B i T Ta Tb Tc Td h ha hb hc hd
-    cases P with
-    | nil =>
-      rcases blocked K1 hok _ _ _ k 0 (z :: B) i T Ta Tb h ha hb with e | e | e
-      · exact .inl (.inl e)
-      · exact .inl (.inr (.inl e))
-      · exact .inr (.inr (.inl e))
-    | cons p P =>
-    have go : ∀ {f P' B' i'}, (∀ u ∈ P', u ∈ p :: P) → (∀ u v s, vexec w (fetch g k) 21 (p :: P ++ u :: v :: s :: B) i = .ok f [] 21 (P' ++ u :: v :: s :: B') i') →
-        (T = Ta ∨ T = Tb ∨ T = Tc ∨ T = Td) ∨ (∃ u ∈ p :: P, ∃ r, T = chr u :: r) ∨
-        (∃ r ra rb, T = chr x :: r ∧ Ta = chr xa :: ra ∧ Tb = chr xb :: rb) ∨ (∃ r rc rd, T = chr y :: r ∧ Tc = chr yc :: rc ∧ Td = chr yd :: rd) := by
-      intro f P' B' i' hP e
-      simp only [veval, e x y z] at h
-      cases c : veval w g n (next g k f) 21 (P' ++ x :: y :: z :: B') i' with
-      | none => rw [c] at h; cases h
-      | some U =>
-        rw [c] at h; simp at h; subst h
-        obtain ⟨_, Ua, ca, da⟩ := vstep ha (e _ _ _)
-        obtain ⟨_, Ub, cb, db⟩ := vstep hb (e _ _ _)
-        obtain ⟨_, Uc, cc, dc⟩ := vstep hc (e _ _ _)
-        obtain ⟨_, Ud, cd, dd⟩ := vstep hd (e _ _ _)
-        simp only [List.nil_append] at da db dc dd; subst da; subst db; subst dc; subst dd
-        rcases ih _ _ _ _ _ _ _ _ _ _ _ _ _ c ca cb cc cd with h | ⟨u, hu, h⟩ | h
-        · exact .inl h
-        · exact .inr (.inl ⟨u, hP u hu, h⟩)
-        · exact .inr (.inr h)
-    rcases hok k with e | e | e | e | e | e | e | e | ⟨eA, e⟩
-    · exact go (P' := p :: P) (fun _ h => h) fun u v s => by rw [e]; rfl
-    · left; left
-      cases na with
-      | zero => simp [veval] at ha
-      | succ na => simp only [veval, e, vexec] at h ha; cases h; cases ha; rfl
-    · right; left
-      obtain ⟨_, U, _, d⟩ := vstep h (by rw [e]; rfl)
-      exact ⟨p, by simp, U, d⟩
-    · exact go (P' := P) (fun u h => by simp [h]) fun u v s => by rw [e]; rfl
-    · exact go (P' := P) (fun u h => by simp [h]) fun u v s => by rw [e]; rfl
-    · cases i with
-      | nil => exact go (f := true) (P' := p :: P) (B' := B ++ [-1]) (i' := []) (fun _ h => h) fun u v s => by rw [e]; simp [vexec, ins]
-      | cons c r => exact go (f := true) (P' := p :: P) (B' := B ++ [(c.toNat : Int)]) (i' := r) (fun _ h => h) fun u v s => by rw [e]; simp [vexec, ins]
-    · exact go (P' := p :: p :: P) (fun u h => by simpa using h) fun u v s => by rw [e]; rfl
-    · exact go (P' := p :: P) (fun _ h => h) fun u v s => by rw [e]; rfl
-    · obtain ⟨f, hf⟩ := arith_bin (w := w) e
-      rcases P with _ | ⟨q, P⟩
-      · -- 바로 앞의 값 p 와 x 를 함께 쓴다: 이제 맨 앞이 y, 바로 뒤가 z
-        cases hv : f x p with
-        | none => simp [veval, vexec_bin hf, vbin, hv] at h
-        | some v =>
-          have st : ∀ v' s, vexec w (fetch g k) 21 ([p] ++ x :: v' :: s :: B) i = .ok true [] 21 (List.replicate (0+1) v' ++ s :: (B ++ [v])) i := by
-            intro v' s; rw [vexec_bin hf]; simp [vbin, hv, ins, List.replicate]
-          obtain ⟨_, U, c, d⟩ := vstep h (st _ _)
-          obtain ⟨_, Uc, cc, dc⟩ := vstep hc (st _ _)
-          obtain ⟨_, Ud, cd, dd⟩ := vstep hd (st _ _)
-          simp only [List.nil_append] at d dc dd; subst d; subst dc; subst dd
-          rcases blocked K2 hok _ _ _ _ 0 _ i _ _ _ c cc cd with e | e | e
-          · exact .inl (.inr (.inr (.inl e)))
-          · exact .inl (.inr (.inr (.inr e)))
-          · exact .inr (.inr (.inr e))
-      · cases hv : f q p with
-        | none => simp [veval, vexec_bin hf, vbin, hv] at h
-        | some v => exact go (f := true) (P' := P) (B' := B ++ [v]) (i' := i) (fun u h => by simp [h]) fun u v' s => by rw [vexec_bin hf]; simp [vbin, hv, ins]
-
 /-- 갓 읽은 두 숫자 `56`, `66`, `67` 은 `타`·`나`·`라`·`자` 모두에서 조건을 지킨다. 넷을 섞어 써도 된다.
 저장할 때 0 과 1 이 그대로이기만 하면 된다(64비트, 무한 정밀도). -/
 theorem trio_raw {w : Int → Int} (h0 : w 0 = 0) (h1 : w 1 = 1) : Trio w [.sub, .div, .mod, .cmp] 53 54 54 54 55 := by
@@ -203,17 +129,6 @@ theorem trio_raw {w : Int → Int} (h0 : w 0 = 0) (h1 : w 1 = 1) : Trio w [.sub,
     simp [show Int.fdiv 54 54 = 1 from rfl, show Int.fdiv 53 53 = 1 from rfl, show Int.fdiv 54 53 = 1 from rfl, show Int.fdiv 55 54 = 1 from rfl,
       show Int.fmod 54 54 = 0 from rfl, show Int.fmod 53 53 = 0 from rfl, show Int.fmod 54 53 = 1 from rfl, show Int.fmod 55 54 = 1 from rfl, h0, h1]
 
-/-- `타` 에서는 뒤로 옮겨져 부호와 상수가 바뀐 글자도 된다: 값이 p·a + c, q·b + d 이고 p, q 는 ±1. 셋째는 a 를 1, b 를 pq 만큼 늘린 것이다. -/
-theorem trio_sub {w} (p q c d a a' b : Int) (hq : q = 1 ∨ q = -1) (h1 : p * a + c ≠ 0) (h2 : p * a' + c ≠ 0) (h3 : p * (a+1) + c ≠ 0) :
-    Trio w [.sub] (p*a+c) (q*b+d) (p*a'+c) (p*(a+1)+c) (q*(b+p*q)+d) := by
-  refine ⟨h1, h2, h3, ?_, ?_⟩ <;> intro o ho f hf <;> simp at ho <;> subst ho <;> simp only [binFun, Option.some.injEq] at hf <;> subst hf
-  · simp
-  · have : q * (b + p * q) + d - (p * (a+1) + c) = q * b + d - (p * a + c) := by
-      rcases hq with e | e <;> subst e <;> simp only [Int.mul_add, Int.mul_one, Int.one_mul, Int.neg_mul, Int.mul_neg, Int.neg_neg] <;> omega
-    simp only [this]
-
 #print axioms blocked
-#print axioms blocked3
 #print axioms trio_raw
-#print axioms trio_sub
 end Aheui

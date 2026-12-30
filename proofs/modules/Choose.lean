@@ -7,9 +7,6 @@ namespace Aheui
 /-- i 번째 자유 숫자의 작은 쪽 값: `1` 이나 `5`. 다섯 수마다 세 자리의 1·5 배열이 다르다. -/
 def low (i : Nat) : Int := if ((i - 2) / 4) / 2^((i - 2) % 4) % 2 = 1 then 53 else 49
 theorem low_or (i) : low i = 49 ∨ low i = 53 := by unfold low; split <;> simp
-theorem low_vals : low 2 = 49 ∧ low 3 = 49 ∧ low 4 = 49 ∧ low 6 = 53 ∧ low 7 = 49 ∧ low 8 = 49 ∧ low 10 = 49 ∧ low 11 = 53 ∧ low 12 = 49 ∧
-    low 14 = 53 ∧ low 15 = 53 ∧ low 16 = 49 ∧ low 18 = 49 ∧ low 19 = 49 ∧ low 20 = 53 := by decide
-
 theorem on_vals {x} (hx : On low x) (i) : x i = 49 ∨ x i = 51 ∨ x i = 53 ∨ x i = 55 := by have := hx i; have := low_or i; omega
 
 /-- i 번째 글자 -/
@@ -55,18 +52,11 @@ theorem num_inj {x x'} (hx : On low x) (hx' : On low x') {m m'} (h : m < 5) (h' 
   have e1 : x (4*m+2) = x' (4*m'+2) ∧ x (4*m+3) = x' (4*m'+3) ∧ x (4*m+4) = x' (4*m'+4) := by unfold num at e; omega
   obtain ⟨c1, c2, c3⟩ := e1
   have hm : m = m' := by
-    have h1 := hx (4*m+2); have h2 := hx (4*m+3); have h3 := hx (4*m+4)
-    have h4 := hx' (4*m'+2); have h5 := hx' (4*m'+3); have h6 := hx' (4*m'+4)
-    rw [c1] at h1; rw [c2] at h2; rw [c3] at h3
-    obtain ⟨l2, l3, l4, l6, l7, l8, l10, l11, l12, l14, l15, l16, l18, l19, l20⟩ := low_vals
-    clear a1 a2 a3 b1 b2 b3 e c1 c2 c3
-    match m, h, m', h' with
-    | 0, _, 0, _ | 1, _, 1, _ | 2, _, 2, _ | 3, _, 3, _ | 4, _, 4, _ => rfl
-    | 0, _, 1, _ | 0, _, 2, _ | 0, _, 3, _ | 0, _, 4, _ | 1, _, 0, _ | 1, _, 2, _ | 1, _, 3, _ | 1, _, 4, _ | 2, _, 0, _ | 2, _, 1, _
-    | 2, _, 3, _ | 2, _, 4, _ | 3, _, 0, _ | 3, _, 1, _ | 3, _, 2, _ | 3, _, 4, _ | 4, _, 0, _ | 4, _, 1, _ | 4, _, 2, _ | 4, _, 3, _ =>
-      simp only [Nat.mul_zero, Nat.zero_add, Nat.mul_one, Nat.reduceMul, Nat.reduceAdd] at h1 h2 h3 h4 h5 h6; omega
-    | n+5, h, _, _ => omega
-    | _, _, n+5, h => omega
+    -- 자리마다 작은 쪽 값이 같아야 하는데, 세 자리의 배열은 수마다 다르다
+    have key : ∀ m < 5, ∀ m' < 5, low (4*m+2) = low (4*m'+2) → low (4*m+3) = low (4*m'+3) → low (4*m+4) = low (4*m'+4) → m = m' := by decide
+    have same : ∀ {i j}, x i = x' j → low i = low j := fun {i j} e => by
+      have := hx i; have := hx' j; have := low_or i; have := low_or j; omega
+    exact key m h m' h' (same c1) (same c2) (same c3)
   subst hm
   exact ⟨rfl, c1, c2, c3⟩
 

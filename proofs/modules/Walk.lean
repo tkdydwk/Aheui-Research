@@ -24,14 +24,9 @@ inductive Past where | mk (key rd ep m q : Nat)
 
 /-- 맨 앞이 자유 글자이고 사본 m 벌 뒤가 다른 자유 글자 -/
 def front2 (q m : Nat) : Bool := frc (cut q) fun a => bif' (odd a) (frc (el q m) fun b => bif' (odd b) (bif' (Nat.beq a b) false true) false) false
-/-- 끝의 셋이 서로 다른 자유 글자 -/
-def last3 (q n : Nat) : Bool :=
-  bif' (Nat.ble 3 n) (frc (shr q (Nat.sub n 3)) fun t => bif' (odd t) (frc (el t 1) fun b => bif' (odd b) (frc (shr t 2) fun d => bif' (odd d)
-    (bif' (Nat.beq (cut t) b) false (bif' (Nat.beq b d) false true)) false) false) false) false
-
 /-- 명령을 마친 뒤. 틀린 것이 드러났으면 끝난다. -/
 def post (k : Nat → Nat → Nat → Nat → Nat → Bool → Bool) (q n m rd ep : Nat) (f : Bool) : Bool :=
-  frc q fun q => frc n fun n => frc m fun m => bif' (front2 q m) true (bif' (last3 q n) true (frc rd fun rd => frc ep fun ep => k q n m rd ep f))
+  frc q fun q => frc n fun n => frc m fun m => bif' (front2 q m) true (frc rd fun rd => frc ep fun ep => k q n m rd ep f)
 /-- 맨 앞이 바뀌었다: 큐가 모두 0 이면 길이가 곧 사본 수이다 -/
 def fresh (k : Nat → Nat → Nat → Nat → Nat → Bool → Bool) (q n rd ep : Nat) (f : Bool) : Bool :=
   frc q fun q => post k q n (nif (z q) n 1) rd (Nat.succ ep) f

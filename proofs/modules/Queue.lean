@@ -153,45 +153,9 @@ theorem front2_ok {l Q n m a} (h : Enc l Q n m a) (e : front2 Q m = true) : Bad 
         | con c => simp only [odd_con] at e; cases e
         | fr j =>
           simp only [odd_fr] at e
-          refine .inl ⟨i, j, m, u, ht, fun hij => ?_⟩
+          refine ⟨i, j, m, u, ht, fun hij => ?_⟩
           subst hij
           rw [Nat.beq_refl] at e; cases e
-
-theorem last3_ok {l Q n m a} (h : Enc l Q n m a) (e : last3 Q n = true) : Bad l := by
-  unfold last3 at e
-  simp only [frc_eq] at e
-  cases hn : Nat.ble 3 n with
-  | false => rw [hn] at e; cases e
-  | true =>
-    rw [hn] at e
-    have hn := Nat.le_of_ble_eq_true hn
-    have hsm : ∀ x ∈ l.drop (n - 3), x.Small := fun x hx => h.sm x (List.mem_of_mem_drop hx)
-    have e1 : shr Q (Nat.sub n 3) = pack (l.drop (n - 3)) := by rw [h.q]; exact shr_pack _ _ h.sm
-    rw [e1] at e
-    have hl : (l.drop (n - 3)).length = 3 := by rw [List.length_drop, ← h.n]; omega
-    have hl2 := List.take_append_drop (n - 3) l
-    generalize l.drop (n - 3) = u at *
-    match u, hl with
-    | [x, y, w], _ =>
-      have sx := hsm x (by simp)
-      have sy := hsm y (by simp)
-      have sw := hsm w (by simp)
-      have o1 : odd (pack [x, y, w]) = odd x.code := by
-        show Nat.beq ((x.code + 1048576 * _) % 2) 1 = Nat.beq (x.code % 2) 1
-        congr 1; omega
-      have o2 : shr (pack [x, y, w]) 2 = w.code := by rw [shr_pack _ _ hsm]; rfl
-      rw [o1, el_pack hsm, o2, cut_pack sx] at e
-      cases x with
-      | con c => rw [odd_con] at e; cases e
-      | fr i => cases y with
-        | con c => simp only [odd_fr, List.drop, odd_con] at e; cases e
-        | fr j => cases w with
-          | con c => simp only [odd_fr, List.drop, odd_con] at e; cases e
-          | fr k =>
-            simp only [odd_fr, List.drop] at e
-            refine .inr ⟨l.take (n - 3), i, j, k, hl2.symm, fun hh => ?_, fun hh => ?_⟩
-            · subst hh; rw [Nat.beq_refl] at e; cases e
-            · subst hh; rw [Nat.beq_refl] at e; cases h1 : Nat.beq (Elt.fr i).code (Elt.fr j).code <;> rw [h1] at e <;> cases e
 
 theorem post_ok {k : Kont} {l Q n m rd ep f a} (h : Enc l Q n m a) (e : post k Q n m rd ep f = true) : Bad l ∨ k Q n m rd ep f = true := by
   unfold post at e
@@ -199,10 +163,7 @@ theorem post_ok {k : Kont} {l Q n m rd ep f a} (h : Enc l Q n m a) (e : post k Q
   cases h1 : front2 Q m with
   | true => exact .inl (front2_ok h h1)
   | false =>
-    rw [h1] at e
-    cases h2 : last3 Q n with
-    | true => exact .inl (last3_ok h h2)
-    | false => rw [h2] at e; exact .inr e
+    rw [h1] at e; exact .inr e
 
 /-- 맨 앞이 바뀌면 새로 센다 -/
 theorem enc_fresh {l n} (hs : ∀ x ∈ l, x.Small) (hn : n = l.length) (hl : l ≠ []) : ∃ a, Enc l (pack l) n (nif (z (pack l)) n 1) a := by

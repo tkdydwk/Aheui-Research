@@ -67,9 +67,8 @@ def World.run (W : World) (m : Nat) (σ : Nat → Elt) : Nat → St → Option S
     | none => none
     | some s' => W.run m σ n s'
 
-/-- 맨 앞이 자유 글자이고 바로 뒤가 다른 자유 글자이거나, 끝에 자유 글자 셋이 붙었다 -/
-def Bad (q : List Elt) : Prop :=
-  (∃ i j k t, q = List.replicate (k+1) (.fr i) ++ .fr j :: t ∧ i ≠ j) ∨ ∃ P i j k, q = P ++ [.fr i, .fr j, .fr k] ∧ i ≠ j ∧ j ≠ k
+/-- 맨 앞이 자유 글자이고 바로 뒤가 다른 자유 글자이다 -/
+def Bad (q : List Elt) : Prop := ∃ i j k t, q = List.replicate (k+1) (.fr i) ++ .fr j :: t ∧ i ≠ j
 
 /-- 맨 앞의 원소 a 가 j 벌 있다. `z` 이면 큐 전체가 0 이다. -/
 def Lift (z : Bool) (a : Elt) (j : Nat) (l : List Elt) : Prop := ∃ t, l = List.replicate j a ++ t ∧ (z = true → a = .con 0 ∧ t = [])
