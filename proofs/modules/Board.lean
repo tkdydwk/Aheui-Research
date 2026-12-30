@@ -39,14 +39,14 @@ def Fam.up {r0 : Nat} (F : Fam r0) (r : Nat) (h : r0 ≤ r) (h4 : r ≤ 4) : Fam
   first := F.first
   det := fun x x' T hx hx' hg hg' i hf hi => F.det x x' T hx hx' hg hg' i hf (Nat.le_trans h hi)
 
-/-- 탐색이 말하는 것 (`walks_fin`) -/
-def Walked : Prop := ∀ m, m < 32 → ∀ rd, rd < 5 → ∀ W : World, W.Ok m → W.Fin m inp0 ⟨pos0 m, [], rd⟩
+/-- 탐색이 말하는 것 (`walks_fin`). 글자 셋을 읽고 시작하는 일은 없다. -/
+def Walked : Prop := ∀ m, m < 32 → ∀ rd, rd < 5 → rd ≠ 3 → ∀ W : World, W.Ok m → W.Fin m inp0 ⟨pos0 m, [], rd⟩
 
 /-- **빈 큐로 시작한 실행은 풀이가 아니다.** -/
-theorem empty_false (hW : Walked) (B : Shp .sub src) : ∀ d r0 (F : Fam r0) N k, r0 + d = 4 → (k.s = 1 ∨ k.s = 2) → Run (rows src) F N k [] r0 → False := by
+theorem empty_false (hW : Walked) (B : Shp .sub src) : ∀ d r0 (F : Fam r0) N k, r0 + d = 4 → r0 ≠ 3 → (k.s = 1 ∨ k.s = 2) → Run (rows src) F N k [] r0 → False := by
   intro d; induction d using Nat.strongRecOn with
   | ind d ih =>
-    intro r0 F N k hd hs h
+    intro r0 F N k hd h3r hs h
     obtain ⟨n, T, _, h1, h2⟩ := h F.lo on_lo
     obtain ⟨c, r, h3, _⟩ := F.first _ _ on_lo h2
     rcases empty_run B.ari B.okay n k _ T hs h1 with h | ⟨k', a, b, c⟩
@@ -76,8 +76,8 @@ theorem empty_false (hW : Walked) (B : Shp .sub src) : ∀ d r0 (F : Fam r0) N k
           have := h.2.1; omega
         · show (pos0 m).cell = 1
           unfold pos0; cases m.testBit 1 <;> rfl
-      obtain ⟨k2, rd, q1, q2, q3, q4⟩ := fin_false B.okay G S hA R (hW m hm r0 (by omega) _ G.ok)
-      exact ih (4 - rd) (by omega) rd (F.up rd (by omega) (by omega)) N k2 (by omega) q1 q4
+      obtain ⟨k2, rd, q1, q2, q3, q4⟩ := fin_false B.okay G S hA R (hW m hm r0 (by omega) h3r _ G.ok)
+      exact ih (4 - rd) (by omega) rd (F.up rd (by omega) (by omega)) N k2 (by omega) (by omega) q1 q4
 
 end Aheui
 #print axioms Aheui.empty_false

@@ -7,7 +7,9 @@ import sys, os
 d = sys.argv[1]
 H = 'namespace Aheui\nset_option maxRecDepth 100000\n'
 N, K = 300, 10          # 큰 표는 모양을 300 개씩 10 묶음으로 나눈다 (메모리 3GB 아래)
-def put(name, s): open(os.path.join(d, name + '.lean'), 'w', encoding='utf-8', newline='\n').write(s)
+def put(name, s):       # 내용이 같으면 다시 쓰지 않는다
+    p = os.path.join(d, name + '.lean')
+    if not os.path.exists(p) or open(p, encoding='utf-8').read() != s: open(p, 'w', encoding='utf-8', newline='\n').write(s)
 def need(m, c): return m >> c & 1 or (c == 1 and not m >> 1 & 1)
 
 for c in range(5):

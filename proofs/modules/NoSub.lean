@@ -302,8 +302,8 @@ theorem no_sub_of (hW : Walked) (h : Solves wrap64 src) (h7 : hangulCount src �
       rw [← f2]; exact hacc
     · exact ⟨0, fun h => absurd h hx⟩
   obtain ⟨N, hN⟩ := Classical.axiomOfChoice run
-  have small := F.small
-  refine empty_false hW B (4 - r0) r0 F N k (by omega) (by omega) fun x hx => ?_
+  have r4 := J.r4
+  refine empty_false hW B (4 - r0) r0 F N k (by omega) (by omega) (by omega) fun x hx => ?_
   obtain ⟨T, f1, f2⟩ := hN x hx
   exact ⟨N x, T, Nat.le_refl _, f1, f2⟩
 
