@@ -5,7 +5,6 @@ namespace Aheui
 /-- 줄바꿈의 개수 -/
 def nl (l : List Char) : Nat := l.count '\n'
 
-theorem nl_nil : nl [] = 0 := rfl
 theorem nl_append (a b : List Char) : nl (a ++ b) = nl a + nl b := List.count_append
 theorem nl_le (l : List Char) : nl l ≤ l.length := List.count_le_length
 
@@ -172,31 +171,24 @@ theorem exec_inv {w P J o m f out m'} (hok : OK1 w P J o) (h : Inv P J m)
         · exact hm x (by simp [e])
     · cases he; exact ⟨rfl, h⟩
   | none =>
+    have tl : ∀ {a l}, m.sto m.sel = a :: l → Inv P J (m.set m.sel l) := fun hl => h.set _ _ fun x hx => h.sto m.sel x (by rw [hl]; exact List.mem_cons_of_mem _ hx)
     cases o <;> simp [binFun] at hb <;> simp only [exec] at he
     case nop => cases he; exact ⟨rfl, h⟩
     case halt => cases he
-    case br =>
+    case br | pop =>
       split at he <;> cases he
       · exact ⟨rfl, h⟩
-      · rename_i a l hl
-        exact ⟨rfl, h.set _ _ fun x hx => h.sto m.sel x (by rw [hl]; exact List.mem_cons_of_mem _ hx)⟩
-    case pop =>
-      split at he <;> cases he
-      · exact ⟨rfl, h⟩
-      · rename_i a l hl
-        exact ⟨rfl, h.set _ _ fun x hx => h.sto m.sel x (by rw [hl]; exact List.mem_cons_of_mem _ hx)⟩
+      · rename_i hl; exact ⟨rfl, tl hl⟩
     case printNum =>
       split at he <;> cases he
       · exact ⟨rfl, h⟩
-      · rename_i a l hl
-        exact ⟨nl_showInt _, h.set _ _ fun x hx => h.sto m.sel x (by rw [hl]; exact List.mem_cons_of_mem _ hx)⟩
+      · rename_i hl; exact ⟨nl_showInt _, tl hl⟩
     case printChr =>
       split at he <;> cases he
       · exact ⟨rfl, h⟩
       · rename_i a l hl
-        refine ⟨?_, h.set _ _ fun x hx => h.sto m.sel x (by rw [hl]; exact List.mem_cons_of_mem _ hx)⟩
         have := hok.prc rfl a (h.sto m.sel a (by rw [hl]; exact List.mem_cons_self))
-        simp [nl, this]
+        exact ⟨by simp [nl, this], tl hl⟩
     case push n => cases he; exact ⟨rfl, h.push _ _ (hok.push n rfl)⟩
     case readNum =>
       split at he
@@ -235,8 +227,7 @@ theorem exec_inv {w P J o m f out m'} (hok : OK1 w P J o) (h : Inv P J m)
       split at he <;> cases he
       · exact ⟨rfl, h⟩
       · rename_i a l hl
-        have hm := h.sto m.sel; rw [hl] at hm
-        exact ⟨rfl, (h.set _ _ fun x hx => hm x (List.mem_cons_of_mem _ hx)).push _ _ (hm a (by simp))⟩
+        exact ⟨rfl, (tl hl).push _ _ (h.sto m.sel a (by rw [hl]; exact List.mem_cons_self))⟩
 
 theorem eval_inv {w g P J} (hok : ∀ k, OK1 w P J (fetch g k)) :
     ∀ n k m out, Inv P J m → eval w g n k m = some out → nl out = 0 := by

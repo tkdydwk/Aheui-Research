@@ -1,0 +1,69 @@
+import Post
+/-! # 여섯째 이름
+  한 줄에서 다섯 칸 사이의 길 몇 개를 알면, 그 사이에 ㅎ 이나 맣 이 끼어 있을 수 없는 때가 있다. 쓰지 않는 이름 4 를 처음 만나는 ㅎ/맣 의 자리에 붙이면
+  다시 이름 다섯 개짜리 줄이 되고, 그런 줄은 `rails` 에 모두 있으므로 하나씩 보면 된다. -/
+namespace Aheui
+variable {g : List (List Char)}
+
+theorem sdT_bit {T N H J i} (hR : Rix T N H J i) : ∀ {l : List (Bool × Bool × Nat × Nat)}, l ≠ [] → (∀ a ∈ l, a.2.2.1 ∈ J.l.map Prod.fst ∧ J.nxt a.1 a.2.1 a.2.2.1 = some a.2.2.2) → (sdT T l).testBit i = true := by
+  intro l; induction l with
+  | nil => intro h; exact absurd rfl h
+  | cons a l ih =>
+    intro _ h
+    obtain ⟨h1, h2⟩ := h a (List.mem_cons_self ..)
+    have ha := hR.nx _ _ _ _ h1 h2
+    cases l with
+    | nil => exact ha
+    | cons b l =>
+      show (Nat.land _ (sdT T (b :: l))).testBit i = true
+      rw [land_bit, ha, ih (by simp) (fun x hx => h x (List.mem_cons_of_mem _ hx))]; rfl
+
+/-- 줄 위에서의 결론 -/
+theorem side_line {T N H} (hT : TabOk T N H) (hS : SideOk T) {L : Ln} {C I} (hL : L.In C) (hN : Names L C I) {q : Nat → Nat} (hq : ∀ x, x < 4 → I (q x) = some x) {d : Bool}
+    (hK : ∀ a ∈ eK d, Hit L C (if a.1 then 2 else 1) a.2.1 (q a.2.2.1) (q a.2.2.2)) {a : Bool × Nat} (ha : a ∈ eL d) {m} (hm : Hit L C 1 a.1 (q a.2) m) (hC : C m) (h0 : I m = none) : False := by
+  let I' : Nat → Option Nat := fun p => if p = m then some 4 else if I p = some 4 then none else I p
+  have eI : ∀ {p x}, I p = some x → x < 4 → I' p = some x := fun {p x} h hx => by
+    have h1 : p ≠ m := fun e => by rw [e, h0] at h; cases h
+    simp only [I']; rw [if_neg h1, h, if_neg (by simp; omega)]
+  have hN' : Names L C I' := by
+    refine ⟨fun p x h => ?_, fun p p' x h h' => ?_, fun p x h => ?_⟩
+    · simp only [I'] at h; split at h
+      · rename_i e; rw [e]; exact hC
+      · split at h
+        · cases h
+        · exact hN.cell p x h
+    · simp only [I'] at h h'
+      split at h <;> split at h'
+      · rename_i e e'; rw [e, e']
+      · cases h; split at h'
+        · cases h'
+        · rename_i h2; exact absurd h' h2
+      · cases h'; split at h
+        · cases h
+        · rename_i h2; exact absurd h h2
+      · split at h
+        · cases h
+        · split at h'
+          · cases h'
+          · exact hN.one p p' x h h'
+    · simp only [I'] at h; split at h
+      · cases h; decide
+      · split at h
+        · cases h
+        · exact hN.lt p x h
+  have hm4 : I' m = some 4 := by simp [I']
+  have lt4 : ∀ a ∈ eK d, a.2.2.1 < 4 ∧ a.2.2.2 < 4 := by cases d <;> decide
+  have lt4' : ∀ a ∈ eL d, a.2 < 4 := by cases d <;> decide
+  have hok := rail_ok hL hN'
+  have m4 : 4 ∈ (railOf L I').l.map Prod.fst := (rail_mem hL hN').2 ⟨m, hm4⟩
+  obtain ⟨i, hi⟩ := rix_of hT hok (fun e => by rw [e] at m4; cases m4)
+  have := sdT_bit hi (l := (false, a.1, a.2, 4) :: eK d) (by simp) (fun b hb => by
+    rcases List.mem_cons.1 hb with rfl | hb
+    · exact ⟨(rail_mem hL hN').2 ⟨_, eI (hq _ (lt4' _ ha)) (lt4' _ ha)⟩, rail_nxt (s := false) hL hN' (eI (hq _ (lt4' _ ha)) (lt4' _ ha)) hm4 hm⟩
+    · obtain ⟨l1, l2⟩ := lt4 b hb
+      exact ⟨(rail_mem hL hN').2 ⟨_, eI (hq _ l1) l1⟩, rail_nxt hL hN' (eI (hq _ l1) l1) (eI (hq _ l2) l2) (hK b hb)⟩)
+  have h2 := emp_false hi.i0 this
+  rw [hS d a ha] at h2; cases h2
+
+end Aheui
+#print axioms Aheui.side_line

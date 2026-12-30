@@ -205,34 +205,20 @@ theorem need_dup (h : Solves w src) : Uses src .dup := by
   replace a1 : outs 1 = ['2','\n','3','\n'] ∨ outs 1 = ['2','\n','3'] := a1.imp id strip
   replace a2 : outs 2 = ['2','\n','4','\n'] ∨ outs 2 = ['2','\n','4'] := a2.imp id strip
   rcases hc with ⟨a, b, hne, he⟩ | ⟨A, B, D, hD, hP⟩
-  · have key : outs 0 ≠ outs 1 ∧ outs 0 ≠ outs 2 ∧ outs 1 ≠ outs 2 := by
-      refine ⟨?_, ?_, ?_⟩
-      · rcases a0 with e | e <;> rcases a1 with e' | e' <;> rw [e, e'] <;> decide
-      · rcases a0 with e | e <;> rcases a2 with e' | e' <;> rw [e, e'] <;> decide
-      · rcases a1 with e | e <;> rcases a2 with e' | e' <;> rw [e, e'] <;> decide
-    match a, b with
-    | 0, 0 => exact hne rfl
-    | 1, 1 => exact hne rfl
-    | 2, 2 => exact hne rfl
-    | 0, 1 => exact key.1 he
-    | 1, 0 => exact key.1 he.symm
-    | 0, 2 => exact key.2.1 he
-    | 2, 0 => exact key.2.1 he.symm
-    | 1, 2 => exact key.2.2 he
-    | 2, 1 => exact key.2.2 he.symm
+  · -- 셋째 글자가 서로 다르다
+    have g : ∀ k : K, (outs k)[2]? = some (if k = 0 then '2' else if k = 1 then '3' else '4') := fun k => by
+      match k with
+      | 0 => rcases a0 with e | e <;> rw [e] <;> rfl
+      | 1 => rcases a1 with e | e <;> rw [e] <;> rfl
+      | 2 => rcases a2 with e | e <;> rw [e] <;> rfl
+    have d : ∀ a b : K, some (if a = 0 then '2' else if a = 1 then '3' else '4') = some (if b = 0 then '2' else if b = 1 then '3' else '4') → a = b := by decide
+    exact hne (d a b (by rw [← g, ← g, he]))
   · -- 첫 글자가 '1' 과 '2' 로 다르므로 A = []
     have h0 := hD 0; have h1 := hD 1
     have hA : A = [] := by
       cases A with
       | nil => rfl
-      | cons x A' =>
-        exfalso
-        have e0 : (outs 0).head? = some x := by rw [h0]; rfl
-        have e1 : (outs 1).head? = some x := by rw [h1]; rfl
-        have f0 : (outs 0).head? = some '1' := by rcases a0 with e | e <;> rw [e] <;> rfl
-        have f1 : (outs 1).head? = some '2' := by rcases a1 with e | e <;> rw [e] <;> rfl
-        rw [f0] at e0; rw [f1] at e1
-        exact absurd ((Option.some.inj e0).trans (Option.some.inj e1).symm) (by decide)
+      | cons x A' => rcases a0 with e | e <;> rcases a1 with e' | e' <;> rw [e] at h0 <;> rw [e'] at h1 <;> simp at h0 h1 <;> exact absurd (h0.1.trans h1.1.symm) (by decide)
     subst hA
     rw [List.nil_append] at h0 h1
     -- 뒤집어서 B 의 길이가 1 이하임을 보인다
@@ -245,20 +231,8 @@ theorem need_dup (h : Solves w src) : Uses src .dup := by
       | [] => exact Nat.zero_le _
       | [x] => exact Nat.le_refl _
       | x :: y :: C =>
-        exfalso
-        rcases a0 with e | e <;> rcases a1 with e' | e' <;> rw [e] at r0 <;> rw [e'] at r1
-        · have q0 := List.cons.inj (show '\n' :: '2' :: ['\n','1'] = x :: y :: (C ++ (D 0).reverse) from r0)
-          have q1 := List.cons.inj (show '\n' :: '3' :: ['\n','2'] = x :: y :: (C ++ (D 1).reverse) from r1)
-          exact absurd ((List.cons.inj q0.2).1.trans (List.cons.inj q1.2).1.symm) (by decide)
-        · have q0 := List.cons.inj (show '\n' :: '2' :: ['\n','1'] = x :: y :: (C ++ (D 0).reverse) from r0)
-          have q1 := List.cons.inj (show '3' :: '\n' :: ['2'] = x :: y :: (C ++ (D 1).reverse) from r1)
-          exact absurd (q0.1.trans q1.1.symm) (by decide)
-        · have q0 := List.cons.inj (show '2' :: '\n' :: ['1'] = x :: y :: (C ++ (D 0).reverse) from r0)
-          have q1 := List.cons.inj (show '\n' :: '3' :: ['\n','2'] = x :: y :: (C ++ (D 1).reverse) from r1)
-          exact absurd (q0.1.trans q1.1.symm) (by decide)
-        · have q0 := List.cons.inj (show '2' :: '\n' :: ['1'] = x :: y :: (C ++ (D 0).reverse) from r0)
-          have q1 := List.cons.inj (show '3' :: '\n' :: ['2'] = x :: y :: (C ++ (D 1).reverse) from r1)
-          exact absurd (q0.1.trans q1.1.symm) (by decide)
+        rcases a0 with e | e <;> rcases a1 with e' | e' <;> rw [e] at r0 <;> rw [e'] at r1 <;> simp at r0 r1 <;>
+          first | exact absurd (r0.1.trans r1.1.symm) (by decide) | exact absurd (r0.2.1.trans r1.2.1.symm) (by decide)
     rcases hP with hP | hP
     · -- 줄바꿈이 없는 조각이라면
       have n0 : nl (outs 0) = nl (D 0) + nl B := by rw [h0, nl_append]
@@ -290,34 +264,34 @@ theorem arith_ne {o : Op} (h : o ∈ arith) :
   simp [arith] at h
   rcases h with e | e | e | e | e | e <;> subst e <;> decide
 
-/-- **정리 1.** 산술의 정밀도(`w`)가 무엇이든, BOJ 2750 을 푸는 아희 코드에는 한글이 6자 이상 있다. -/
-theorem lower6 (h : Solves w src) : 6 ≤ hangulCount src := by
+/-- 서로 다른 명령 L 이 모두 쓰인다 -/
+def Has (src : List Char) (L : List Op) : Prop := L.Nodup ∧ ∀ x ∈ L, x ≠ .nop ∧ Uses src x
+theorem Has.cons {L x} (h : Has src L) (h1 : x ∉ L) (h2 : x ≠ .nop) (h3 : Uses src x) : Has src (x :: L) :=
+  ⟨List.nodup_cons.2 ⟨h1, h.1⟩, fun y hy => (List.mem_cons.1 hy).elim (fun e => e ▸ ⟨h2, h3⟩) (h.2 y)⟩
+theorem Has.count {L} (h : Has src L) : L.length ≤ hangulCount src := count_ops src _ h.1 h.2
+
+theorem need_four (h : Solves w src) : Has src [.halt, .printChr, .br, .dup] :=
+  (((Has.cons ⟨List.nodup_nil, fun _ h => nomatch h⟩ (by simp) (by decide) (need_dup h)).cons (by decide) (by decide) (need_br h)).cons
+    (by decide) (by decide) (need_printChr h)).cons (by decide) (by decide) (need_halt h)
+
+/-- 꼭 필요한 명령 여섯 가지 -/
+theorem need_six (h : Solves w src) : ∃ r o, (r = .readNum ∨ r = .readChr) ∧ o ∈ arith ∧ Has src [r, o, .halt, .printChr, .br, .dup] := by
   obtain ⟨o, ho, hu⟩ := need_arith h
   have n := arith_ne ho
-  have mk : ∀ r : Op, (r = .readNum ∨ r = .readChr) → Uses src r → 6 ≤ hangulCount src := by
-    intro r hr hru
-    refine count_ops src [r, o, .halt, .printChr, .br, .dup] ?_ ?_
-    · have : r ≠ o := by rcases hr with e | e <;> subst e <;> intro e' <;> simp_all
-      rcases hr with e | e <;> subst e <;> simp_all
-    · intro x hx
-      simp at hx
-      rcases hx with e | e | e | e | e | e <;> subst e
-      · exact ⟨by rcases hr with e | e <;> subst e <;> decide, hru⟩
-      · exact ⟨n.1, hu⟩
-      · exact ⟨by decide, need_halt h⟩
-      · exact ⟨by decide, need_printChr h⟩
-      · exact ⟨by decide, need_br h⟩
-      · exact ⟨by decide, need_dup h⟩
+  have h5 := (need_four h).cons (x := o) (by simp [n]) n.1 hu
   rcases need_read h with e | e
-  · exact mk _ (.inl rfl) e
-  · exact mk _ (.inr rfl) e
+  · exact ⟨_, o, .inl rfl, ho, h5.cons (by simp [n.2.2.2.1.symm]) (by decide) e⟩
+  · exact ⟨_, o, .inr rfl, ho, h5.cons (by simp [n.2.2.2.2.1.symm]) (by decide) e⟩
+
+/-- **정리 1.** 산술의 정밀도(`w`)가 무엇이든, BOJ 2750 을 푸는 아희 코드에는 한글이 6자 이상 있다. -/
+theorem lower6 (h : Solves w src) : 6 ≤ hangulCount src := by
+  obtain ⟨r, o, _, _, hu⟩ := need_six h
+  exact hu.count
 
 /-! ## 정리 2: 입력을 `방`(수 읽기)으로만 받으면 7자 이상
   숫자 10 을 만들려면 {상수 넣기, 다 따 타 나 라 자} 중 서로 다른 두 가지가 필요하다. -/
 
 def Maker (o : Op) : Prop := o ∈ arith ∨ ∃ n, o = .push n
-
-def Pow3 (v : Int) : Prop := v = 0 ∨ ∃ k : Nat, v = 3 ^ k
 
 theorem toNat_ofNat {n : Nat} (h : n.isValidChar) : (Char.ofNat n).toNat = n := by
   unfold Char.ofNat; rw [dif_pos h]; rfl
@@ -353,16 +327,25 @@ theorem rests_ok (P : Int → Prop) (p3 : P 3) (p9 : P 9) (p27 : P 27) (p81 : P 
   · rw [e3] at hp; cases hp; exact ⟨p81, by simp [Rests]⟩
   · rw [e4] at hp; cases hp
 
-/-- 값의 집합 P 가 (0, 입력들, 쓰인 명령들에 대해) 닫혀 있고 10 을 포함하지 않으면 모순 -/
-theorem closed_absurd (h : Solves id src) (hr : ¬ Uses src .readChr) (P : Int → Prop)
-    (p0 : P 0) (p3 : P 3) (p9 : P 9) (p27 : P 27) (p81 : P 81) (p10 : ¬ P 10)
-    (hbin : ∀ o f, Uses src o → binFun id o = some f → ∀ b a v, P b → P a → f b a = some v → P v)
+/-- 산술 결과를 정규화하는 함수가 작은 수를 그대로 두고 4의 배수를 4의 배수로 보낸다. 무한 정밀도와 64비트가 모두 그렇다. -/
+structure Nice (w : Int → Int) : Prop where
+  small : ∀ v, -1000 ≤ v → v ≤ 1000 → w v = v
+  four : ∀ v, (4 : Int) ∣ v → 4 ∣ w v
+
+theorem nice_id : Nice id := ⟨fun _ _ _ => rfl, fun _ h => h⟩
+
+/-- `방` 으로만 읽을 때, 값의 집합 P 가 닫혀 있고 10 이 없으면 모순 (입력을 고를 수 있다) -/
+theorem closed_absurd {w : Int → Int} (h : Solves w src) (hr : ¬ Uses src .readChr) (P : Int → Prop) (xs : List Int) (R : List (List Char))
+    (hv : Valid xs) (h1 : 2 ≤ nl (text (sort xs))) (h0 : inputText xs ∈ R)
+    (hR : ∀ i v r, i ∈ R → parseNum i = some (v, r) → P v ∧ r ∈ R)
+    (p0 : P 0) (p10 : ¬ P 10)
+    (hbin : ∀ o f, Uses src o → binFun w o = some f → ∀ b a v, P b → P a → f b a = some v → P v)
     (hpush : ∀ n, Uses src (.push n) → P (n : Int)) : False := by
-  obtain ⟨n, out, he, ha⟩ := h _ valid3s
-  have h0 : nl out = 0 := by
-    refine eval_inv (P := P) (J := fun i => i ∈ Rests) (fun k => ?_) n _ _ _ ?_ he
+  obtain ⟨n, out, he, ha⟩ := h _ hv
+  have h0' : nl out = 0 := by
+    refine eval_inv (P := P) (J := fun i => i ∈ R) (fun k => ?_) n _ _ _ ?_ he
     · have hu := fetch_uses src k
-      refine ⟨?_, ?_, fun _ => rests_ok P p3 p9 p27 p81, fun e => absurd e (fetch_ne (by decide) hr k), ?_⟩
+      refine ⟨?_, ?_, fun _ => hR, fun e => absurd e (fetch_ne (by decide) hr k), ?_⟩
       · intro f hf
         rcases hu with e | e
         · rw [e] at hf; cases hf
@@ -373,44 +356,35 @@ theorem closed_absurd (h : Solves id src) (hr : ¬ Uses src .readChr) (P : Int �
         · exact hpush n (e ▸ e')
       · intro _ v hv
         exact chr_nl fun e => p10 (e ▸ hv)
-    · exact ⟨fun _ _ hv => (by cases hv), p0, (by simp [Rests, mem0])⟩
+    · exact ⟨fun _ _ hv => (by cases hv), p0, h0⟩
   have := nl_accept ha
-  have h2 : nl (text (sort [9,27,81])) = 3 := by decide
   omega
 
-theorem pow3_div {b a : Int} (hb : Pow3 b) (ha : Pow3 a) (h0 : a ≠ 0) : Pow3 (b.fdiv a) := by
-  rcases ha with e | ⟨j, e⟩
-  · exact absurd e h0
-  · subst e
-    rcases hb with e | ⟨i, e⟩
-    · subst e; left; simp
-    · subst e
-      by_cases hij : j ≤ i
-      · right; refine ⟨i - j, ?_⟩
-        have : (3 : Int) ^ i = 3 ^ (i - j) * 3 ^ j := by rw [← Int.pow_add]; congr 1; omega
-        rw [this]; exact Int.mul_fdiv_cancel _ h0
-      · left
-        have hlt : (3 : Int) ^ i < 3 ^ j := by
-          have : (3 : Nat) ^ i < 3 ^ j := Nat.pow_lt_pow_right (by decide) (by omega)
-          exact_mod_cast this
-        have hnn : (0 : Int) ≤ 3 ^ i := Int.le_of_lt (Int.pow_pos (by decide))
-        rw [Int.fdiv_eq_ediv_of_nonneg _ (Int.le_trans hnn (Int.le_of_lt hlt))]
-        exact Int.ediv_eq_zero_of_lt hnn hlt
+def R4 : List (List Char) :=
+  [inputText [8,12,16,20], text [8,12,16,20], text [12,16,20], text [16,20], text [20], []]
 
-theorem not_pow3_10 : ¬ Pow3 10 := by
-  rintro (h | ⟨k, h⟩)
-  · exact absurd h (by decide)
-  · match k with
-    | 0 => exact absurd h (by decide)
-    | 1 => exact absurd h (by decide)
-    | 2 => exact absurd h (by decide)
-    | k + 3 =>
-      have h1 : (3 : Int) ^ (k+3) = 3 ^ k * 27 := by rw [Int.pow_add]; rfl
-      have h2 : (0 : Int) < 3 ^ k := Int.pow_pos (by decide)
-      rw [h1] at h
-      omega
+theorem r4_ok (P : Int → Prop) (p4 : P 4) (p8 : P 8) (p12 : P 12) (p16 : P 16) (p20 : P 20) :
+    ∀ i v r, i ∈ R4 → parseNum i = some (v, r) → P v ∧ r ∈ R4 := by
+  intro i v r hi hp
+  have e0 : parseNum (inputText [8,12,16,20]) = some (4, text [8,12,16,20]) := by decide
+  have e1 : parseNum (text [8,12,16,20]) = some (8, text [12,16,20]) := by decide
+  have e2 : parseNum (text [12,16,20]) = some (12, text [16,20]) := by decide
+  have e3 : parseNum (text [16,20]) = some (16, text [20]) := by decide
+  have e4 : parseNum (text [20]) = some (20, []) := by decide
+  have e5 : parseNum [] = none := by decide
+  simp only [R4, List.mem_cons, List.not_mem_nil, or_false] at hi
+  rcases hi with e | e | e | e | e | e <;> subst e
+  · rw [e0] at hp; cases hp; exact ⟨p4, by simp [R4]⟩
+  · rw [e1] at hp; cases hp; exact ⟨p8, by simp [R4]⟩
+  · rw [e2] at hp; cases hp; exact ⟨p12, by simp [R4]⟩
+  · rw [e3] at hp; cases hp; exact ⟨p16, by simp [R4]⟩
+  · rw [e4] at hp; cases hp; exact ⟨p20, by simp [R4]⟩
+  · rw [e5] at hp; cases hp
 
-theorem need_two_makers (h : Solves id src) (hr : ¬ Uses src .readChr) :
+def T3 : List Int := [0, 1, 3, 9, 27, 81]
+
+/-- `밯` 이 없으면 값을 만드는 명령이 두 가지 필요하다. 무한 정밀도와 64비트에서 모두 그렇다. -/
+theorem need_two_makers {w : Int → Int} (W : Nice w) (h : Solves w src) (hr : ¬ Uses src .readChr) :
     ∃ a b, a ≠ b ∧ Maker a ∧ Maker b ∧ Uses src a ∧ Uses src b := by
   apply Classical.byContradiction
   intro hn
@@ -424,40 +398,45 @@ theorem need_two_makers (h : Solves id src) (hr : ¬ Uses src .readChr) :
     intro n e
     have := only _ (.inr ⟨n, rfl⟩) e
     rw [← this] at ho; simp [arith] at ho
-  have onlyb : ∀ x f, Uses src x → binFun id x = some f → x = o :=
+  have onlyb : ∀ x f, Uses src x → binFun w x = some f → x = o :=
     fun x f hx hf => only x (.inl (binFun_arith hf)) hx
-  have dvd (hf3 : ∀ f, binFun id o = some f → ∀ b a v : Int, 3 ∣ b → 3 ∣ a → f b a = some v → 3 ∣ v) : False := by
-    refine closed_absurd h hr (fun v => 3 ∣ v) (by decide) (by decide) (by decide) (by decide) (by decide)
-      (by decide) ?_ (fun n e => absurd e (nopush n))
+  have v4 : Valid [8,12,16,20] := by unfold Valid; decide
+  have dvd (hf3 : ∀ f, binFun w o = some f → ∀ b a v : Int, 4 ∣ b → 4 ∣ a → f b a = some v → 4 ∣ v) : False := by
+    refine closed_absurd h hr (fun v => 4 ∣ v) _ R4 v4 (by decide) (by simp [R4])
+      (r4_ok _ (by decide) (by decide) (by decide) (by decide) (by decide)) (by decide) (by decide) ?_ (fun n e => absurd e (nopush n))
     intro x f hx hf; exact hf3 f (onlyb x f hx hf ▸ hf)
   simp only [arith, List.mem_cons, List.not_mem_nil, or_false] at ho
   rcases ho with e | e | e | e | e | e <;> subst e
   · refine dvd ?_
-    intro f hf b a v h1 h2 h3; cases hf; cases h3; exact Int.dvd_add h1 h2
+    intro f hf b a v h1 h2 h3; cases hf; cases h3; exact W.four _ (Int.dvd_add h1 h2)
   · refine dvd ?_
-    intro f hf b a v h1 h2 h3; cases hf; cases h3; exact Int.dvd_mul_of_dvd_left h1
+    intro f hf b a v h1 h2 h3; cases hf; cases h3; exact W.four _ (Int.dvd_mul_of_dvd_left h1)
   · refine dvd ?_
-    intro f hf b a v h1 h2 h3; cases hf; cases h3; exact Int.dvd_sub h1 h2
-  · refine closed_absurd h hr Pow3 (.inl rfl) (.inr ⟨1, by decide⟩) (.inr ⟨2, by decide⟩) (.inr ⟨3, by decide⟩)
-      (.inr ⟨4, by decide⟩) not_pow3_10 ?_ (fun n e => absurd e (nopush n))
+    intro f hf b a v h1 h2 h3; cases hf; cases h3; exact W.four _ (Int.dvd_sub h1 h2)
+  · refine closed_absurd h hr (fun v => v ∈ T3) [9,27,81] Rests valid3s (by decide) (by simp [Rests])
+      (rests_ok _ (by decide) (by decide) (by decide) (by decide)) (by decide) (by decide) ?_ (fun n e => absurd e (nopush n))
     intro x f hx hf
     have := onlyb x f hx hf; subst this
     intro b a v h1 h2 h3; cases hf
+    have t : ∀ b ∈ T3, ∀ a ∈ T3, a ≠ 0 → b.fdiv a ∈ T3 := by decide
+    have t2 : ∀ x ∈ T3, -1000 ≤ x ∧ x ≤ 1000 := by decide
     simp only at h3
     split at h3
     · cases h3
-    · rename_i h0; cases h3; exact pow3_div h1 h2 h0
+    · rename_i h0
+      have m := t b h1 a h2 h0
+      rw [W.small _ (t2 _ m).1 (t2 _ m).2] at h3; cases h3; exact m
   · refine dvd ?_
     intro f hf b a v h1 h2 h3; cases hf
     simp only at h3
     split at h3
     · cases h3
     · cases h3
-      show (3 : Int) ∣ b.fmod a
+      refine W.four _ ?_
       rw [Int.fmod_def]
       exact Int.dvd_sub h1 (Int.dvd_mul_of_dvd_left h2)
-  · refine closed_absurd h hr (fun v => v ≠ 10) (by decide) (by decide) (by decide) (by decide) (by decide)
-      (by decide) ?_ (fun n e => absurd e (nopush n))
+  · refine closed_absurd h hr (fun v => v ≠ 10) _ R4 v4 (by decide) (by simp [R4])
+      (r4_ok _ (by decide) (by decide) (by decide) (by decide) (by decide)) (by decide) (by decide) ?_ (fun n e => absurd e (nopush n))
     intro x f hx hf
     have := onlyb x f hx hf; subst this
     intro b a v h1 h2 h3; cases hf
@@ -470,43 +449,23 @@ theorem maker_ne {o : Op} (h : Maker o) :
   · exact arith_ne h
   · subst e; simp
 
+/-- `밯` 이 없으면 꼭 필요한 명령 일곱 가지 -/
+theorem need_makers (W : Nice w) (h : Solves w src) (hr : ¬ Uses src .readChr) :
+    ∃ a b, Maker a ∧ Maker b ∧ Has src [a, b, .readNum, .halt, .printChr, .br, .dup] := by
+  obtain ⟨a, b, hab, ha, hb, ua, ub⟩ := need_two_makers W h hr
+  have na := maker_ne ha; have nb := maker_ne hb
+  exact ⟨a, b, ha, hb, (((need_four h).cons (by decide) (by decide) ((need_read h).resolve_right hr)).cons (by simp [nb]) nb.1 ub).cons (by simp [na, hab]) na.1 ua⟩
+
 /-- **정리 2.** 문자 입력(밯)을 쓰지 않는 풀이에는 한글이 7자 이상 있다. (무한 정밀도 정수) -/
 theorem lower7 (h : Solves id src) (hr : ¬ Uses src .readChr) : 7 ≤ hangulCount src := by
-  obtain ⟨a, b, hab, ha, hb, ua, ub⟩ := need_two_makers h hr
-  have na := maker_ne ha; have nb := maker_ne hb
-  have hread : Uses src .readNum := (need_read h).resolve_right hr
-  refine count_ops src [a, b, .readNum, .halt, .printChr, .br, .dup] ?_ ?_
-  · simp_all
-  · intro x hx
-    simp at hx
-    rcases hx with e | e | e | e | e | e | e <;> subst e
-    · exact ⟨na.1, ua⟩
-    · exact ⟨nb.1, ub⟩
-    · exact ⟨by decide, hread⟩
-    · exact ⟨by decide, need_halt h⟩
-    · exact ⟨by decide, need_printChr h⟩
-    · exact ⟨by decide, need_br h⟩
-    · exact ⟨by decide, need_dup h⟩
+  obtain ⟨a, b, _, _, hu⟩ := need_makers nice_id h hr
+  exact hu.count
 
 /-- **정리 3.** 입력은 방, 출력에 망을 쓰는 보통의 풀이에는 한글이 8자 이상 있다. -/
 theorem lower8 (h : Solves id src) (hr : ¬ Uses src .readChr) (hp : Uses src .printNum) :
     8 ≤ hangulCount src := by
-  obtain ⟨a, b, hab, ha, hb, ua, ub⟩ := need_two_makers h hr
-  have na := maker_ne ha; have nb := maker_ne hb
-  have hread : Uses src .readNum := (need_read h).resolve_right hr
-  refine count_ops src [a, b, .readNum, .halt, .printChr, .br, .dup, .printNum] ?_ ?_
-  · simp_all
-  · intro x hx
-    simp at hx
-    rcases hx with e | e | e | e | e | e | e | e <;> subst e
-    · exact ⟨na.1, ua⟩
-    · exact ⟨nb.1, ub⟩
-    · exact ⟨by decide, hread⟩
-    · exact ⟨by decide, need_halt h⟩
-    · exact ⟨by decide, need_printChr h⟩
-    · exact ⟨by decide, need_br h⟩
-    · exact ⟨by decide, need_dup h⟩
-    · exact ⟨by decide, hp⟩
+  obtain ⟨a, b, ha, hb, hu⟩ := need_makers nice_id h hr
+  exact (hu.cons (x := .printNum) (by simp [(maker_ne ha).2.2.2.2.2.2.2.symm, (maker_ne hb).2.2.2.2.2.2.2.symm]) (by decide) hp).count
 
 #print axioms lower6
 #print axioms lower7
