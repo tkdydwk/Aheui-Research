@@ -1,7 +1,8 @@
 import Table
+import Rail
 /-! # ㅃ 타 ㅃ 규칙
   정해진 모음 칸 c 에서 앞으로 떠나 ㅃ, 타, ㅃ 를 차례로 만나고 다음 글자 t 로 간다고 하자. 같은 줄에서 그렇게 가는 두 칸 c, c' 이 저마다 자기가 아닌 t, t' 로 갔다면 t = t' 이다.
-  한 칸 걸음이면 늘 자기에게 돌아오고, 두 칸 걸음이면 두 비행이 한 모양을 함께 쓰므로 모든 모양에서 확인하면 된다. -/
+  한 칸 걸음이면 늘 자기에게 돌아오고, 두 칸 걸음이면 어느 칸에서 떠나든 한 모양이므로 모든 모양에서 확인하면 된다. -/
 namespace Aheui
 
 /-- c 에서 d 쪽으로 떠나 ㅃ 타 ㅃ 를 지나 t 로 간다 -/
@@ -168,65 +169,72 @@ theorem Shape.Ok.swap {S : Shape} (h : S.Ok) : S.swap.Ok := by
 
 theorem same_refl (S : Shape) : SameWay S S false := fun f x => by cases f <;> rfl
 
-/-- 두 칸 걸음에서는 어느 칸에서 떠나든 한 모양이다 -/
-theorem shape_two {L C I} (hL : L.In C) (N : Names L C I) (e e' : Nat) : SameWay (shapeOf L I 2 e) (shapeOf L I 2 e') false := by
-  by_cases h : e % 2 = e' % 2
-  · have : shapeOf L I 2 e' = shapeOf L I 2 e := by unfold shapeOf pick; rw [h]
-    rw [this]; exact same_refl _
-  · have key : ∀ p, (p % 2 == e' % 2) = !(p % 2 == e % 2) := by
-      intro p
-      rw [Bool.eq_iff_iff, beq_iff_eq, Bool.not_eq_true', beq_eq_false_iff_ne]; omega
-    have hp : ∀ b, pick L I 2 e' b = pick L I 2 e (!b) := by
-      intro b; unfold pick; congr 1; funext p
-      rw [key p]; cases (p % 2 == e % 2) <;> cases b <;> rfl
-    have : shapeOf L I 2 e' = (shapeOf L I 2 e).swap := by
-      unfold shapeOf Shape.swap; rw [hp, hp, key, key]; rfl
-    rw [this]; exact swap_nxt (shape_ok hL N)
+/-- 모양에 있는 번호는 줄 위의 번호 그대로이다 -/
+theorem Rail.shape_perm (J : Rail) (s x) : ((J.shape s x).E ++ (J.shape s x).O).Perm (J.l.map Prod.fst) := by
+  unfold Rail.shape
+  cases s with
+  | false => simp
+  | true =>
+    simp only [if_true]
+    rw [← List.map_append]
+    exact (List.filter_append_perm (fun a : Nat × Bool => a.2 == parOf x J.l) J.l).map _
+theorem Rail.Ok.shape {J : Rail} (h : J.Ok) (s x) : (J.shape s x).Ok :=
+  ⟨(J.shape_perm s x).nodup_iff.2 h.nd, fun y hy => h.lt y ((J.shape_perm s x).mem_iff.1 hy)⟩
+/-- 떠난 칸은 `E` 에 있다 -/
+theorem Rail.Ok.self {J : Rail} (h : J.Ok) (s) {x} (hx : x ∈ J.l.map Prod.fst) : x ∈ (J.shape s x).E := by
+  unfold Rail.shape
+  cases s with
+  | false => exact hx
+  | true =>
+    obtain ⟨⟨y, b⟩, h1, h2⟩ := List.mem_map.1 hx
+    have h2 : y = x := h2
+    subst h2
+    exact List.mem_map.2 ⟨(y, b), List.mem_filter.2 ⟨h1, by rw [parOf_mem h.nd h1]; simp⟩, rfl⟩
+/-- 어느 칸에서 떠나든 한 모양이다 -/
+theorem Rail.Ok.way {J : Rail} (h : J.Ok) (s x y) : SameWay (J.shape s x) (J.shape s y) false := by
+  cases s with
+  | false => exact same_refl _
+  | true =>
+    by_cases e : parOf y J.l = parOf x J.l
+    · have : J.shape true y = J.shape true x := by unfold Rail.shape; rw [e]
+      rw [this]; exact same_refl _
+    · have : J.shape true y = (J.shape true x).swap := by
+        have e : parOf y J.l = !parOf x J.l := by revert e; cases parOf y J.l <;> cases parOf x J.l <;> simp
+        have k : ∀ b : Bool, (b == !parOf x J.l) = !(b == parOf x J.l) := by intro b; cases b <;> cases parOf x J.l <;> rfl
+        unfold Rail.shape Shape.swap
+        simp only [if_true, e, k, Bool.not_not]
+      rw [this]; exact swap_nxt (h.shape true x)
+
+/-- 칸 x 에서 걸음 s 로 떠날 때, u 쪽을 앞으로 본 모양 -/
+def Rail.face (J : Rail) (s u : Bool) (x : Nat) : Shape := if u then J.shape s x else (J.shape s x).flip
+theorem Rail.face_nxt (J : Rail) (s u x f y) : (J.face s u x).nxt f y = (J.shape s x).nxt (f == u) y := by
+  unfold Rail.face
+  cases u with
+  | true => cases f <;> rfl
+  | false => simp only [Bool.false_eq_true, if_false]; rw [flip_nxt]; cases f <;> rfl
+theorem Rail.Ok.face {J : Rail} (h : J.Ok) (s u x) : (J.face s u x).Ok := by unfold Rail.face; split; exact h.shape s x; exact (h.shape s x).flip
+theorem Rail.face_mem (J : Rail) (s u x) {y} : y ∈ (J.face s u x).E ++ (J.face s u x).O ↔ y ∈ J.l.map Prod.fst := by
+  rw [← (J.shape_perm s x).mem_iff]; unfold Rail.face; split <;> simp [Shape.flip]
 
 /-- **ㅃ 타 ㅃ 규칙.** 같은 줄 위에서 서로 다른 칸 c, c' 을 떠난 두 비행이 모두 ㅃ 타 ㅃ 를 지나 자기가 아닌 칸으로 가면 같은 칸으로 간다. -/
-theorem trip_dad {g} (hg : Lone g) {T T' : Trip} (hv : T.v = T'.v) (ho : T.o = T'.o) (hs : T.s = 1 ∨ T.s = 2) (hs' : T'.s = 1 ∨ T'.s = 2)
-    {con w b c c' t t'} (hc : c ∈ [0, 1, 4]) (hc' : c' ∈ [0, 1, 4]) (h4 : con = true → c ≠ 4 ∧ c' ≠ 4) (hne : c ≠ c')
-    (hE : lineName g T.v T.o T.e = some c) (hE' : lineName g T'.v T'.o T'.e = some c')
-    (h : (T.shape g).Dad con w b true c t) (h' : (T'.shape g).Dad con w b true c' t') (ht : t ≠ c) (ht' : t' ≠ c') : t = t' := by
+theorem rail_dad {J : Rail} (hJ : J.Ok) {s s' u u' con w b c c' t t'} (hc : c ∈ [0, 1, 4]) (hc' : c' ∈ [0, 1, 4]) (h4 : con = true → c ≠ 4 ∧ c' ≠ 4) (hne : c ≠ c')
+    (hE : c ∈ J.l.map Prod.fst) (hE' : c' ∈ J.l.map Prod.fst) (h : (J.face s u c).Dad con w b true c t) (h' : (J.face s' u' c').Dad con w b true c' t') (ht : t ≠ c) (ht' : t' ≠ c') : t = t' := by
   -- 보는 방향을 없앤다
-  have un : ∀ (T : Trip) {c t}, (T.shape g).Dad con w b true c t → ∃ d, (shapeOf (lineOf g T.v T.o) (lineName g T.v T.o) T.s T.e).Dad con w b d c t := by
-    intro T c t h
-    unfold Trip.shape at h
-    cases hu : T.u with
-    | true => rw [hu] at h; exact ⟨true, h⟩
-    | false =>
-      rw [hu] at h
-      exact ⟨_, same_dad (r := true) (fun f x => by show (Shape.flip _).nxt f x = _; rw [flip_nxt]; cases f <;> rfl) (show (Shape.flip _).Dad con w b true c t from h)⟩
+  have un : ∀ {s u c t}, (J.face s u c).Dad con w b true c t → ∃ d, (J.shape s c).Dad con w b d c t := fun {s u c t} h =>
+    ⟨_, same_dad (r := !u) (fun f x => by rw [J.face_nxt]; cases f <;> cases u <;> rfl) h⟩
   -- 한 칸 걸음이면 자기에게 돌아온다
-  have one : ∀ (T : Trip) {d c t}, T.s = 1 → c ∈ [0, 1, 4] → lineName g T.v T.o T.e = some c → (con = true → c ≠ 4) → (shapeOf (lineOf g T.v T.o) (lineName g T.v T.o) T.s T.e).Dad con w b d c t → t = c := by
-    intro T d c t hs hc hE h4 h
-    rw [hs] at h
-    refine self_ok (shape_ok (line_in g T.v T.o) (names hg T.v T.o)) ?_ ?_ ?_ hc ((mem_pick (line_in g T.v T.o) (names hg T.v T.o)).2 ⟨_, hE, by simp⟩) h4 h
-    · show pick _ _ 1 T.e false = []
-      unfold pick
-      rw [List.filterMap_eq_nil_iff]
-      intro p _; rw [Nat.mod_one, Nat.mod_one]; rfl
-    · show (_ % 1 == _ % 1) = true; rw [Nat.mod_one, Nat.mod_one]; rfl
-    · show (_ % 1 == _ % 1) = true; rw [Nat.mod_one, Nat.mod_one]; rfl
-  obtain ⟨d, h⟩ := un T h
-  obtain ⟨d', h'⟩ := un T' h'
-  rcases hs with hs | hs
-  · exact absurd (one T hs hc hE (fun h => (h4 h).1) h) ht
-  rcases hs' with hs' | hs'
-  · exact absurd (one T' hs' hc' hE' (fun h => (h4 h).2) h') ht'
-  rw [hs] at h
-  rw [hs', ← hv, ← ho] at h'
-  have hL := line_in g T.v T.o
-  have hN := names hg T.v T.o
-  have h' := same_dad (shape_two hL hN T.e T'.e) h'
-  have hS := shape_ok (s := 2) (e := T.e) hL hN
-  have h3 : 3 ∈ (shapeOf (lineOf g T.v T.o) (lineName g T.v T.o) 2 T.e).E ++ (shapeOf (lineOf g T.v T.o) (lineName g T.v T.o) 2 T.e).O := by
-    obtain ⟨_, _, _, _, e, _⟩ := h; exact hop_mem e
-  rcases List.mem_append.1 h3 with h3 | h3
-  · exact two_ok hS h3 hc hc' h4 hne h h' ht ht'
-  · have back : SameWay (shapeOf (lineOf g T.v T.o) (lineName g T.v T.o) 2 T.e).swap (shapeOf (lineOf g T.v T.o) (lineName g T.v T.o) 2 T.e) false := fun f x => by
-      rw [swap_nxt hS]; cases f <;> rfl
-    exact two_ok hS.swap h3 hc hc' h4 hne (same_dad back h) (same_dad back h') ht ht'
+  have one : ∀ {d c t}, c ∈ [0, 1, 4] → c ∈ J.l.map Prod.fst → (con = true → c ≠ 4) → (J.shape false c).Dad con w b d c t → t = c :=
+    fun hc hE h4 h => self_ok (hJ.shape false _) rfl rfl rfl hc (hJ.self false hE) h4 h
+  obtain ⟨d, h⟩ := un h
+  obtain ⟨d', h'⟩ := un h'
+  cases s with
+  | false => exact absurd (one hc hE (fun h => (h4 h).1) h) ht
+  | true =>
+  cases s' with
+  | false => exact absurd (one hc' hE' (fun h => (h4 h).2) h') ht'
+  | true =>
+  have h3 : 3 ∈ J.l.map Prod.fst := by obtain ⟨_, _, _, _, e, _⟩ := h; exact (J.shape_perm _ _).mem_iff.1 (hop_mem e)
+  exact two_ok (hJ.shape true 3) (hJ.self true h3) hc hc' h4 hne (same_dad (hJ.way true 3 c) h) (same_dad (hJ.way true 3 c') h') ht ht'
 
 end Aheui
-#print axioms Aheui.trip_dad
+#print axioms Aheui.rail_dad

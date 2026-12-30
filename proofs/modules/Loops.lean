@@ -69,7 +69,7 @@ theorem lopL_ok : ∀ {L F F1 G Q}, lopL (L.map Prod.fst) F = some F1 → Sq L (
         exact ⟨G5, I5, by unfold runL; rw [e2]; simp only [if_true]; exact e3⟩
 
 variable {g : List (List Char)}
-theorem rep_loop {G : Tile g} {V p n Q I T L} (hp : p.c < 5) (h0 : L ≠ []) (hc : G.CT V p L p) (P : List Int → Prop) (hQ : P Q) (hs : ∀ Q I, P Q → ∃ Q' I', runL L Q I = some (Q', I') ∧ P Q') (hr : G.Run V n p Q I T) : False := by
+theorem rep_loop {G : Tile .add g} {V p n Q I T L} (hp : p.c < 5) (h0 : L ≠ []) (hc : G.CT V p L p) (P : List Int → Prop) (hQ : P Q) (hs : ∀ Q I, P Q → ∃ Q' I', runL L Q I = some (Q', I') ∧ P Q') (hr : G.Run V n p Q I T) : False := by
   refine G.loop V hp (fun m => ?_) hr
   have key : ∀ m Q I, P Q → ∃ s, runL (Rp m L) Q I = some s := by
     intro m; induction m with
@@ -82,7 +82,7 @@ theorem rep_loop {G : Tile g} {V p n Q I T L} (hp : p.c < 5) (h0 : L ≠ []) (hc
   obtain ⟨s, h⟩ := key m Q I hQ
   exact ⟨_, s, Rp_len h0 m, hc.rep m, h⟩
 
-theorem loc_ok {G : Tile g} {V p n I T L} {q' q : List Nat} {m : Nat} (hp : p.c < 5) (h0 : L ≠ []) (hc : G.CT V p L p) (hs : Sq L (q'.map val) (q.map val)) (h : loc (L.map Prod.fst) q' m = true) (hr : G.Run V n p (q.map val) I T) : False := by
+theorem loc_ok {G : Tile .add g} {V p n I T L} {q' q : List Nat} {m : Nat} (hp : p.c < 5) (h0 : L ≠ []) (hc : G.CT V p L p) (hs : Sq L (q'.map val) (q.map val)) (h : loc (L.map Prod.fst) q' m = true) (hr : G.Run V n p (q.map val) I T) : False := by
   unfold loc at h; rw [Bool.and_eq_true] at h
   have hm := Nat.le_of_ble_eq_true h.1
   cases e : lopL (L.map Prod.fst) (q'.take m) with
@@ -119,7 +119,7 @@ theorem loc_ok {G : Tile g} {V p n I T L} {q' q : List Nat} {m : Nat} (hp : p.c 
     obtain ⟨G', h3⟩ := this (G := (q'.drop m).map val) e (by rw [← es]; exact hs)
     exact ⟨_, by rw [h3, hF, List.append_assoc]⟩
 
-theorem lps_ok {G : Tile g} {V p n I T} {q : List Nat} (hp : p.c < 5) (hr : G.Run V n p (q.map val) I T) : ∀ {tr p' q' L uf bb rd}, Tc G V tr p' q' → G.CT V p' L p → Sq L (q'.map val) (q.map val) →
+theorem lps_ok {G : Tile .add g} {V p n I T} {q : List Nat} (hp : p.c < 5) (hr : G.Run V n p (q.map val) I T) : ∀ {tr p' q' L uf bb rd}, Tc G V tr p' q' → G.CT V p' L p → Sq L (q'.map val) (q.map val) →
     (uf = false → ∀ x ∈ L, x.2 = true) → (bb = false → L = fl (L.map Prod.fst) q'.length ∧ q.length = lnL (L.map Prod.fst) q'.length ∧ ∀ x ∈ L, x.1 = 0 → x.2 = false) → (rd = false → ∀ x ∈ L, x.1 ≠ 1) →
     lps (ky p) q q.length tr (L.map Prod.fst) uf bb rd = true → False := by
   intro tr p' q' L uf bb rd ht

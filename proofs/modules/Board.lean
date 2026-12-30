@@ -14,17 +14,6 @@ theorem mask_of (b : Nat → Bool) : ∃ m < 32, ∀ x < 5, m.testBit x = b x :=
   match x, hx with
   | 0, _ => exact h0 | 1, _ => exact h1 | 2, _ => exact h2 | 3, _ => exact h3 | 4, _ => exact h4
 
-theorem name_opB {o x} (h : nameOf o = some x) : x < 5 ∧ o = opB .sub x := by
-  rcases nameOf_op h with ⟨rfl, e⟩ | ⟨rfl, e⟩ | ⟨rfl, e⟩ | ⟨rfl, e⟩ | ⟨rfl, e⟩ <;> exact ⟨by decide, e⟩
-theorem opB_name : ∀ x < 5, nameOf (opB .sub x) = some x := by decide
-
-/-- 코드에서 온 배치. 밯 에 처음 온 비행 T0 만 비워 둔다. -/
-theorem board_grid (B : Shp .sub src) : ∃ m < 32, ∀ T0 : Trip, (T0.s = 1 ∨ T0.s = 2) → lineName (rows src) T0.v T0.o T0.e = some 1 →
-    ∃ G : Grid (rows src) m, G.T0 = T0 := by
-  obtain ⟨r, c, ch, d, s, b, fm, h1, h2, h3, h4, h5, h6⟩ := B.frame (N := nameOf) (fun _ _ => name_opB) opB_name
-  obtain ⟨m, hm, hb⟩ := mask_of fm
-  exact ⟨m, hm, fun T0 e1 e2 => ⟨⟨h1, r, c, ch, d, s, b, T0, h2, h3, fun x hx h => h4 x hx ((hb x hx).symm.trans h), fun x hx h => h5 x hx ((hb x hx).symm.trans h), e1, e2, h6⟩, rfl⟩⟩
-
 /-- 앞의 몇 글자를 더 읽은 뒤의 입력들 -/
 def Fam.up {r0 : Nat} (F : Fam r0) (r : Nat) (h : r0 ≤ r) (h4 : r ≤ 4) : Fam r where
   small := h4
@@ -51,25 +40,27 @@ theorem empty_false (hW : Walked) (B : Shp .sub src) : ∀ d r0 (F : Fam r0) N k
     obtain ⟨c, r, h3, _⟩ := F.first _ _ on_lo h2
     rcases empty_run B.ari B.okay n k _ T hs h1 with h | ⟨k', a, b, c⟩
     · rw [h] at h3; cases h3
-    · have a : nameAt (rows src) k'.r k'.c = some 1 := by
-        obtain ⟨ch, e1, e2⟩ := hasop_fetch (by decide) a
-        have e1 : cellAt (rows src) k'.r k'.c = some ch := e1
-        unfold nameAt; rw [e1]; simp only; rw [e2]; rfl
-      obtain ⟨m, hm, hG⟩ := board_grid B
-      obtain ⟨G, hT⟩ := hG (tripOf k' k'.d k'.s) b ((lineName_pos (rows src) k').trans a)
-      have R : Run (rows src) F N k' ([] : List Dat) r0 := fun x hx => by
+    · obtain ⟨T1⟩ := B.tile
+      obtain ⟨m, hm, hb⟩ := mask_of T1.fm
+      let G : Grid (rows src) m := ⟨T1, hb, (k'.d.vert, k'.s == 2, k'.d.fw)⟩
+      have R : Run (rows src) F N (T1.k ⟨false, false⟩ (G.ps (pos0 m))) ([] : List Dat) r0 := fun x hx => by
         obtain ⟨n, T, g1, g2, g3⟩ := h x hx
         obtain ⟨n', g4, g5⟩ := c _ _ _ g2
-        exact ⟨n', T, by omega, g5, g3⟩
-      obtain ⟨p1, p2, p3⟩ := G.named a
-      have hA : G.At (pos0 m) k' := by
+        obtain ⟨p1, p2⟩ := T1.lone _ _ _ _ 1 a (T1.name 1 (by decide))
+        obtain ⟨q1, q2⟩ := T1.k_at ⟨false, false⟩ (v := k'.d.vert) (s := k'.s == 2) (d := k'.d.fw) (y := 1) (by decide) p1 p2
+          (by cases k'.d <;> rfl) (by rcases b with e | e <;> rw [e] <;> rfl)
+        have e : G.ps (pos0 m) = G.wd.at' 1 k'.d.vert (k'.s == 2) k'.d.fw := by
+          unfold pos0 Wd.at'
+          cases hb : m.testBit 1 with
+          | true => obtain ⟨_, _, _, ht⟩ := G.ty_firm (by decide) hb; rw [ht]; rfl
+          | false => obtain ⟨_, _, ht⟩ := G.ty_slide (by decide) hb; rw [ht]; show Ps.mk _ _ _ (true == k'.d.fw) = _; cases k'.d.fw <;> rfl
+        exact ⟨n', T, by omega, by rw [e]; exact (veval_same q1 q2 ..).symm.trans g5, g3⟩
+      have hA : G.At (pos0 m) (T1.k ⟨false, false⟩ (G.ps (pos0 m))) := by
+        refine ⟨?_, rfl⟩
         unfold pos0
         cases hb : m.testBit 1 with
-        | true => exact ⟨p1, hb, p2, p3⟩
-        | false =>
-          refine ⟨.inr ⟨rfl, hb⟩, p1, hb, p2, p3, ?_⟩
-          have : G.trip 5 = tripOf k' k'.d k'.s := (if_pos rfl).trans hT
-          rw [this]; exact ⟨rfl, rfl, rfl, by show (k'.d.fw == k'.d.fw) = true; simp⟩
+        | true => exact ⟨by decide, hb⟩
+        | false => exact ⟨.inr ⟨rfl, hb⟩, by decide, hb, G.ln_self (.inr ⟨rfl, hb⟩)⟩
       have S : Tally r0 ⟨pos0 m, [], r0⟩ [] := by
         refine ⟨rfl, by simp, fun h => absurd rfl h, fun i => ⟨(fun h => by cases h), fun h => ?_⟩, fun _ => ?_, fun h => absurd rfl h, Nat.le_refl _⟩
         · have : i < r0 := h.2.2

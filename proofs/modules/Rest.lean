@@ -7,7 +7,7 @@ namespace Aheui
 variable {g : List (List Char)}
 
 /-- 한 바퀴를 앞부분에 넣는다 -/
-theorem Lp.shift {G : Tile g} {V p0 p u' v'} (h : Lp G V p0 p u' v') : Lp G V p0 p (u' ++ v') v' := by
+theorem Lp.shift {G : Tile .add g} {V p0 p u' v'} (h : Lp G V p0 p u' v') : Lp G V p0 p (u' ++ v') v' := by
   have h1 := h.fl_at 1
   have e1 : Rp 1 v' = v' := by simp [Rp]
   rw [e1] at h1
@@ -64,7 +64,7 @@ theorem fl_fst : ∀ {l n}, (fl l n).map Prod.fst = l := by
   | nil => intro n; rfl
   | cons c l ih => intro n; simp only [fl, List.map_cons, ih]
 
-theorem crx_false {G : Tile g} {V p0 p u' v'} (hp : Lp G V p0 p u' v') {F : Fz} {L c} (hL : Lib F L) (hc : Ch c) (hlive : G.Live V F p0 c) {cr : Crx} (h : cr.chk L c (str u') (str v') = true) : False := by
+theorem crx_false {G : Tile .add g} {V p0 p u' v'} (hp : Lp G V p0 p u' v') {F : Fz} {L c} (hL : Lib F L) (hc : Ch c) (hlive : G.Live V F p0 c) {cr : Crx} (h : cr.chk L c (str u') (str v') = true) : False := by
   cases cr with
   | odd a j => exact odd_false hp.shift hL hc hlive (a := a) (j := j) (by rw [str_app]; exact h)
   | grow a j m =>

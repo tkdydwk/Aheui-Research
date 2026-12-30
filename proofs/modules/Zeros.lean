@@ -126,7 +126,7 @@ theorem acd_dec {k h : Nat} {z : Bool} {l : Nat} (h1 : h ≤ 15) (h2 : l ≤ 7) 
 
 variable {g : List (List Char)}
 /-- **닫힌 그림 안에서 나란히 가는 두 입력은 같은 것을 출력한다.** -/
-theorem clo_same {G : Tile g} {V E md hz S} (hE : EOk G V E) (hc : Clo E md hz S) : ∀ n {n' p h z l M v L R I T T'}, p.c < 5 → S (acd (ky p) h z l) → 1 ≤ h → h ≤ 15 → l ≤ 7 → (md = false → l = L.length + R.length) →
+theorem clo_same {G : Tile .add g} {V E md hz S} (hE : EOk G V E) (hc : Clo E md hz S) : ∀ n {n' p h z l M v L R I T T'}, p.c < 5 → S (acd (ky p) h z l) → 1 ≤ h → h ≤ 15 → l ≤ 7 → (md = false → l = L.length + R.length) →
     M ≤ 60 → Okc I → TwZ hz M z v L R → G.Run V n p ((twq h v L R).map Prod.fst) I T → G.Run V n' p ((twq h v L R).map Prod.snd) I T' → T = T' := by
   intro n; induction n using Nat.strongRecOn with
   | ind n ih =>
@@ -222,7 +222,7 @@ theorem cnt_ok {a b} : ∀ n (P : List (Nat × Nat)), cnt a b n (P.map Prod.fst)
       · exact ⟨by omega, (x, y) :: P, by simp⟩
 
 /-- **나란한 두 실행이 닫힌 그림 안에 있으면 같은 것을 출력한다.** -/
-theorem abP_ok {G : Tile g} {V E p r r' R' n n' T T'} (hE : EOk G V E) (hp : p.c < 5) (h : abP E (ky p) r r' = true) (hR : Okc R') (hz : Ch r.2)
+theorem abP_ok {G : Tile .add g} {V E p r r' R' n n' T T'} (hE : EOk G V E) (hp : p.c < 5) (h : abP E (ky p) r r' = true) (hR : Okc R') (hz : Ch r.2)
     (e : G.Run V n p (r.1.map val) (txt r.2 ++ R') T) (e' : G.Run V n' p (r'.1.map val) (txt r'.2 ++ R') T') : T = T' := by
   obtain ⟨q, z⟩ := r; obtain ⟨q', z'⟩ := r'
   unfold abP at h
@@ -277,7 +277,7 @@ theorem abP_ok {G : Tile g} {V E p r r' R' n n' T T'} (hE : EOk G V E) (hp : p.c
       exact clo_same hE s1 n hp (s2 _ (List.mem_cons_self ..)) (by omega) (by omega) (by omega) (fun h => nomatch h) hM hO hT e e'
 
 variable {F : Fz} {Ok : List Nat → List Char → List Char → Prop} {X : List (List Nat)} {tl : List Nat} {R' : List Char} {z0 : List Nat}
-theorem absc_ok {G : Tile g} {V E p rs} (hE : EOk G V E) (hp : p.c < 5) (hB : Lb F Ok z0 X tl R') (h : Alv F Ok X R' z0 (At G V p) true rs) (ha : absc E (ky p) rs = true) : False := by
+theorem absc_ok {G : Tile .add g} {V E p rs} (hE : EOk G V E) (hp : p.c < 5) (hB : Lb F Ok z0 X tl R') (h : Alv F Ok X R' z0 (At G V p) true rs) (ha : absc E (ky p) rs = true) : False := by
   obtain ⟨φ, rfl, b⟩ := h
   have hR : Okc R' := fun c hc => hB.okc c (by rw [hB.r]; exact List.mem_append_right _ hc)
   have key : ∀ l : List (List Nat), (∀ x ∈ l, x ∈ X) → l.Nodup → absc E (ky p) (l.map φ) = true → False := by

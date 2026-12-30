@@ -25,8 +25,8 @@ theorem ekey_dec (k : Nat) (f : Bool) : ekey k f / 2 = k ∧ Nat.beq (ekey k f %
 theorem out_f (t : Vw) (v s d f) : t.out v s d f = ((t.out v s d true).1, (t.out v s d true).2.1, (t.out v s d true).2.2 ^^ !f) := by cases t <;> cases f <;> simp [Vw.out]
 
 variable {T : List (List Nat)} {N H : List Nat}
-theorem adjB_ok (hT : TabOk T N H) (hS : SideOk T) {G : Tile g} {V XA XB Fm E p f} (h : Sv T N H (G.wd V) XA XB Fm) (hE : EOk G V E) (hp : p.c < 5) (ha : adjB Fm E (ky p) f = true)
-    {k'} (hl : Land g (next g (G.k V p) f) k') (h0 : nmAt g k'.r k'.c = none) (hh : Hg g k'.r k'.c) : False := by
+theorem adjB_ok (hT : TabOk T N H) (hS : SideOk T) {G : Tile .add g} {V XA XB Fm E p f} (h : Sv T N H (G.wd V) XA XB Fm) (hE : EOk G V E) (hp : p.c < 5) (ha : adjB Fm E (ky p) f = true)
+    {k'} (hl : Land g (next g (G.k V p) f) k') (h0 : nmAt .add g k'.r k'.c = none) (hh : Hg g k'.r k'.c) : False := by
   unfold adjB at ha
   obtain ⟨b1, b2, b3⟩ := ky_bits p
   rw [ky8, b1, b2, b3] at ha
@@ -83,13 +83,13 @@ theorem adjB_ok (hT : TabOk T N H) (hS : SideOk T) {G : Tile g} {V XA XB Fm E p 
     | 1, _ => omega
     | 2, _ => exact h1
     | 3, _ => omega
-  have hq : ∀ x, x < 4 → lnAt g v' of (G.psn v' x) = some x := fun x hx => by
+  have hq : ∀ x, x < 4 → lnAt .add g v' of (G.psn v' x) = some x := fun x hx => by
     have := offs x hx
     unfold Tile.off at this; unfold lnAt Tile.psn
     cases v' with
     | true => simp only [if_true] at this ⊢; rw [← this]; exact G.name x (by omega)
     | false => simp only [Bool.false_eq_true, if_false] at this ⊢; rw [← this]; exact G.name x (by omega)
-  have hpk : onLine g v' of k'.pos ∧ lnAt g v' of k'.pos = none := by
+  have hpk : onLine g v' of k'.pos ∧ lnAt .add g v' of k'.pos = none := by
     rw [← m1]; unfold onLine lnAt Ctl.pos Ctl.oth; rw [m2, dirOf_vert]
     cases v' <;> exact ⟨hh, h0⟩
   refine side_line hT hS (d := δ ^^ V.x o.1) (line_in g v' of) (ln_names G v' of) hq (fun a ha => ?_) (a := (((o.2.2 ^^ !f) ^^ V.x o.1), p.c)) ?_ (m := k'.pos) m3 hpk.1 hpk.2
@@ -128,11 +128,11 @@ def clz (T : List (List Nat)) (N : List Nat) : Nat → (XA XB : List Nat) → (F
     | none => clz T N n XA XB F E D (((nx3 (key / 8) h z).filterMap fun o => (fnd (ekey key o.1) E).map fun k => (k, o.2)) ++ t) ((key, h, z) :: seen)
 
 /-- 옳은 실행은 p 를 f 쪽으로 (z 이면 맨 앞에 0 을 두고) 떠나지 않는다 -/
-def Nev (G : Tile g) (V : View2) (p : Ps) (f z : Bool) : Prop := ∀ n l i T, veval wrap64 g n (next g (G.k V p) f) 21 l i = some T → Sg T → (z = true → ∃ t, l = 0 :: t) → False
+def Nev (G : Tile .add g) (V : View2) (p : Ps) (f z : Bool) : Prop := ∀ n l i T, veval wrap64 g n (next g (G.k V p) f) 21 l i = some T → Sg T → (z = true → ∃ t, l = 0 :: t) → False
 /-- 자리의 모임 S 는 큐에 값이 둘 이상인 동안 벗어날 수 없다 -/
-def Cl3 (G : Tile g) (V : View2) (S : Z3 → Prop) : Prop := ∀ s, S s → ∃ p, p.c < 5 ∧ s.1 = ky p ∧ ∀ o ∈ nx3 p.c s.2.1 s.2.2, (∃ p', G.Clr V p o.1 p' ∧ S (ky p', o.2)) ∨ Nev G V p o.1 o.2.2
+def Cl3 (G : Tile .add g) (V : View2) (S : Z3 → Prop) : Prop := ∀ s, S s → ∃ p, p.c < 5 ∧ s.1 = ky p ∧ ∀ o ∈ nx3 p.c s.2.1 s.2.2, (∃ p', G.Clr V p o.1 p' ∧ S (ky p', o.2)) ∨ Nev G V p o.1 o.2.2
 
-theorem clz_ok (hT : TabOk T N H) (hl : ∀ r, r < 20 → (nth [] T r).length = 5) (hN : N.length = 5) (hS : SideOk T) {G : Tile g} {V} : ∀ n {XA XB F E D todo seen}, Sv T N H (G.wd V) XA XB F → EOk G V E →
+theorem clz_ok (hT : TabOk T N H) (hl : ∀ r, r < 20 → (nth [] T r).length = 5) (hN : N.length = 5) (hS : SideOk T) {G : Tile .add g} {V} : ∀ n {XA XB F E D todo seen}, Sv T N H (G.wd V) XA XB F → EOk G V E →
     (∀ e ∈ D, ∀ p f, p.c < 5 → e.1 = ekey (ky p) f → Nev G V p f (!e.2)) → (∀ s ∈ todo, ∃ p, p.c < 5 ∧ s.1 = ky p) →
     (∀ s ∈ seen, ∃ p, p.c < 5 ∧ s.1 = ky p ∧ ∀ o ∈ nx3 p.c s.2.1 s.2.2, (∃ p', G.Clr V p o.1 p' ∧ ((ky p', o.2) ∈ seen ∨ (ky p', o.2) ∈ todo)) ∨ Nev G V p o.1 o.2.2) →
     clz T N n XA XB F E D todo seen = true → ∃ S : Z3 → Prop, Cl3 G V S ∧ (∀ s ∈ todo, S s) ∧ ∀ s ∈ seen, S s := by
@@ -325,7 +325,7 @@ theorem nx3_ok {c h z Q I} (hc : c < 5) (hF : Fr Q h z) (h2 : 2 ≤ Q.length) : 
   | 4, _ => exact ⟨_, List.mem_cons_self .., rfl, ⟨a, t, rfl, h1, h3, hz⟩⟩
 
 /-- **모임 안에서는 큐가 값 하나 이하로 줄어야 끝날 수 있다.** 그동안 찍는 것은 없다. -/
-theorem cl3_run {G : Tile g} {V} {S : Z3 → Prop} (hS : Cl3 G V S) : ∀ n {p h z Q I T}, p.c < 5 → S (ky p, h, z) → Fr Q h z → Wok Q → (∀ x ∈ I, x.toNat < 2^63) → Sg T → G.Run V n p Q I T →
+theorem cl3_run {G : Tile .add g} {V} {S : Z3 → Prop} (hS : Cl3 G V S) : ∀ n {p h z Q I T}, p.c < 5 → S (ky p, h, z) → Fr Q h z → Wok Q → (∀ x ∈ I, x.toNat < 2^63) → Sg T → G.Run V n p Q I T →
     ∃ n' p' Q' I', p'.c < 5 ∧ Q'.length ≤ 1 ∧ Wok Q' ∧ I' <:+ I ∧ G.Run V n' p' Q' I' T := by
   intro n; induction n using Nat.strongRecOn with
   | ind n ih =>

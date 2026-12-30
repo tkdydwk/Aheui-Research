@@ -6,15 +6,7 @@ import NoSub
 namespace Aheui
 variable {g : List (List Char)}
 
-def opA : Nat → Op | 0 => .br | 1 => .readChr | 2 => .add | 3 => .dup | _ => .sel 21
-
-theorem nmA_op {o x} (h : nmA o = some x) : o = opA x := by
-  unfold nmA at h; split at h <;> cases h <;> rfl
-theorem Tile.fetch_k (G : Tile g) (V) {p : Ps} (hp : p.c < 5) : fetch g (G.k V p) = opA p.c := by
-  have h1 := G.cell p.c hp
-  have h2 := G.name p.c hp
-  unfold nmAt at h2; rw [h1] at h2
-  unfold fetch Tile.k; rw [h1]; exact nmA_op h2
+abbrev opA := opB .add
 
 /-- 명령 하나: 새 큐, 남은 입력, 모음 방향으로 가는가 -/
 def one (c : Nat) (Q : List Int) (I : List Char) : List Int × List Char × Bool :=
@@ -28,42 +20,12 @@ def one (c : Nat) (Q : List Int) (I : List Char) : List Int × List Char × Bool
 theorem vexec_one (c Q I) : vexec wrap64 (opA c) 21 Q I = .ok (one c Q I).2.2 [] 21 (one c Q I).1 (one c Q I).2.1 := by
   match c with
   | 0 => cases Q <;> rfl
-  | 1 => cases I <;> simp [opA, vexec, one, ins]
-  | 2 => rcases Q with _ | ⟨a, _ | ⟨b, t⟩⟩ <;> simp [opA, vexec, binFun, vbin, one, ins]
-  | 3 => cases Q <;> simp [opA, vexec, one]
+  | 1 => cases I <;> simp [opA, opB, vexec, one, ins]
+  | 2 => rcases Q with _ | ⟨a, _ | ⟨b, t⟩⟩ <;> simp [opA, opB, vexec, binFun, vbin, one, ins]
+  | 3 => cases Q <;> simp [opA, opB, vexec, one]
   | n+4 => rfl
 
-/-- 자리 p 에서 큐 Q, 입력 I 로 시작한 실행이 n 걸음 안에 T 를 찍고 끝난다 -/
-def Tile.Run (G : Tile g) (V : View2) (n : Nat) (p : Ps) (Q : List Int) (I : List Char) (T : List Char) : Prop :=
-  veval wrap64 g n (G.k V p) 21 Q I = some T
-
-/-- p 를 f 쪽으로 떠나면 ㅎ 이나 맣 을 만나지 않고 p' 으로 간다. 처음 닿는 글자가 p' 의 칸이다. -/
-def Tile.Clr (G : Tile g) (V : View2) (p : Ps) (f : Bool) (p' : Ps) : Prop :=
-  (G.wd V).mv p f = some p' ∧ p'.c < 5 ∧ (∀ n l i T, veval wrap64 g n (next g (G.k V p) f) 21 l i = some T → ∃ n', n' ≤ n ∧ G.Run V n' p' l i T) ∧
-    ∃ k', Land g (next g (G.k V p) f) k' ∧ nmAt g k'.r k'.c = some p'.c
-
-/-- 떠난 실행이 끝난다면, ㅎ 이나 맣 에 닿았거나 다섯 칸 가운데 하나로 간다 -/
-theorem Tile.edge (G : Tile g) (V) {p : Ps} (hp : p.c < 5) {f n l i T} (h : veval wrap64 g n (next g (G.k V p) f) 21 l i = some T) :
-    (Stops wrap64 g (next g (G.k V p) f) ∧ ∃ k', Land g (next g (G.k V p) f) k' ∧ nmAt g k'.r k'.c = none ∧ Hg g k'.r k'.c) ∨ ∃ p', G.Clr V p f p' := by
-  obtain ⟨k', hl⟩ := veval_land h
-  cases e : nmAt g k'.r k'.c with
-  | none =>
-    left
-    have hh := land_hg hl
-    obtain ⟨ch, h1, h2⟩ := land_hg hl
-    have hf : fetch g k' = opOf ch := by unfold fetch; rw [h1]
-    refine ⟨?_, k', hl, e, hh⟩
-    rcases G.rest _ _ _ h1 h2 e with e | e
-    · exact (halt_stops (hf.trans e)).back (land_to hl)
-    · exact (print_stops (hf.trans e)).back (land_to hl)
-  | some y =>
-    right
-    obtain ⟨p', h1, h2, h3, h4⟩ := G.step V hp hl e
-    refine ⟨p', h1, h2 ▸ h3, fun n l i T h => ?_, k', hl, h2 ▸ e⟩
-    obtain ⟨n', a, b⟩ := land_to (w := wrap64) hl _ _ _ _ h
-    exact ⟨n', a, by unfold Tile.Run; rw [← h4]; exact b⟩
-
-theorem Tile.run_one (G : Tile g) (V) {p : Ps} (hp : p.c < 5) {n Q I T} (h : G.Run V n p Q I T) :
+theorem Tile.run_one (G : Tile .add g) (V) {p : Ps} (hp : p.c < 5) {n Q I T} (h : G.Run V n p Q I T) :
     ∃ n', n' + 1 ≤ n ∧ veval wrap64 g n' (next g (G.k V p) (one p.c Q I).2.2) 21 (one p.c Q I).1 (one p.c Q I).2.1 = some T :=
   vstep' h (by rw [G.fetch_k V hp]; exact vexec_one _ _ _)
 
@@ -74,22 +36,22 @@ inductive Wd.Path (W : Wd) : Ps → List (Nat × Bool) → Ps → Prop where
   | nil {p} : Path W p [] p
   | cons {p p' q f l} : W.mv p f = some p' → Path W p' l q → Path W p ((p.c, f) :: l) q
 /-- ㅎ 도 맣 도 끼어들지 않는 길 -/
-inductive Tile.CT (G : Tile g) (V : View2) : Ps → List (Nat × Bool) → Ps → Prop where
+inductive Tile.CT (G : Tile .add g) (V : View2) : Ps → List (Nat × Bool) → Ps → Prop where
   | nil {p} : CT G V p [] p
   | cons {p p' q f l} : G.Clr V p f p' → CT G V p' l q → CT G V p ((p.c, f) :: l) q
 
 theorem Wd.Path.app {W : Wd} {p l q l' r} (h : W.Path p l q) (h' : W.Path q l' r) : W.Path p (l ++ l') r := by
   induction h with | nil => exact h' | cons a _ ih => exact .cons a (ih h')
-theorem Tile.CT.app {G : Tile g} {V p l q l' r} (h : G.CT V p l q) (h' : G.CT V q l' r) : G.CT V p (l ++ l') r := by
+theorem Tile.CT.app {G : Tile .add g} {V p l q l' r} (h : G.CT V p l q) (h' : G.CT V q l' r) : G.CT V p (l ++ l') r := by
   induction h with | nil => exact h' | cons a _ ih => exact .cons a (ih h')
-theorem Tile.CT.split {G : Tile g} {V} : ∀ {l l' p q}, G.CT V p (l ++ l') q → ∃ r, G.CT V p l r ∧ G.CT V r l' q := by
+theorem Tile.CT.split {G : Tile .add g} {V} : ∀ {l l' p q}, G.CT V p (l ++ l') q → ∃ r, G.CT V p l r ∧ G.CT V r l' q := by
   intro l; induction l with
   | nil => intro l' p q h; exact ⟨p, .nil, h⟩
   | cons a l ih =>
     intro l' p q h
     cases h with
     | cons h1 h2 => obtain ⟨r, h3, h4⟩ := ih h2; exact ⟨r, .cons h1 h3, h4⟩
-theorem Tile.CT.lt {G : Tile g} {V p l q} (h : G.CT V p l q) (hp : p.c < 5) : q.c < 5 := by
+theorem Tile.CT.lt {G : Tile .add g} {V p l q} (h : G.CT V p l q) (hp : p.c < 5) : q.c < 5 := by
   induction h with | nil => exact hp | cons a _ ih => exact ih a.2.1
 
 /-- l 을 차례로 하면서 방향이 모두 맞을 때의 큐와 입력 -/
@@ -106,7 +68,7 @@ theorem runL_app : ∀ {l l' Q I}, runL (l ++ l') Q I = (runL l Q I).bind fun s 
     · exact ih
     · rfl
 
-theorem Tile.CT.run {G : Tile g} {V p l q} (h : G.CT V p l q) (hp : p.c < 5) {n Q I Q' I' T} (hr : runL l Q I = some (Q', I')) (hn : G.Run V n p Q I T) :
+theorem Tile.CT.run {G : Tile .add g} {V p l q} (h : G.CT V p l q) (hp : p.c < 5) {n Q I Q' I' T} (hr : runL l Q I = some (Q', I')) (hn : G.Run V n p Q I T) :
     ∃ n', n' + l.length ≤ n ∧ G.Run V n' q Q' I' T := by
   induction h generalizing n Q I with
   | nil => cases hr; exact ⟨n, Nat.le_refl _, hn⟩
@@ -143,7 +105,7 @@ def Fine2 : List (Nat × Bool) → List Int → List Char → Prop
   | (c, f) :: l, Q, I => (one c Q I).2.2 = f ∧ Hd (one c Q I).1 ∧ Fine2 l (one c Q I).1 (one c Q I).2.1
 
 /-- **옳은 실행이 지나는 길에는 ㅎ 도 맣 도 끼어들지 않는다.** -/
-theorem Tile.ct_of (G : Tile g) (V) {p l q} (h : (G.wd V).Path p l q) (hp : p.c < 5) {n Q I T} (hg : Fine2 l Q I) (hn : G.Run V n p Q I T) (hT : Sg T) : G.CT V p l q := by
+theorem Tile.ct_of (G : Tile .add g) (V) {p l q} (h : (G.wd V).Path p l q) (hp : p.c < 5) {n Q I T} (hg : Fine2 l Q I) (hn : G.Run V n p Q I T) (hT : Sg T) : G.CT V p l q := by
   induction h generalizing n Q I with
   | nil => exact .nil
   | @cons p p' q f l hm _ ih =>
@@ -158,7 +120,7 @@ theorem Tile.ct_of (G : Tile g) (V) {p l q} (h : (G.wd V).Path p l q) (hp : p.c 
       exact .cons hc (ih hc.2.1 h3 h6)
 
 /-- 갈 칸이 없는 길로는 옳은 실행이 끝나지 못한다 -/
-theorem Tile.dead (G : Tile g) (V) {p : Ps} (hp : p.c < 5) {f n Q I T} (h0 : (G.wd V).mv p f = none) (h1 : (one p.c Q I).2.2 = f) (h2 : Hd (one p.c Q I).1)
+theorem Tile.dead (G : Tile .add g) (V) {p : Ps} (hp : p.c < 5) {f n Q I T} (h0 : (G.wd V).mv p f = none) (h1 : (one p.c Q I).2.2 = f) (h2 : Hd (one p.c Q I).1)
     (hn : G.Run V n p Q I T) (hT : Sg T) : False := by
   obtain ⟨n1, _, h5⟩ := G.run_one V hp hn
   rw [h1] at h5
@@ -167,7 +129,7 @@ theorem Tile.dead (G : Tile g) (V) {p : Ps} (hp : p.c < 5) {f n Q I T} (h0 : (G.
   · have := hc.1; rw [h0] at this; cases this
 
 /-- 끝없이 되풀이할 수 있는 길에 들면 끝나지 않는다 -/
-theorem Tile.loop (G : Tile g) (V) {p : Ps} (hp : p.c < 5) {n Q I T} (h : ∀ m, ∃ l s, m ≤ l.length ∧ G.CT V p l p ∧ runL l Q I = some s) (hn : G.Run V n p Q I T) : False := by
+theorem Tile.loop (G : Tile .add g) (V) {p : Ps} (hp : p.c < 5) {n Q I T} (h : ∀ m, ∃ l s, m ≤ l.length ∧ G.CT V p l p ∧ runL l Q I = some s) (hn : G.Run V n p Q I T) : False := by
   obtain ⟨l, s, h1, h2, h3⟩ := h (n+1)
   obtain ⟨n', h4, _⟩ := h2.run hp h3 hn
   omega
@@ -311,13 +273,13 @@ structure Fz where
   dif : ∀ z z' T, Z z → Z z' → z ≠ z' → Ans z T → Ans z' T → False
 
 /-- p 에서 큐 Q 로, 앞에 정해진 글자 c 를 두고 시작한 실행이 모든 입력에서 옳게 끝난다 -/
-def Tile.Live (G : Tile g) (V : View2) (F : Fz) (p : Ps) (c : List Nat) : Prop := ∀ z, F.Z z → ∃ n T, G.Run V n p [] (txt (c ++ z) ++ F.R) T ∧ F.Ans z T
+def Tile.Live (G : Tile .add g) (V : View2) (F : Fz) (p : Ps) (c : List Nat) : Prop := ∀ z, F.Z z → ∃ n T, G.Run V n p [] (txt (c ++ z) ++ F.R) T ∧ F.Ans z T
 
 theorem nil_sm : Bd [] := fun _ h => by cases h
 theorem Ch.app {a b} (h : Ch a) (h' : Ch b) : Ch (a ++ b) := fun x hx => by rcases List.mem_append.1 hx with e | e; exact h x e; exact h' x e
 
 /-- **두 입력이 같은 길을 지나 같은 상태가 되면 모순이다.** -/
-theorem Tile.merge (G : Tile g) (V) {F : Fz} {p c l r a b s} (hp : p.c < 5) (hc : Ch c) (hL : G.Live V F p c) (hct : G.CT V p l r) (ha : F.Z a) (hb : F.Z b) (hne : a ≠ b)
+theorem Tile.merge (G : Tile .add g) (V) {F : Fz} {p c l r a b s} (hp : p.c < 5) (hc : Ch c) (hL : G.Live V F p c) (hct : G.CT V p l r) (ha : F.Z a) (hb : F.Z b) (hne : a ≠ b)
     (h1 : runN l [] (c ++ a) = some s) (h2 : runN l [] (c ++ b) = some s) : False := by
   obtain ⟨n, T, a1, a2⟩ := hL a ha
   obtain ⟨n', T', b1, b2⟩ := hL b hb

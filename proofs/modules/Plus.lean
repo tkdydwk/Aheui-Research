@@ -1,21 +1,11 @@
 import Round
-import Frame
-/-! # 실제 `다` 7자 코드
-  7자 코드의 꼴(`Frame`)에서 배치(`Tile`)를 만들고, 빈 큐로 `밯` 에 온 자리를 탐색의 시작에 맞춘다. -/
+/-! # 탐색의 시작
+  빈 큐로 `밯` 에 온 자리를 탐색의 시작에 맞춘다. -/
 namespace Aheui
-variable {src : List Char} {g : List (List Char)}
-
-theorem nm_opB {o x} (h : nmA o = some x) : x < 5 ∧ o = opB .add x := by
-  unfold nmA at h; split at h <;> first | (cases h; exact ⟨by decide, rfl⟩) | cases h
-theorem opB_nm : ∀ x < 5, nmA (opB .add x) = some x := by decide
-
-/-- **7자 코드에서 온 배치** -/
-theorem plus_tile (B : Shp .add src) : Nonempty (Tile (rows src)) := by
-  obtain ⟨r, c, ch, d, s, b, fm, h1, h2, h3, h4, h5, h6⟩ := B.frame (N := nmA) (fun _ _ => nm_opB) opB_nm
-  exact ⟨⟨r, c, ch, d, s, b, fm, h1, h2, h3, h4, h5, h6⟩⟩
+variable {g : List (List Char)}
 
 /-- **`밯` 에 온 자리를 탐색의 시작에 맞춘다.** 축과 방향의 이름을 알맞게 고르면 여섯 시작 가운데 하나이다. -/
-theorem Tile.start (G : Tile g) {k : Ctl} (h : nmAt g k.r k.c = some 1) (hs : k.s = 1 ∨ k.s = 2) :
+theorem Tile.start (G : Tile .add g) {k : Ctl} (h : nmAt .add g k.r k.c = some 1) (hs : k.s = 1 ∨ k.s = 2) :
     ∃ V p0 s a, a < 3 ∧ Stt (G.wd V) p0 s a ∧ ∀ n s l i, veval wrap64 g n k s l i = veval wrap64 g n (G.k V p0) s l i := by
   obtain ⟨hr, hc⟩ := G.lone _ _ _ _ 1 h (G.name 1 (by decide))
   cases hf : G.fm 1 with
@@ -41,5 +31,4 @@ theorem Tile.start (G : Tile g) {k : Ctl} (h : nmAt g k.r k.c = some 1) (hs : k.
       rw [← this]
 
 end Aheui
-#print axioms Aheui.plus_tile
 #print axioms Aheui.Tile.start

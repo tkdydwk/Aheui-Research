@@ -113,24 +113,15 @@ structure Tally (r0 : Nat) (s : St) (D : List Dat) : Prop where
   lt : D ≠ [] → r0 < s.rd
   le : r0 ≤ s.rd
 
-theorem Grid.cell_lt (G : Grid g m) {p k} (h : G.At p k) : p.cell < 5 ∧ fetch g k = opc p.cell := by
-  have key : ∀ {c}, c < 5 → k.r = G.r c → k.c = G.c c → fetch g k = opc c := fun {c} hc h1 h2 => by
-    have h3 := G.cell c hc
-    have h4 := G.name c hc
-    unfold fetch; rw [h1, h2, h3]
-    have := nameOf_op (name_op h3 h4)
-    show opOf _ = _
-    rcases this with ⟨rfl, e⟩ | ⟨rfl, e⟩ | ⟨rfl, e⟩ | ⟨rfl, e⟩ | ⟨rfl, e⟩ <;> exact e
+theorem Grid.cell_lt (G : Grid g m) {p k} (h : G.At p k) : p.cell < 5 ∧ fetch g k = opB .sub p.cell := by
+  obtain ⟨h, rfl⟩ := h
   cases p with
-  | firm c => obtain ⟨h1, _, h2, h3⟩ := h; exact ⟨h1, key h1 h2 h3⟩
-  | on e x δ => obtain ⟨_, h1, _, h2, h3, _⟩ := h; exact ⟨h1, key h1 h2 h3⟩
+  | firm c => exact ⟨h.1, G.T.fetch_k _ (p := ⟨c, _, _, _⟩) h.1⟩
+  | on e x δ => exact ⟨h.2.1, G.T.fetch_k _ (p := ⟨x, _, _, _⟩) h.2.1⟩
 
 theorem Grid.next_s (G : Grid g m) {p k f} (h : G.At p k) : (next g k f).s = 1 ∨ (next g k f).s = 2 := by
-  have key : ∀ {c}, c < 5 → k.r = G.r c → k.c = G.c c → (next g k f).s = (turn (G.ch c) k.d k.s).2 := fun {c} hc h1 h2 => by
-    unfold next; rw [h1, h2, G.cell c hc]
-  cases p with
-  | firm c => obtain ⟨h1, h0, h2, h3⟩ := h; rw [key h1 h2 h3, (G.firm c h1 h0).2]; exact (G.firm c h1 h0).1
-  | on e x δ => obtain ⟨hU, h1, h0, h2, h3, hO⟩ := h; rw [key h1 h2 h3, G.slide x h1 h0]; show k.s = 1 ∨ k.s = 2; rw [hO.s]; exact G.step hU
+  have hs : 1 ≤ k.s ∧ k.s ≤ 2 := by rw [h.2]; unfold Tile.k; simp only; split <;> decide
+  have := next_s12 (g := g) (k := k) (f := f) hs.1 hs.2; omega
 
 /-- 큐가 비는 순간: 상수 하나만 있었고, 자유 숫자는 아직 읽지 않았다 -/
 def Emptied (g : List (List Char)) (F : Fam r0) (N : (Nat → Int) → Nat) : Prop := ∃ k rd, (k.s = 1 ∨ k.s = 2) ∧ r0 < rd ∧ rd ≤ 2 ∧ Run g F N k [] rd

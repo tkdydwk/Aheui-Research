@@ -189,7 +189,7 @@ theorem getD_mem {L : List (List Nat)} {a} (h : Nat.blt a L.length = true) : L.g
   rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem h]; exact List.getElem_mem h
 
 /-- 배치 위의 되풀이하는 길. 실제 명령열에는 `상` 이 끼어 있을 수 있다. -/
-structure Lp (G : Tile g) (V : View2) (p0 p : Ps) (u' v' : List Nat) : Prop where
+structure Lp (G : Tile .add g) (V : View2) (p0 p : Ps) (u' v' : List Nat) : Prop where
   h0 : p0.c < 5
   hd : ∀ c t, u' ++ v' = c :: t → c < 4
   p1 : (G.wd V).Path p0 (fl u' 0) p
@@ -198,7 +198,7 @@ structure Lp (G : Tile g) (V : View2) (p0 p : Ps) (u' v' : List Nat) : Prop wher
   st : Steady v' (lnL u' 0)
 
 /-- 옳은 실행 하나가 한 바퀴 돌고 나면 그 길에는 ㅎ 도 맣 도 없다 -/
-theorem Lp.ct {G : Tile g} {V p0 p u' v'} (h : Lp G V p0 p u' v') {F : Fz} {c x : List Nat} (hc : Ch c) (hL : G.Live V F p0 c) (hx : F.Z x) (hr : rnH (str (u' ++ v')) [] (c ++ x) = true) :
+theorem Lp.ct {G : Tile .add g} {V p0 p u' v'} (h : Lp G V p0 p u' v') {F : Fz} {c x : List Nat} (hc : Ch c) (hL : G.Live V F p0 c) (hx : F.Z x) (hr : rnH (str (u' ++ v')) [] (c ++ x) = true) :
     G.CT V p0 (fl u' 0) p ∧ G.CT V p (fl v' (lnL u' 0)) p := by
   obtain ⟨n, T, h1, h2⟩ := hL x hx
   have hf := rnH_fine F.R hr nil_sm (hc.app (F.ch x hx)) (.inr h.hd)
@@ -213,7 +213,7 @@ theorem Lp.ct {G : Tile g} {V p0 p u' v'} (h : Lp G V p0 p u' v') {F : Fz} {c x 
   exact ⟨a, b⟩
 
 /-- m 바퀴까지의 길 -/
-theorem Lp.many {G : Tile g} {V p0 p u' v'} (h : Lp G V p0 p u' v') (h1 : G.CT V p0 (fl u' 0) p) (h2 : G.CT V p (fl v' (lnL u' 0)) p) (m) : G.CT V p0 (fl (u' ++ Rp m v') 0) p := by
+theorem Lp.many {G : Tile .add g} {V p0 p u' v'} (h : Lp G V p0 p u' v') (h1 : G.CT V p0 (fl u' 0) p) (h2 : G.CT V p (fl v' (lnL u' 0)) p) (m) : G.CT V p0 (fl (u' ++ Rp m v') 0) p := by
   rw [fl_app, (h.st.rep m).1]; exact h1.app (h2.rep m)
 
 theorem mtN_ok {M x y} (h : mtN M x y = true) : Mt M (val x) (val y) := by
@@ -280,7 +280,7 @@ theorem hsL_str : ∀ {l h}, hsL (str l) h = hsL l h := by
     · simp only [hsL, ih]
 
 /-- j 바퀴 뒤에도 순환의 길은 그대로다 -/
-theorem Lp.fl_at {G : Tile g} {V p0 p u' v'} (h : Lp G V p0 p u' v') (j) : fl v' (lnL (u' ++ Rp j v') 0) = fl v' (lnL u' 0) := by
+theorem Lp.fl_at {G : Tile .add g} {V p0 p u' v'} (h : Lp G V p0 p u' v') (j) : fl v' (lnL (u' ++ Rp j v') 0) = fl v' (lnL u' 0) := by
   rw [lnL_app]
   have key : ∀ j, lnL v' (lnL u' 0) = lnL u' 0 → lnL (Rp j v') (lnL u' 0) = lnL u' 0 := by
     intro j e; induction j with
@@ -439,7 +439,7 @@ theorem twin_of {M h' r : Nat} {q q' : List Nat} (h5 : 1 ≤ h') (g3 : h' + r �
     (g6 : mtL M (q.length - r) q q' = true) : ∃ v L R, TwZ false M false v L R ∧ q.map val = (twq h' v L R).map Prod.fst ∧ q'.map val = (twq h' v L R).map Prod.snd :=
   twin_of' val mtN_ok h5 g3 g4 g5 g6
 
-theorem lose_false {G : Tile g} {V p0 p u' v'} (hp : Lp G V p0 p u' v') {F : Fz} {L c} (hL : Lib F L) (hc : Ch c) (hlive : G.Live V F p0 c) {a b m k} (h : (Crt.lose a b m k).chk L c (str u') (str v') = true) : False := by
+theorem lose_false {G : Tile .add g} {V p0 p u' v'} (hp : Lp G V p0 p u' v') {F : Fz} {L c} (hL : Lib F L) (hc : Ch c) (hlive : G.Live V F p0 c) {a b m k} (h : (Crt.lose a b m k).chk L c (str u') (str v') = true) : False := by
   simp only [Crt.chk, Bool.and_eq_true] at h
   obtain ⟨⟨⟨h1, h2⟩, h3⟩, h4⟩ := h
   have za := hL.z _ (getD_mem h1); have zb := hL.z _ (getD_mem h2)
@@ -465,7 +465,7 @@ theorem lose_false {G : Tile g} {V p0 p u' v'} (hp : Lp G V p0 p u' v') {F : Fz}
       have := h4.1
       rw [e] at this; simp at this
 
-theorem dbl_false {G : Tile g} {V p0 p u' v'} (hp : Lp G V p0 p u' v') {F : Fz} {L c} (hL : Lib F L) (hc : Ch c) (hlive : G.Live V F p0 c) {a b j h' M r} (h : (Crt.dbl a b j h' M r).chk L c (str u') (str v') = true) : False := by
+theorem dbl_false {G : Tile .add g} {V p0 p u' v'} (hp : Lp G V p0 p u' v') {F : Fz} {L c} (hL : Lib F L) (hc : Ch c) (hlive : G.Live V F p0 c) {a b j h' M r} (h : (Crt.dbl a b j h' M r).chk L c (str u') (str v') = true) : False := by
   simp only [Crt.chk, Bool.and_eq_true] at h
   obtain ⟨⟨⟨⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, h5⟩, h6⟩, h7⟩, h8⟩ := h
   have za := hL.z _ (getD_mem h1); have zb := hL.z _ (getD_mem h2)
@@ -505,7 +505,7 @@ theorem dbl_false {G : Tile g} {V p0 p u' v'} (hp : Lp G V p0 p u' v') {F : Fz} 
       have hne : L.getD a [] ≠ L.getD b [] := fun e => by rw [e] at h7; simp at h7
       exact F.dif _ _ T za zb hne r2 r2'
 
-theorem odd_false {G : Tile g} {V p0 p u' v'} (hp : Lp G V p0 p u' v') {F : Fz} {L c} (hL : Lib F L) (hc : Ch c) (hlive : G.Live V F p0 c) {a j} (h : (Crt.odd a j).chk L c (str u') (str v') = true) : False := by
+theorem odd_false {G : Tile .add g} {V p0 p u' v'} (hp : Lp G V p0 p u' v') {F : Fz} {L c} (hL : Lib F L) (hc : Ch c) (hlive : G.Live V F p0 c) {a j} (h : (Crt.odd a j).chk L c (str u') (str v') = true) : False := by
   simp only [Crt.chk, Bool.and_eq_true] at h
   obtain ⟨⟨⟨h1, h2⟩, h3⟩, h4⟩ := h
   have za := hL.z _ (getD_mem h1)
@@ -558,7 +558,7 @@ theorem odd_false {G : Tile g} {V p0 p u' v'} (hp : Lp G V p0 p u' v') {F : Fz} 
       rw [hq, (hp.st.rep j).1]; exact c2.rep j
 
 /-- **확인된 증명서가 있으면 그런 길을 지나는 풀이는 없다.** -/
-theorem chk_false {G : Tile g} {V p0 p u' v'} (hp : Lp G V p0 p u' v') {F : Fz} {L c} (hL : Lib F L) (hc : Ch c) (hlive : G.Live V F p0 c) {cr : Crt} (h : cr.chk L c (str u') (str v') = true) : False := by
+theorem chk_false {G : Tile .add g} {V p0 p u' v'} (hp : Lp G V p0 p u' v') {F : Fz} {L c} (hL : Lib F L) (hc : Ch c) (hlive : G.Live V F p0 c) {cr : Crt} (h : cr.chk L c (str u') (str v') = true) : False := by
   cases cr with
   | lose a b m k => exact lose_false hp hL hc hlive h
   | dbl a b j h' M r => exact dbl_false hp hL hc hlive h

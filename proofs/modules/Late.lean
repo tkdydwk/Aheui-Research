@@ -48,16 +48,6 @@ theorem suf_ex {A o s l i f out s' l' i'} (ho : Okay A o) (e : vexec wrap64 o s 
     | cons c i => cases e; exact List.suffix_cons _ _
   · rw [(ex_inp ho h e).1]; exact List.suffix_refl _
 
-theorem vstep' {n k s l i T f s' l' i'} (h : veval wrap64 g n k s l i = some T) (e : vexec wrap64 (fetch g k) s l i = .ok f [] s' l' i') :
-    ∃ m, m + 1 ≤ n ∧ veval wrap64 g m (next g k f) s' l' i' = some T := by
-  cases n with
-  | zero => cases h
-  | succ n =>
-    simp only [veval, e] at h
-    cases e1 : veval wrap64 g n (next g k f) s' l' i' with
-    | none => rw [e1] at h; cases h
-    | some T' => rw [e1] at h; exact ⟨n, Nat.le_refl _, by rw [e1]; exact h⟩
-
 /-! ### `상` 에서 가르기 -/
 
 /-- `상` 뒤의 출력: 위치와 남은 입력만으로 정해진다. -/

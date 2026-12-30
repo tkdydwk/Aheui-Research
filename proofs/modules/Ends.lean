@@ -309,7 +309,7 @@ theorem calm_shape {z a c l} (h : Calm z a c l) : ∃ t, l = a :: t ∧ (c = 0 �
 theorem held_step {a va} (h1 : ∀ c, a = .con c → va = c) (h2 : ∀ i, a = .fr i → va ≠ 0) {σ : Nat → Elt} {c rd z q' rd' f} (hc : c < 5) {Q : List (Elt × Int)} {J : List Char}
     (hQ : Held a va Q) (hC : Calm z a c (Q.map Prod.fst)) (hσ : σ rd = .con (match J with | [] => -1 | ch :: _ => (ch.toNat : Int)))
     (h : aop σ c (Q.map Prod.fst) rd = some (q', rd', f)) :
-    ∃ Q', Q'.map Prod.fst = q' ∧ Held a va Q' ∧ rd ≤ rd' ∧ vexec wrap64 (opc c) 21 (Q.map Prod.snd) J = .ok f [] 21 (Q'.map Prod.snd) (J.drop (rd' - rd)) := by
+    ∃ Q', Q'.map Prod.fst = q' ∧ Held a va Q' ∧ rd ≤ rd' ∧ vexec wrap64 (opB .sub c) 21 (Q.map Prod.snd) J = .ok f [] 21 (Q'.map Prod.snd) (J.drop (rd' - rd)) := by
   obtain ⟨t, e1, e2, e3⟩ := calm_shape hC
   have hd : ∀ {Q : List (Elt × Int)} {t}, Held a va Q → Q.map Prod.fst = a :: t → ∃ Q', Q = (a, va) :: Q' ∧ Q'.map Prod.fst = t ∧ Held a va Q' := fun {Q t} hQ e => by
     cases Q with

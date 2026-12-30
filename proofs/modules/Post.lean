@@ -215,11 +215,11 @@ theorem ded_ok {S : Sem} (hS : ∃ k, ∀ Q I T, S Q I T → ∃ n, veval wrap64
   cases dig with
   | false => cases hl
   | true => exact lst2_ok hS hB h hl
-theorem at_k (G : Tile g) (V p) : ∃ k, ∀ Q I T, At G V p Q I T → ∃ n, veval wrap64 g n k 21 Q I = some T := ⟨_, fun _ _ _ h => h⟩
-theorem af_k (G : Tile g) (V p f) : ∃ k, ∀ Q I T, Af G V p f Q I T → ∃ n, veval wrap64 g n k 21 Q I = some T := ⟨_, fun _ _ _ h => h⟩
+theorem at_k (G : Tile .add g) (V p) : ∃ k, ∀ Q I T, At G V p Q I T → ∃ n, veval wrap64 g n k 21 Q I = some T := ⟨_, fun _ _ _ h => h⟩
+theorem af_k (G : Tile .add g) (V p f) : ∃ k, ∀ Q I T, Af G V p f Q I T → ∃ n, veval wrap64 g n k 21 Q I = some T := ⟨_, fun _ _ _ h => h⟩
 
 /-- 맨 앞이 괜찮은 실행이 하나라도 있으면, 떠난 곳에 ㅎ 이나 맣 이 없다 -/
-theorem okhd_ok {G : Tile g} {V p f dig rs} (hB : Lb F Ok z0 X tl R') (hp : p.c < 5) (h : Alv F Ok X R' z0 (Af G V p f) dig rs) (ho : okhd rs = true) : ∃ p', G.Clr V p f p' := by
+theorem okhd_ok {G : Tile .add g} {V p f dig rs} (hB : Lb F Ok z0 X tl R') (hp : p.c < 5) (h : Alv F Ok X R' z0 (Af G V p f) dig rs) (ho : okhd rs = true) : ∃ p', G.Clr V p f p' := by
   have one : ∀ {q I T}, Bd q → okH q = true → Af G V p f (q.map val) I T → Sg T → ∃ p', G.Clr V p f p' := fun hq h ⟨n, e⟩ hs => by
     rcases G.edge V hp e with h' | h'
     · exact (no_stop (okH_hd h hq) h'.1 e hs).elim
@@ -359,7 +359,7 @@ theorem jok_ok {L Q m} (h : jok L Q m = true) : runN (Rp m L) (scl 1 Q) [] = som
         rw [snoc, runN_app (ih (by omega)), scl_run e h.2 ht, scl_scl]
     exact key m (Nat.le_refl _)
 
-theorem jmp_ok {G : Tile g} {V p q n k} (hq : n = true → False) : ∀ {tr p' q' L}, Tc G V tr p' q' → G.CT V p' L p → jmp (ky p) q n k tr L = true → ∃ L' q2, G.CT V p L' p ∧ runN L' q [] = some (q2, []) ∧ Bd q2 ∧ k q2 = true := by
+theorem jmp_ok {G : Tile .add g} {V p q n k} (hq : n = true → False) : ∀ {tr p' q' L}, Tc G V tr p' q' → G.CT V p' L p → jmp (ky p) q n k tr L = true → ∃ L' q2, G.CT V p L' p ∧ runN L' q [] = some (q2, []) ∧ Bd q2 ∧ k q2 = true := by
   intro tr p' q' L ht
   induction ht generalizing L with
   | nil => intro _ h; exact (hq h).elim
@@ -379,7 +379,7 @@ theorem jmp_ok {G : Tile g} {V p q n k} (hq : n = true → False) : ∀ {tr p' q
     · exact ih hc1 h
 
 /-- **배치를 살피는 탐색이 참이면, 그런 옳은 실행들은 없다.** -/
-theorem srch_ok (hT : TabOk T N H) (hl : ∀ r, r < 20 → (nth [] T r).length = 5) (hN : N.length = 5) {G : Tile g} {V} (hB : Lb F Ok z0 X tl R') (hemp : ∀ k z, z <:+ z0 → (k.s = 1 ∨ k.s = 2) → (∀ Y T, Ok z Y T → ∃ n, veval wrap64 g n k 21 [] Y = some T) → False) :
+theorem srch_ok (hT : TabOk T N H) (hl : ∀ r, r < 20 → (nth [] T r).length = 5) (hN : N.length = 5) {G : Tile .add g} {V} (hB : Lb F Ok z0 X tl R') (hemp : ∀ k z, z <:+ z0 → (k.s = 1 ∨ k.s = 2) → (∀ Y T, Ok z Y T → ∃ n, veval wrap64 g n k 21 [] Y = some T) → False) :
     ∀ n {XA XB Fm E p dig rs}, Sv T N H (G.wd V) XA XB Fm → EOk G V E → p.c < 5 → Alv F Ok X R' z0 (At G V p) dig rs → srch T N (X.map fun x => x ++ tl) n XA XB Fm E (ky p) dig rs = true → False := by
   intro n; induction n with
   | zero => intro XA XB Fm E p dig rs _ _ _ _ h; cases h

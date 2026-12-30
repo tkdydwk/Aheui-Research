@@ -202,7 +202,7 @@ theorem rn_last {l z q z'} (h : rn (l ++ [3]) [] z = some (q, z')) (h0 : q ≠ [
   exact key h
 
 /-- **읽으면서 자라는 되풀이를 도는 풀이는 없다.** pfx 는 거기까지 읽은 앞부분, o 는 그때까지의 출력이다. -/
-theorem crowd_false {G : Tile g} {V p0 p u v} {pfx o : List Char} (hL : Lp G V p0 p u v) (h60 : (u ++ v).length ≤ 60) (hct : G.CT V p0 (fl u 0) p ∧ G.CT V p (fl v (lnL u 0)) p) {S : Z3 → Prop} (hS : Cl3 G V S) (hs : S (ky p, hd0 (cde (u ++ v)), false))
+theorem crowd_false {G : Tile .add g} {V p0 p u v} {pfx o : List Char} (hL : Lp G V p0 p u v) (h60 : (u ++ v).length ≤ 60) (hct : G.CT V p0 (fl u 0) p ∧ G.CT V p (fl v (lnL u 0)) p) {S : Z3 → Prop} (hS : Cl3 G V S) (hs : S (ky p, hd0 (cde (u ++ v)), false))
     (hF : Fm9 pfx) (hpok : ∀ n, 113 ≤ n → n ≤ 116 → pok n (cde u, cde (u ++ v)) = true) (ho : o.length ≤ 1)
     (hrun : ∀ xs, Valid xs → ∀ y, pfx ++ y = inputText xs → ∃ n T, G.Run V n p0 [] y T ∧ Accept xs (o ++ T)) : False := by
   classical

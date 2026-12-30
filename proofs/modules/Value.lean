@@ -1,4 +1,4 @@
-import Real
+import Grid
 /-! # 큐의 실제 값
   실제 큐의 원소는 상수이거나 ±x + c 이다. x 는 읽은 자유 숫자의 문자 코드(홀수)이고 c 는 짝수라서, x 가 무엇이든 0 이 아니다.
   명령 하나를 마치면 실제 큐는 `World` 의 큐와 다시 맞는다(`dstep`). 자유 숫자의 값에는 조건이 홀수라는 것밖에 없다. -/
@@ -61,7 +61,6 @@ theorem dis_snoc {D d} (h : Dis D) (hd : ∀ i, d.id = some i → i ∉ ids D) :
   refine ⟨n, a, r ++ [d], by simp, nodup_snoc (D := a :: r) h fun i hi hm => hd i hi ?_⟩
   rw [ids_app]; exact List.mem_append_right _ hm
 
-def opc : Nat → Op | 0 => .br | 1 => .readChr | 2 => .sub | 3 => .dup | _ => .sel 21
 
 theorem fr_ne {p c x : Int} (hx : x % 2 = 1) (h : (p = 1 ∨ p = -1) ∧ c % 2 = 0) : wrap64 (p * x + c) ≠ 0 := by
   unfold wrap64; rcases h with ⟨rfl | rfl, h⟩ <;> omega
@@ -76,7 +75,7 @@ structure DStep (c rd : Nat) (D D' : List Dat) (q' : List Elt) (f : Bool) : Prop
   dis : Dis D'
   ids : ∀ i, i ∈ Aheui.ids D' ↔ i ∈ Aheui.ids D ∨ (c = 1 ∧ Free rd ∧ i = rd)
   run : ∀ x : Nat → Int, (∀ i, x i % 2 = 1) → ∀ J J', (if c = 1 then ∃ ch : Char, J = ch :: J' ∧ (ch.toNat : Int) = (rdD rd).val x else J' = J) →
-    vexec wrap64 (opc c) 21 (D.map (Dat.val x)) J = .ok f [] 21 (D'.map (Dat.val x)) J'
+    vexec wrap64 (opB .sub c) 21 (D.map (Dat.val x)) J = .ok f [] 21 (D'.map (Dat.val x)) J'
 
 variable {D : List Dat} {rd : Nat} {q' : List Elt} {rd' : Nat} {f : Bool}
 

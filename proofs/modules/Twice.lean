@@ -14,7 +14,7 @@ theorem Rp_len {α : Type} {v : List α} (h : v ≠ []) : ∀ m, m ≤ (Rp m v).
   intro m; induction m with
   | zero => exact Nat.zero_le _
   | succ m ih => rw [Rp_succ, List.length_append]; have := List.length_pos_iff.2 h; omega
-theorem Tile.CT.rep {G : Tile g} {V p l} (h : G.CT V p l p) : ∀ m, G.CT V p (Rp m l) p := by
+theorem Tile.CT.rep {G : Tile .add g} {V p l} (h : G.CT V p l p) : ∀ m, G.CT V p (Rp m l) p := by
   intro m; induction m with
   | zero => exact .nil
   | succ m ih => rw [Rp_succ]; exact h.app ih
@@ -112,7 +112,7 @@ theorem mem_Rp {α : Type} {x : α} {v : List α} : ∀ {m}, x ∈ Rp m v → x 
   | succ m ih => intro h; rw [Rp_succ] at h; rcases List.mem_append.1 h with h | h; exact h; exact ih h
 
 /-- `ㅊ` 이 (모자라 튕기는 것 말고는) 없거나 `다` 가 없으면 끝나지 않는다. -/
-theorem Tile.idle_false (G : Tile g) (V) {p v n Q I T} (hp : p.c < 5) (h0 : v ≠ []) (hc : G.CT V p (fl v Q.length) p) (hs : Steady v Q.length) (hQ : Nz Q) (hI : NzC I)
+theorem Tile.idle_false (G : Tile .add g) (V) {p v n Q I T} (hp : p.c < 5) (h0 : v ≠ []) (hc : G.CT V p (fl v Q.length) p) (hs : Steady v Q.length) (hQ : Nz Q) (hI : NzC I)
     (hi : (∀ x ∈ fl v Q.length, x.1 = 0 → x.2 = false) ∨ (∀ x ∈ fl v Q.length, x.1 = 2 → x.2 = false)) (hr : G.Run V n p Q I T) : False := by
   refine G.loop V hp (fun m => ?_) hr
   obtain ⟨h1, _⟩ := hs.rep m
@@ -131,7 +131,7 @@ def hsL : List Nat → Nat → Option Nat
   | c :: l, h => match ab1 true c h false 0 with | some (true, ng, h', _) => hsL l (if ng then 1 else h') | _ => none
 
 /-- 명령열 l 을 앞으로만 지나는 동안: 어디선가 두 큐가 같아져 출력이 같거나, l 끝에서 다시 나란하다 -/
-theorem Tile.twin_run (G : Tile g) (V) : ∀ {l p q M h h' v L R I n n' T T'}, G.CT V p (l.map fun c => (c, true)) q → p.c < 5 → M ≤ 60 → Okc I → 1 ≤ h → TwZ false M false v L R → hsL l h = some h' →
+theorem Tile.twin_run (G : Tile .add g) (V) : ∀ {l p q M h h' v L R I n n' T T'}, G.CT V p (l.map fun c => (c, true)) q → p.c < 5 → M ≤ 60 → Okc I → 1 ≤ h → TwZ false M false v L R → hsL l h = some h' →
     G.Run V n p ((twq h v L R).map Prod.fst) I T → G.Run V n' p ((twq h v L R).map Prod.snd) I T' →
     T = T' ∨ ∃ m m' M' v' L' R' I', m + l.length ≤ n ∧ M' ≤ 60 ∧ Okc I' ∧ 1 ≤ h' ∧ TwZ false M' false v' L' R' ∧ G.Run V m q ((twq h' v' L' R').map Prod.fst) I' T ∧ G.Run V m' q ((twq h' v' L' R').map Prod.snd) I' T' := by
   intro l; induction l with
@@ -172,7 +172,7 @@ theorem Tile.twin_run (G : Tile g) (V) : ∀ {l p q M h h' v L R I n n' T T'}, G
       · cases hh
 
 /-- **두 배만 하는 되풀이에서 나란히 가는 두 입력은 같은 것을 출력한다.** -/
-theorem Tile.twice (G : Tile g) (V) {l p h} (h0 : l ≠ []) (hc : G.CT V p (l.map fun c => (c, true)) p) (hp : p.c < 5) (hh : hsL l h = some h) :
+theorem Tile.twice (G : Tile .add g) (V) {l p h} (h0 : l ≠ []) (hc : G.CT V p (l.map fun c => (c, true)) p) (hp : p.c < 5) (hh : hsL l h = some h) :
     ∀ n {n' M v L R I T T'}, M ≤ 60 → Okc I → 1 ≤ h → TwZ false M false v L R → G.Run V n p ((twq h v L R).map Prod.fst) I T → G.Run V n' p ((twq h v L R).map Prod.snd) I T' → T = T' := by
   intro n; induction n using Nat.strongRecOn with
   | ind n ih =>

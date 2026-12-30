@@ -88,11 +88,11 @@ theorem tbP_ok {T : List (List Nat)} {N H : List Nat} {XT t t1 t0 W p0} (hT : Ta
 /-! ### 되풀이 하나에서의 모순 -/
 
 variable {g : List (List Char)}
-theorem path_ct {G : Tile g} {V p l q} (h : (G.wd V).Path p l q) : ∀ {q'}, G.CT V p l q' → q = q' := by
+theorem path_ct {G : Tile .add g} {V p l q} (h : (G.wd V).Path p l q) : ∀ {q'}, G.CT V p l q' → q = q' := by
   induction h with
   | nil => intro q' h; cases h; rfl
   | cons h1 _ ih => intro q' h; cases h with | cons a b => have := a.1; rw [h1] at this; cases this; exact ih b
-theorem etab_ok {G : Tile g} {V p0} (hp : p0.c < 5) {past cs p} (h : Bk (G.wd V) p0 past cs p) : G.CT V p0 (fl cs 0) p → EOk G V (etab past (ky p)) := by
+theorem etab_ok {G : Tile .add g} {V p0} (hp : p0.c < 5) {past cs p} (h : Bk (G.wd V) p0 past cs p) : G.CT V p0 (fl cs 0) p → EOk G V (etab past (ky p)) := by
   induction h with
   | nil => intro _ x hx; cases hx
   | @cons l cs p p' f hB hf hm ih =>
@@ -153,8 +153,8 @@ theorem rn_cut : ∀ {l q z q' z'}, rn l q z = some (q', z') → ∃ w, z = w ++
 
 variable {F : Fz} {X : List (List Nat)} {tl : List Nat} {R' : List Char}
 /-- 앞에 정해진 글자 c 가운데 z 만 남기고 읽은 뒤 남은 글자가 Y 인 실행 -/
-def Frm (G : Tile g) (V : View2) (p0 : Ps) (c : List Nat) : List Nat → List Char → List Char → Prop := fun z Y T => ∃ c1, c = c1 ++ z ∧ At G V p0 [] (txt c1 ++ Y) T
-theorem Frm.mv {G : Tile g} {V p0 c a z Y T} (h : (a :: z) <:+ c) (h1 : Frm G V p0 c z Y T) : Frm G V p0 c (a :: z) (Char.ofNat a :: Y) T := by
+def Frm (G : Tile .add g) (V : View2) (p0 : Ps) (c : List Nat) : List Nat → List Char → List Char → Prop := fun z Y T => ∃ c1, c = c1 ++ z ∧ At G V p0 [] (txt c1 ++ Y) T
+theorem Frm.mv {G : Tile .add g} {V p0 c a z Y T} (h : (a :: z) <:+ c) (h1 : Frm G V p0 c z Y T) : Frm G V p0 c (a :: z) (Char.ofNat a :: Y) T := by
   obtain ⟨c1, rfl, h1⟩ := h1
   obtain ⟨w, e⟩ := h
   have : c1 = w ++ [a] := by
@@ -162,7 +162,7 @@ theorem Frm.mv {G : Tile g} {V p0 c a z Y T} (h : (a :: z) <:+ c) (h1 : Frm G V 
     exact (List.append_cancel_right this).symm
   subst this
   exact ⟨w, by simp, by simpa [txt] using h1⟩
-theorem qp_false {T : List (List Nat)} {N H : List Nat} {G : Tile g} {V p0 u v p c x k q z} (hT : TabOk T N H) (hl : ∀ r, r < 20 → (nth [] T r).length = 5) (hN : N.length = 5) (hB : Lb F (Frm G V p0 c) z X tl R') (hc : Ch c) (hx : F.Z x)
+theorem qp_false {T : List (List Nat)} {N H : List Nat} {G : Tile .add g} {V p0 u v p c x k q z} (hT : TabOk T N H) (hl : ∀ r, r < 20 → (nth [] T r).length = 5) (hN : N.length = 5) (hB : Lb F (Frm G V p0 c) z X tl R') (hc : Ch c) (hx : F.Z x)
     (hL : Lp G V p0 p u v) (h60 : (u ++ v).length ≤ 60) (hlive : G.Live V F p0 c) (hemp : ∀ k z, z.length < c.length → z <:+ c → (k.s = 1 ∨ k.s = 2) → (∀ Y T, Frm G V p0 c z Y T → ∃ n, veval wrap64 g n k 21 [] Y = some T) → False)
     (hz : zok c x (cde u, cde (u ++ v), k, q, z) = true) {past XA XB Fm} (hb : Bk (G.wd V) p0 past (u ++ v) p) (hS : Sv T N H (G.wd V) XA XB Fm)
     (hs : srch T N (X.map fun x => x ++ tl) 13 XA XB Fm (etab past (ky p)) (ky p) false [(q, z)] = true) : False := by

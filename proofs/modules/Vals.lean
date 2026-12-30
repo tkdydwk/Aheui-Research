@@ -54,8 +54,8 @@ variable {g : List (List Char)}
 
 /-- 어디서 시작하든: S Q I T 는 큐 Q 와 입력 I 로 T 를 찍고 끝난다는 뜻이다 -/
 abbrev Sem := List Int → List Char → List Char → Prop
-def At (G : Tile g) (V : View2) (p : Ps) : Sem := fun Q I T => ∃ n, G.Run V n p Q I T
-def Af (G : Tile g) (V : View2) (p : Ps) (f : Bool) : Sem := fun Q I T => ∃ n, veval wrap64 g n (next g (G.k V p) f) 21 Q I = some T
+def At (G : Tile .add g) (V : View2) (p : Ps) : Sem := fun Q I T => ∃ n, G.Run V n p Q I T
+def Af (G : Tile .add g) (V : View2) (p : Ps) (f : Bool) : Sem := fun Q I T => ∃ n, veval wrap64 g n (next g (G.k V p) f) 21 Q I = some T
 
 /-- 정해 둔 입력들: 앞부분 x 뒤에 tl, 그 뒤에 아무거나. `Ok z Y T` 는 앞에 정해진 글자 가운데 z 를 아직 읽지 않았고
   남은 글자가 Y 일 때(Y 는 z 로 시작하지 않아도 된다) T 를 찍는 실행이 있다는 뜻이다. -/
@@ -146,7 +146,7 @@ theorem stA_ok {c} {α : Type} {φ : α → Run1} {l : List α} {k} (h : stA c (
     · exact ⟨q, z, e⟩
     · exact h1 x hx
 
-theorem nx1_run {G : Tile g} {V p r f q z} {S : List Char} (hp : p.c < 5) (e : oneN p.c r.1 r.2 = some (q, z, f)) (h1 : Bd r.1) (h2 : Ch r.2) {T} (h : At G V p (r.1.map val) (txt r.2 ++ S) T) :
+theorem nx1_run {G : Tile .add g} {V p r f q z} {S : List Char} (hp : p.c < 5) (e : oneN p.c r.1 r.2 = some (q, z, f)) (h1 : Bd r.1) (h2 : Ch r.2) {T} (h : At G V p (r.1.map val) (txt r.2 ++ S) T) :
     nx1 p.c r = (q, z) ∧ Bd q ∧ Ch z ∧ Af G V p f (q.map val) (txt z ++ S) T ∧ one p.c (r.1.map val) (txt r.2 ++ S) = (q.map val, txt z ++ S, f) := by
   obtain ⟨n, h⟩ := h
   obtain ⟨g1, g2, g3⟩ := oneN_ok e h1 h2 S
@@ -166,7 +166,7 @@ theorem oneN_suf {c q z q' z' f} (h : oneN c q z = some (q', z', f)) : z' <:+ z 
   | 3 => cases q <;> (cases h; exact List.suffix_refl _)
   | n+4 => cases h; exact List.suffix_refl _
 /-- **한 걸음.** 모든 실행이 같은 쪽 f 로 떠나고, 첫 실행의 큐는 명령대로 바뀐다. -/
-theorem stS_ok {G : Tile g} {V p dig rs k} (hB : Lb F Ok z0 X tl R') (hp : p.c < 5) (ha : Alv F Ok X R' z0 (At G V p) dig rs) (h : stS (X.map fun x => x ++ tl) p.c dig rs k = true) :
+theorem stS_ok {G : Tile .add g} {V p dig rs k} (hB : Lb F Ok z0 X tl R') (hp : p.c < 5) (ha : Alv F Ok X R' z0 (At G V p) dig rs) (h : stS (X.map fun x => x ++ tl) p.c dig rs k = true) :
     ∃ f dig' rs', k f dig' rs' = true ∧ Alv F Ok X R' z0 (Af G V p f) dig' rs' ∧ ∃ I I', one p.c ((hdq rs).map val) I = ((hdq rs').map val, I', f) := by
   have many : ∀ {φ : List Nat → Run1} {k : Bool → List Run1 → Bool}, (∀ x ∈ X, Bd (φ x).1 ∧ Ch (φ x).2 ∧ ∃ T, At G V p ((φ x).1.map val) (txt (φ x).2 ++ R') T ∧ F.Ans x T) → stA p.c (X.map φ) k = true →
       ∃ f rs', k f rs' = true ∧ Alv F Ok X R' z0 (Af G V p f) true rs' ∧ ∃ I I', one p.c ((hdq (X.map φ)).map val) I = ((hdq rs').map val, I', f) := fun {φ k} b h => by
@@ -243,7 +243,7 @@ theorem ky8 (p : Ps) : Nat.div (ky p) 8 = p.c := by
   cases v <;> cases s <;> cases d <;> show (8 * c + _) / 8 = c <;> simp <;> omega
 
 /-- 표 E 에 적힌 길은 모두 실제로 있는 길이다 -/
-def EOk (G : Tile g) (V : View2) (E : List (Nat × Nat)) : Prop := ∀ a ∈ E, ∃ p f p', p.c < 5 ∧ a = (ekey (ky p) f, ky p') ∧ G.Clr V p f p'
+def EOk (G : Tile .add g) (V : View2) (E : List (Nat × Nat)) : Prop := ∀ a ∈ E, ∃ p f p', p.c < 5 ∧ a = (ekey (ky p) f, ky p') ∧ G.Clr V p f p'
 theorem ekey_inj {k k' f f'} (h : ekey k f = ekey k' f') : k = k' ∧ f = f' := by
   have e : ∀ k (f : Bool), ekey k f = 2 * k + f.toNat := fun k f => by cases f <;> rfl
   rw [e, e] at h
@@ -261,18 +261,18 @@ theorem look_ok {e E n k} (h : look e E n k = true) : n = true ∨ ∃ b, (e, b)
       rcases ih h with h | ⟨b, h1, h2⟩
       · exact .inl h
       · exact .inr ⟨b, List.mem_cons_of_mem _ h1, h2⟩
-theorem EOk.get {G : Tile g} {V E p f b} (h : EOk G V E) (hm : (ekey (ky p) f, b) ∈ E) : ∃ p', b = ky p' ∧ G.Clr V p f p' := by
+theorem EOk.get {G : Tile .add g} {V E p f b} (h : EOk G V E) (hm : (ekey (ky p) f, b) ∈ E) : ∃ p', b = ky p' ∧ G.Clr V p f p' := by
   obtain ⟨p1, f1, p', _, e, h2⟩ := h _ hm
   obtain ⟨e1, e2⟩ := Prod.mk.inj e
   obtain ⟨e3, rfl⟩ := ekey_inj e1
   rw [ky_inj e3]; exact ⟨p', e2, h2⟩
 
 /-- 지나온 자리들 tr 를 거쳐 지금 p 에 큐 Q 로 있다 -/
-inductive Tc (G : Tile g) (V : View2) : List TE → Ps → List Nat → Prop
+inductive Tc (G : Tile .add g) (V : View2) : List TE → Ps → List Nat → Prop
   | nil {p q} : Tc G V [] p q
   | cons {tr p q f p' q' I I'} : Tc G V tr p q → p.c < 5 → one p.c (q.map val) I = (q'.map val, I', f) → G.Clr V p f p' → Tc G V ((ky p, f, q) :: tr) p' q'
 
-theorem hdq_ne {G : Tile g} {V p f dig rs} (hB : Lb F Ok z0 X tl R') (h : Alv F Ok X R' z0 (Af G V p f) dig rs) : ∃ q z t, rs = (q, z) :: t := by
+theorem hdq_ne {G : Tile .add g} {V p f dig rs} (hB : Lb F Ok z0 X tl R') (h : Alv F Ok X R' z0 (Af G V p f) dig rs) : ∃ q z t, rs = (q, z) :: t := by
   cases dig with
   | false => obtain ⟨q, z, e, _⟩ := h; exact ⟨q, z, [], e⟩
   | true =>
@@ -282,7 +282,7 @@ theorem hdq_ne {G : Tile g} {V p f dig rs} (hB : Lb F Ok z0 X tl R') (h : Alv F 
     | cons x X => exact ⟨(φ x).1, (φ x).2, _, e⟩
 
 /-- **아는 길 따라가기** -/
-theorem kn_ok {G : Tile g} {V E br em en} (hB : Lb F Ok z0 X tl R') (hE : EOk G V E)
+theorem kn_ok {G : Tile .add g} {V E br em en} (hB : Lb F Ok z0 X tl R') (hE : EOk G V E)
     (hbr : ∀ p f dig rs, p.c < 5 → Alv F Ok X R' z0 (Af G V p f) dig rs → hdq rs ≠ [] → br (ky p) f dig rs = true → False)
     (hem : ∀ p f dig rs, p.c < 5 → Alv F Ok X R' z0 (Af G V p f) dig rs → hdq rs = [] → em dig rs = true → False)
     (hen : ∀ p dig rs tr, p.c < 5 → Alv F Ok X R' z0 (At G V p) dig rs → Tc G V tr p (hdq rs) → en (ky p) dig rs tr = true → False) :

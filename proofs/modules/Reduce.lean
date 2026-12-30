@@ -68,7 +68,7 @@ theorem Jt.srcs {p c0 neg A C} (J : Jt p c0 neg A C) {L} (hL : libOk L = true) (
     intro e; rw [e] at this; exact this rfl
 
 /-- **앞에 정해진 글자가 c 인 자리에서는 옳은 풀이가 이어질 수 없다.** 도중에 큐가 비는 경우는 가정 `hrec` 가 맡는다. -/
-theorem core {T N H L X t ps t1 t0} (B : Tabs T N H L X t ps t1 t0) (hs2 : srcOk L = true) (G : Tile g) (hok : ∀ k, Okay [.add] (fetch g k)) {k pfx o c neg A C} (J : Jt pfx c neg A C)
+theorem core {T N H L X t ps t1 t0} (B : Tabs T N H L X t ps t1 t0) (hs2 : srcOk L = true) (G : Tile .add g) (hok : ∀ k, Okay [.add] (fetch g k)) {k pfx o c neg A C} (J : Jt pfx c neg A C)
     (hF : c = [] ∨ (Fm9 pfx ∧ ∃ C', C = [200, 202, 204] ++ C')) (hr : Rea g k pfx o) (hrec : ∀ j k', 1 ≤ j → j ≤ c.length → Rea g k' (pfx ++ txt (c.take j)) o → False) : False := by
   have hL := B.lib
   let F := J.fz hL o hr.o1
@@ -87,10 +87,6 @@ theorem core {T N H L X t ps t1 t0} (B : Tabs T N H L X t ps t1 t0) (hs2 : srcOk
   · subst e
     obtain ⟨_, _, e, _⟩ := F.sg _ _ hS.hb h2
     cases e
-  have a1 : nmAt g k'.r k'.c = some 1 := by
-    obtain ⟨ch, e1, e2⟩ := hasop_fetch (by decide) a1
-    have e1 : cellAt g k'.r k'.c = some ch := e1
-    unfold nmAt; rw [e1]; simp only; rw [e2]; rfl
   obtain ⟨V, p0, s, a, ha, hst, he⟩ := G.start a1 a2
   have hc1 : p0.c = 1 := by match a, ha, hst with | 0, _, h => rw [h.2] | 1, _, h => rw [h.2] | 2, _, h => rw [h.2]
   have conv : ∀ n i T, veval wrap64 g n k 21 [] i = some T → ∃ n', G.Run V n' p0 [] i T := fun n i T h => by
@@ -170,7 +166,7 @@ theorem core {T N H L X t ps t1 t0} (B : Tabs T N H L X t ps t1 t0) (hs2 : srcOk
 theorem no_add_of {T N H L X t ps t1 t0} (B : Tabs T N H L X t ps t1 t0) (hs2 : srcOk L = true) (h : Solves wrap64 src) (h7 : hangulCount src ≤ 7) : ¬ Uses src .add := by
   intro hs
   have P := shp_of h h7 (.inl rfl) hs
-  obtain ⟨G⟩ := plus_tile P
+  obtain ⟨G⟩ := P.tile
   obtain ⟨a, ha, ⟨o0, k, w, ho, h5, h6, _, hR, hz⟩, hres⟩ := soon_pick h h7 (fun r c ch h h' => P.no_nop h h') P.okay
   obtain ⟨p, o, e1, hp⟩ := rch_prefix P.okay hR
   have e2 : p ++ (w ++ text (bl 378 66 (a / 6^66))) = hd9 ++ text (bl 444 0 a) := by

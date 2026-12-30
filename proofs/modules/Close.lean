@@ -113,7 +113,7 @@ theorem Fine2.app {l l' : List (Nat × Bool)} : ∀ {Q I s}, Fine2 (l ++ l') Q I
     exact ⟨⟨h1, h2, a⟩, b⟩
 
 /-- **표에서 다루는 되풀이 말고는 모두 모순이거나, 앞에 정해진 글자를 몇 개 읽고 빈 큐로 새로 시작한다.** -/
-theorem out_false (G : Tile g) (V) {F : Fz} {c b : List Nat} (hS : Src F c b) {p0 : Ps} (h1 : p0.c = 1) (hlive : G.Live V F p0 c) {Q} (hO : Out (G.wd V) Q p0)
+theorem out_false (G : Tile .add g) (V) {F : Fz} {c b : List Nat} (hS : Src F c b) {p0 : Ps} (h1 : p0.c = 1) (hlive : G.Live V F p0 c) {Q} (hO : Out (G.wd V) Q p0)
     (htab : ∀ u v p, Lp G V p0 p u v → (u ++ v).length ≤ 60 → Q u v p → False) (hemp : ∀ j k, 1 ≤ j → j ≤ c.length → (k.s = 1 ∨ k.s = 2) → (∀ n Y T, G.Run V n p0 [] (txt (c.take j) ++ Y) T → ∃ n', veval wrap64 g n' k 21 [] Y = some T) → False) : False := by
   have hp0 : p0.c < 5 := by rw [h1]; decide
   have len17 : ∀ z, F.Z z → 17 ≤ (c ++ z).length := fun z hz => by rw [List.length_append]; have := (hS.all z hz).2; omega
