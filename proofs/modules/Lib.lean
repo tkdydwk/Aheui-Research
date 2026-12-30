@@ -73,7 +73,7 @@ theorem sgn_rv {ns : List Int} (h : ∀ v ∈ ns, 0 < v ∧ Rv v = true) (neg) :
       · have := (h n (by simp)).2; simpa [Rv] using this
       · exact (h v (by simp [hv])).2
   · exact (h v hv).2
-theorem libOk_gd {L ns} (h : libOk L = true) (hn : ns ∈ L) (neg) : Gd Rv neg ns := by
+theorem libOk_gd {L ns} (h : libOk L = true) (hn : ns ∈ L) (neg) : Gd Rv 5 neg ns := by
   obtain ⟨h1, h2, _, h4⟩ := libOk_1 h hn; exact ⟨h1, sgn_rv h2 neg, h4 neg⟩
 
 variable {p : List Char} {c : List Nat} {neg : Bool} {A C : List Int} {L : List (List Int)}
@@ -91,7 +91,7 @@ theorem okc_text (xs : List Int) : Okc (text xs) := by
   · simp at h; subst h; decide
 
 /-- `상` 을 만나기 전에 o 를 찍었을 때, 그 뒤의 입력들 -/
-def Jt.fz (J : Jt Rv p c neg A C) (hL : libOk L = true) (o : List Char) (ho : o.length ≤ 1) : Fz where
+def Jt.fz (J : Jt Rv 5 p c neg A C) (hL : libOk L = true) (o : List Char) (ho : o.length ≤ 1) : Fz where
   Z := fun z => ∃ ns ∈ L, z = cod ns
   R := text (C ++ [-1000])
   Ans := fun z T => ∃ ns ∈ L, z = cod ns ∧ Accept (nms A C neg ns) (o ++ T)

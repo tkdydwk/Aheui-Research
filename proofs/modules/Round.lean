@@ -307,9 +307,9 @@ theorem strt_ok (hT : TabOk T N H) (hQ : TbOk T N H W tb Q p0) (hl : ∀ r, r < 
      by_cases h : z = 1
      · subst h; exact hF
      · exact .inl (hF0 z hz h)
-   exact ⟨⟨hW, by rw [hc1]; decide, hH, hH, fun z hz i hi => hi.has z (hW.self _ z hz), fun z hz i hi => hi.has z (hW.self _ z hz),
+   exact ⟨⟨⟨hW, hH, hH, fun z hz i hi => hi.has z (hW.self _ z hz), fun z hz i hi => hi.has z (hW.self _ z hz), m2⟩, by rw [hc1]; decide,
       fun i hi => by rw [hc1] at hi; exact hi.has 1 (hW.self _ 1 (by decide)),
-      m1, m2⟩, .nil, .inl hv, ho, rfl, rfl, rfl, trivial, by simp⟩
+      m1⟩, .nil, .inl hv, ho, rfl, rfl, rfl, trivial, by simp⟩
   match a, ha, hs with
   | 0, _, ⟨e1, e2⟩ =>
     refine goS_ok hT hQ hl hN q (p := p0) (first := true) (o := (false, s, true)) (mk (stF s 0) _ ?_ ?_ (by rw [e2]) (by rw [hc1, e1]; rfl)) h2 (by simp; omega) (by rw [e2]; exact h4)

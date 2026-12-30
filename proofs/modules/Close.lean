@@ -207,12 +207,7 @@ theorem out_false (G : Tile .add g) (V) {F : Fz} {c b : List Nat} (hS : Src F c 
     · have hall := ct (cs := u ++ v) (p := p) (by rw [fl_app]; exact hp1.app hp2) hf hl hc
       rw [fl_app] at hall
       obtain ⟨p', c1, c2⟩ := hall.split
-      have hpp : p = p' := by
-        have ue : ∀ {l p q q'}, (G.wd V).Path p l q → G.CT V p l q' → q = q' := by
-          intro l p q q' a; induction a with
-          | nil => intro b; cases b; rfl
-          | cons hm _ ih => intro b; cases b with | cons c d => have := c.1; rw [hm] at this; cases this; exact ih d
-        exact ue hp1 c1
+      have hpp := path_ct hp1 c1
       subst hpp
       have hl' : u.length ≤ 60 := by simp at hl; omega
       have hc' : u.count 1 ≤ 17 := by rw [List.count_append] at hc; omega

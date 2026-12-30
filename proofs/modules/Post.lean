@@ -11,15 +11,6 @@ noncomputable section
 
 variable {T : List (List Nat)} {N H : List Nat} {W : Wd}
 
-/-- 배치 W 가 적어 둔 것과 맞는다 -/
-structure Sv (T : List (List Nat)) (N H : List Nat) (W : Wd) (XA XB : List Nat) (F : Nat) : Prop where
-  ok : W.Ok
-  la : XA.length = 5
-  lb : XB.length = 5
-  xa : ∀ z, z < 5 → ∀ i, Rix T N H (W.J false z) i → (nth 0 XA z).testBit i = true
-  xb : ∀ z, z < 5 → ∀ i, Rix T N H (W.J true z) i → (nth 0 XB z).testBit i = true
-  f : ∀ z, z < 5 → Fok (W.ty z) (fld F z)
-
 theorem cutA_eq {N m} : ∀ {l : List Nat} {j k}, (List.rec (motive := fun _ => Nat → (List Nat → Bool) → Bool) (fun _ k => k []) (fun x _ ih y k => bif' (Nat.testBit m y) (frc (cut2 N m y x) fun x => bif' (emp x) true (ih (Nat.succ y) fun t => k (x :: t))) (ih (Nat.succ y) fun t => k (x :: t))) l j k : Bool) = true →
     (∀ z, z < l.length → m.testBit (j + z) = true → emp (cut2 N m (j + z) (nth 0 l z)) = false) →
     ∃ l', k l' = true ∧ l'.length = l.length ∧ ∀ z, z < l.length → nth 0 l' z = if m.testBit (j + z) = true then cut2 N m (j + z) (nth 0 l z) else nth 0 l z := by
@@ -145,10 +136,10 @@ theorem brn_ok (hT : TabOk T N H) (hl : ∀ r, r < 20 → (nth [] T r).length = 
     rw [hy] at hm
     have hm : W.at' y o.1 o.2.1 d = p' := Option.some.inj hm
     have hC : Cs T N H W XA XB (nth 0 (Bool.rec XA XB o.1 : List Nat) p.c) (Nat.shiftLeft 1 p.c) F o.1 p.c :=
-      ⟨h.ok, hp, h.la, h.lb, h.xa, h.xb, fun j hj => by
+      ⟨h, hp, fun j hj => by
         cases e : o.1 with
         | false => rw [e] at hj; exact h.xa _ hp j hj
-        | true => rw [e] at hj; exact h.xb _ hp j hj, fun z _ hm => by rw [one_bit] at hm; rw [of_decide_eq_true hm], h.f⟩
+        | true => rw [e] at hj; exact h.xb _ hp j hj, fun z _ hm => by rw [one_bit] at hm; rw [of_decide_eq_true hm]⟩
     have er : Nat.add (Nat.add (Bool.rec (motive := fun _ => Nat) 0 10 o.2.1) (Bool.rec (motive := fun _ => Nat) 0 5 d)) p.c = 10 * o.2.1.toNat + 5 * d.toNat + p.c := by cases o.2.1 <;> cases d <;> rfl
     unfold brm at hk
     rw [er] at hk

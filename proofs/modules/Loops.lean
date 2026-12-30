@@ -46,19 +46,6 @@ theorem lopL_ok : ∀ {L F F1 G Q}, lopL (L.map Prod.fst) F = some F1 → Sq L (
         exact ⟨G5, I5, by unfold runL; rw [e2]; simp only [if_true]; exact e3⟩
 
 variable {g : List (List Char)}
-theorem rep_loop {G : Tile .add g} {V p n Q I T L} (hp : p.c < 5) (h0 : L ≠ []) (hc : G.CT V p L p) (P : List Int → Prop) (hQ : P Q) (hs : ∀ Q I, P Q → ∃ Q' I', runL L Q I = some (Q', I') ∧ P Q') (hr : G.Run V n p Q I T) : False := by
-  refine G.loop V hp (fun m => ?_) hr
-  have key : ∀ m Q I, P Q → ∃ s, runL (Rp m L) Q I = some s := by
-    intro m; induction m with
-    | zero => intro Q I _; exact ⟨_, rfl⟩
-    | succ m ih =>
-      intro Q I h
-      obtain ⟨Q', I', h1, h2⟩ := hs Q I h
-      obtain ⟨s, h3⟩ := ih Q' I' h2
-      exact ⟨s, by rw [Rp_succ, runL_app, h1]; exact h3⟩
-  obtain ⟨s, h⟩ := key m Q I hQ
-  exact ⟨_, s, Rp_len h0 m, hc.rep m, h⟩
-
 theorem loc_ok {G : Tile .add g} {V p n I T L} {q' q : List Nat} {m : Nat} (hp : p.c < 5) (h0 : L ≠ []) (hc : G.CT V p L p) (hs : Sq L (q'.map val) (q.map val)) (h : loc (L.map Prod.fst) q' m = true) (hr : G.Run V n p (q.map val) I T) : False := by
   unfold loc at h; rw [Bool.and_eq_true] at h
   have hm := Nat.le_of_ble_eq_true h.1
@@ -162,12 +149,8 @@ theorem lps_ok {G : Tile .add g} {V p n I T} {q : List Nat} (hp : p.c < 5) (hr :
           · rw [b2, e]; exact .inl e
           · obtain ⟨s1, s2⟩ := fl_shift e2 (b2 ▸ e1 : q1.length ≤ q.length)
             exact .inr ⟨by omega, by rw [s1]; exact e2⟩
-        refine G.loop V hp (fun m => ?_) hr
-        obtain ⟨r1, _⟩ := hst2.rep m
-        obtain ⟨s, hs2⟩ := runL_noB (l := Rp m v) (Q := q.map val) (I := I) (by
-          rw [List.length_map, r1, hfl]; exact fun x hx => b3 x (mem_Rp hx))
-        rw [List.length_map, r1, hfl] at hs2
-        exact ⟨_, s, Rp_len (by simp) m, hc1.rep m, hs2⟩
+        refine G.steady_false V hp (v := v) (fun e => by rw [e] at hv; cases hv) (by rw [List.length_map, hfl]; exact hc1) (by rw [List.length_map]; exact hst2) hr fun m hm => runL_noB fun x hx => ?_
+        have := hm x hx; rw [List.length_map, hfl] at this; exact b3 x this
       · rw [Bool.and_eq_true] at h
         have hrd := hd1 (not_t h.1)
         have eq := eqL_ok h.2

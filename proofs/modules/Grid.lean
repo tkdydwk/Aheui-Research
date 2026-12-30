@@ -23,7 +23,6 @@ def Grid.ln (G : Grid g m) (e : Nat) : Rail := G.wd.J (G.o e).1 (cellOf e)
 def Grid.world (G : Grid g m) : World := ⟨fun e => (G.ln e).face (G.o e).2.1 (G.o e).2.2 (cellOf e), fun e x => (G.wd.ty x).bn (G.o e).1⟩
 
 theorem Grid.wok (G : Grid g m) : G.wd.Ok := G.T.wd_ok _
-theorem used_firm {c} (h : c < 5) (hm : m.testBit c = true) : Used m c := .inl ⟨h, hm⟩
 theorem used_cell {e} (h : Used m e) : cellOf e < 5 := by
   unfold cellOf; split
   · decide

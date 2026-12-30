@@ -41,6 +41,11 @@ inductive Tile.CT (G : Tile .add g) (V : View2) : Ps → List (Nat × Bool) → 
   | nil {p} : CT G V p [] p
   | cons {p p' q f l} : G.Clr V p f p' → CT G V p' l q → CT G V p ((p.c, f) :: l) q
 
+/-- 두 길의 끝은 같다 -/
+theorem path_ct {G : Tile .add g} {V p l q} (h : (G.wd V).Path p l q) : ∀ {q'}, G.CT V p l q' → q = q' := by
+  induction h with
+  | nil => intro q' h; cases h; rfl
+  | cons h1 _ ih => intro q' h; cases h with | cons a b => have := a.1; rw [h1] at this; cases this; exact ih b
 theorem Wd.Path.app {W : Wd} {p l q l' r} (h : W.Path p l q) (h' : W.Path q l' r) : W.Path p (l ++ l') r := by
   induction h with | nil => exact h' | cons a _ ih => exact .cons a (ih h')
 theorem Tile.CT.app {G : Tile .add g} {V p l q l' r} (h : G.CT V p l q) (h' : G.CT V q l' r) : G.CT V p (l ++ l') r := by

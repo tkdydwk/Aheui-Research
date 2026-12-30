@@ -14,41 +14,29 @@ def cov (f : Nat → Nat → Bool) : List (Nat × Nat) → List Row1 → List Ro
     if fst2 u w A then cov f l A.tail B
     else if fst2 u w B then cov f l A B.tail
     else f u w && cov f l A B
+theorem fst2_ok {α : Type} {u w} : ∀ {l : List (Nat × Nat × α)}, fst2 u w l = true → ∃ a, l = (u, w, a) :: l.tail
+  | (u', w', a) :: _, h => by
+    simp only [fst2, Bool.and_eq_true] at h
+    exact ⟨a, by rw [Nat.eq_of_beq_eq_true h.1, Nat.eq_of_beq_eq_true h.2]; rfl⟩
 theorem cov_ok {f : Nat → Nat → Bool} {P1 : Row1 → Prop} {P2 : Row2 → Prop} : ∀ {l A B}, cov f l A B = true → (∀ r ∈ A, P1 r) → (∀ r ∈ B, P2 r) → ∀ u w, (u, w) ∈ l → (∃ cr, P1 (u, w, cr)) ∨ (∃ cr, P2 (u, w, cr)) ∨ f u w = true := by
   intro l; induction l with
   | nil => intro A B _ _ _ u w h; cases h
   | cons x l ih =>
     intro A B h hA hB u w hm
     obtain ⟨u0, w0⟩ := x
+    have tA : ∀ r ∈ A.tail, P1 r := fun r hr => hA r (List.mem_of_mem_tail hr)
+    have tB : ∀ r ∈ B.tail, P2 r := fun r hr => hB r (List.mem_of_mem_tail hr)
     unfold cov at h
     split at h
     · rename_i h1
-      cases A with
-      | nil => cases h1
-      | cons r A =>
-        obtain ⟨u', w', cr⟩ := r
-        have h1 : (Nat.beq w' w0 && Nat.beq u' u0) = true := h1
-        simp only [Bool.and_eq_true] at h1
-        rcases List.mem_cons.1 hm with e | hm
-        · cases e
-          have := hA _ (List.mem_cons_self ..)
-          rw [Nat.eq_of_beq_eq_true h1.1, Nat.eq_of_beq_eq_true h1.2] at this
-          exact .inl ⟨cr, this⟩
-        · exact ih h (fun r hr => hA r (List.mem_cons_of_mem _ hr)) hB u w hm
+      rcases List.mem_cons.1 hm with e | hm
+      · cases e; obtain ⟨cr, e⟩ := fst2_ok h1; exact .inl ⟨cr, hA _ (by rw [e]; exact List.mem_cons_self ..)⟩
+      · exact ih h tA hB u w hm
     · split at h
       · rename_i h1
-        cases B with
-        | nil => cases h1
-        | cons r B =>
-          obtain ⟨u', w', cr⟩ := r
-          have h1 : (Nat.beq w' w0 && Nat.beq u' u0) = true := h1
-          simp only [Bool.and_eq_true] at h1
-          rcases List.mem_cons.1 hm with e | hm
-          · cases e
-            have := hB _ (List.mem_cons_self ..)
-            rw [Nat.eq_of_beq_eq_true h1.1, Nat.eq_of_beq_eq_true h1.2] at this
-            exact .inr (.inl ⟨cr, this⟩)
-          · exact ih h hA (fun r hr => hB r (List.mem_cons_of_mem _ hr)) u w hm
+        rcases List.mem_cons.1 hm with e | hm
+        · cases e; obtain ⟨cr, e⟩ := fst2_ok h1; exact .inr (.inl ⟨cr, hB _ (by rw [e]; exact List.mem_cons_self ..)⟩)
+        · exact ih h hA tB u w hm
       · rw [Bool.and_eq_true] at h
         rcases List.mem_cons.1 hm with e | hm
         · cases e; exact .inr (.inr h.1)

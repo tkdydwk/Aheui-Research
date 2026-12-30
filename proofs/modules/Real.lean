@@ -5,16 +5,6 @@ import View
 namespace Aheui
 variable {g : List (List Char)} {w : Int → Int}
 
-theorem vstep' {n k s l i T f s' l' i'} (h : veval w g n k s l i = some T) (e : vexec w (fetch g k) s l i = .ok f [] s' l' i') :
-    ∃ m, m + 1 ≤ n ∧ veval w g m (next g k f) s' l' i' = some T := by
-  cases n with
-  | zero => cases h
-  | succ n =>
-    simp only [veval, e] at h
-    cases e1 : veval w g n (next g k f) s' l' i' with
-    | none => rw [e1] at h; cases h
-    | some T' => rw [e1] at h; exact ⟨n, Nat.le_refl _, by rw [e1]; exact h⟩
-
 /-- 큐와 입력이 무엇이든, k 에서 끝까지 가는 실행은 그대로 k' 를 지난다 -/
 def To (w : Int → Int) (g : List (List Char)) (k k' : Ctl) : Prop :=
   ∀ n l i T, veval w g n k 21 l i = some T → ∃ n', n' ≤ n ∧ veval w g n' k' 21 l i = some T
@@ -25,13 +15,7 @@ theorem To.trans {k k' k''} (h : To w g k k') (h' : To w g k' k'') : To w g k k'
   obtain ⟨b, b1, b2⟩ := h' a l i T a2
   exact ⟨b, Nat.le_trans b1 a1, b2⟩
 theorem to_step {k} (h : ∀ l i, vexec w (fetch g k) 21 l i = .ok true [] 21 l i) : To w g k (next g k true) := fun n l i T e => by
-  cases n with
-  | zero => cases e
-  | succ n =>
-    simp only [veval, h] at e
-    cases e2 : veval w g n (next g k true) 21 l i with
-    | none => rw [e2] at e; cases e
-    | some T' => rw [e2] at e; exact ⟨n, Nat.le_succ n, by rw [e2]; exact e⟩
+  obtain ⟨m, h1, h2⟩ := vstep' e (h l i); exact ⟨m, by omega, h2⟩
 theorem land_to {k k'} (h : Land g k k') : To w g k k' := by
   induction h with
   | here _ => exact .rfl'
@@ -44,11 +28,8 @@ theorem veval_land {s l i} : ∀ {n k T}, veval w g n k s l i = some T → ∃ k
   | succ n ih =>
     intro k T h
     by_cases hb : Blank g k
-    · have h2 := h
-      simp only [veval, blank_fetch hb, vexec] at h2
-      cases e : veval w g n (next g k true) s l i with
-      | none => rw [e] at h2; cases h2
-      | some T' => obtain ⟨k', h⟩ := ih e; exact ⟨k', .more hb h⟩
+    · obtain ⟨_, h2, _⟩ := veval_ok (f := true) (o := []) (s' := s) (l' := l) (i' := i) (by rw [blank_fetch hb]; rfl) h
+      obtain ⟨k', h⟩ := ih h2; exact ⟨k', .more hb h⟩
     · exact ⟨k, .here hb⟩
 
 theorem land_hg {k k'} (h : Land g k k') : Hg g k'.r k'.c := by

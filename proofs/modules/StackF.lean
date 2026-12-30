@@ -8,87 +8,49 @@ theorem drop_min (S : List Int) (j : Nat) : S.drop (min j S.length) = S.drop j :
   · rw [Nat.min_eq_left h]
   · rw [Nat.min_eq_right (by omega), List.drop_length, List.drop_of_length_le (by omega)]
 
+/-- 꺼낸 자리에는 많아야 둘을 얹는다 -/
+theorem act_one {w o s p f} (h : act w o s p = .one f) (a) : (f a).2.2.2.length ≤ 2 := by
+  cases o <;> simp only [act, binFun] at h <;> first | (cases h; done) | (cases h; simp; done) | (cases h; simp only; split <;> simp) | (split at h <;> cases h)
+theorem act_two {w o s p f} (h : act w o s p = .two f) {a b u} (e : f a b = some u) : u.length ≤ 2 := by
+  have one : ∀ {z : Option Int}, z.map ([·]) = some u → u.length ≤ 2 := fun {z} h => by cases z <;> cases h; simp
+  cases o <;> simp only [act, binFun] at h <;> first | (cases h; done) | (cases h; first | exact one e | (cases e; simp)) | (split at h <;> cases h)
+
 theorem touch_step {w q u r i o c'} (ht : tch w g q u = true) (h : sstep w g ⟨q, u ++ r, i⟩ = .ok o c') :
     c'.i = i ∧ fetch g q.k ≠ .nop ∧ (∃ u' d, u'.length ≤ 2 ∧ c'.l = u' ++ r.drop d) ∧ (u.length ≤ 1 ∨ (o = [] ∧ c'.l = [])) := by
-  have hk := kind h
   have hn : fetch g q.k ≠ .nop := by
     intro e; unfold tch at ht; rw [e] at ht; simp [act, touch] at ht
-  have hu : u.length ≤ 1 ∨ (o = [] ∧ c'.l = []) := by
-    unfold tch at ht
-    simp only [sstep] at h
-    cases ha : act w (fetch g q.k) q.s q.p with
-    | halt => rw [ha] at h; cases h
-    | rd f => rw [ha] at ht; simp [touch] at ht
-    | free p v => rw [ha] at ht; simp [touch] at ht
-    | reset s => rw [ha] at h; cases h; exact .inr ⟨rfl, rfl⟩
-    | one f => rw [ha] at ht; cases u with
-      | nil => simp
-      | cons a u => simp [touch] at ht
-    | two f => rw [ha] at ht; rcases u with _ | ⟨a, _ | ⟨b, u⟩⟩
-               · simp
-               · simp
-               · simp [touch] at ht
-  have hr : ∀ f, act w (fetch g q.k) q.s q.p ≠ .rd f := by
-    intro f e; unfold tch at ht; rw [e] at ht; simp [touch] at ht
-  refine ⟨?_, hn, ?_, hu⟩
-  · simp only [sstep] at h
-    cases ha : act w (fetch g q.k) q.s q.p with
-    | rd f => exact absurd ha (hr f)
-    | halt => rw [ha] at h; cases h
-    | free p v => rw [ha] at h; cases h; rfl
-    | reset s => rw [ha] at h; cases h; rfl
-    | one f => rw [ha] at h; simp only at h; split at h <;> cases h <;> rfl
-    | two f =>
-      rw [ha] at h; simp only at h; split at h
-      · split at h
-        · cases h
-        · cases h; rfl
-      · cases h; rfl
-  · rcases hu with hu | ⟨_, hu⟩
-    · cases hk with
-      | fail e1 _ _ _ _ => exact ⟨u, 0, by omega, by simpa using e1⟩
-      | reset e1 _ _ _ => exact ⟨[], r.length, by simp, by simp [e1]⟩
-      | read f v hf e1 e2 e3 e4 e5 =>
-        exfalso
-        simp only [sstep] at h
-        cases ha : act w (fetch g q.k) q.s q.p with
-        | rd f => exact hr f ha
-        | halt => rw [ha] at h; cases h
-        | free p v => unfold tch at ht; rw [ha] at ht; simp [touch] at ht
-        | reset s => rw [ha] at h; cases h; simp at e3
-        | one f' =>
-          have ue : u = [] := by unfold tch at ht; rw [ha] at ht; cases u with
-            | nil => rfl
-            | cons a u => simp [touch] at ht
-          subst ue
-          have q1 := e5 [] i c'.i e1
-          simp only [sstep, ha] at q1
-          have q2 := congrArg (fun r => match r with | SR.ok _ c => c.l.length | _ => 0) q1
-          simp at q2
-        | two f' =>
-          have q1 := e5 [] i c'.i e1
-          simp only [sstep, ha] at q1
-          have q2 := congrArg (fun r => match r with | SR.ok _ c => c.l.length | _ => 0) q1
-          simp at q2
-      | top v v' l e1 e2 _ _ h3 =>
-        simp only at e1
-        have hv : v.length ≤ 2 ∧ v'.length ≤ 2 := by
-          rcases h3 with ⟨a, b⟩ | ⟨_, ⟨a, x, b⟩ | ⟨y, a, b | ⟨x, b⟩ | ⟨x, z, b⟩⟩ | ⟨y, y', a, ⟨x, b⟩ | ⟨x, z, b⟩⟩⟩ <;> simp [a, b]
-        by_cases hle : u.length ≤ v.length
-        · refine ⟨v', v.length - u.length, hv.2, ?_⟩
-          rw [e2]
-          have := congrArg (List.drop v.length) e1
-          rw [List.drop_left, List.drop_append, List.drop_of_length_le hle] at this
-          rw [← this]; simp
-        · -- |v| = 0, |u| = 1
-          have v0 : v = [] := List.length_eq_zero_iff.1 (by omega)
-          subst v0
-          rcases h3 with ⟨_, b⟩ | ⟨_, ⟨_, x, b⟩ | ⟨y, a, _⟩ | ⟨y, y', a, _⟩⟩
-          · exact ⟨u, 0, by omega, by rw [e2, b]; simpa using e1.symm⟩
-          · refine ⟨x :: u, 0, by simp; omega, by rw [e2, b]; simpa using e1.symm⟩
-          · cases a
-          · cases a
-    · exact ⟨[], r.length, by simp, by simp [hu]⟩
+  unfold tch at ht
+  simp only [sstep] at h
+  cases ha : act w (fetch g q.k) q.s q.p with
+  | halt => rw [ha] at h; cases h
+  | rd f => rw [ha] at ht; simp [touch] at ht
+  | free p v => rw [ha] at ht; simp [touch] at ht
+  | reset s => rw [ha] at h; cases h; exact ⟨rfl, hn, ⟨[], r.length, by simp, by simp⟩, .inr ⟨rfl, rfl⟩⟩
+  | one f =>
+    rw [ha] at ht h
+    cases u with
+    | cons a u => simp [touch] at ht
+    | nil => cases r with
+      | nil => cases h; exact ⟨rfl, hn, ⟨[], 0, by simp, rfl⟩, .inl (by simp)⟩
+      | cons a r => cases h; exact ⟨rfl, hn, ⟨_, 1, act_one ha a, rfl⟩, .inl (by simp)⟩
+  | two f =>
+    rw [ha] at ht h
+    have go : ∀ {l d}, (match l with | a :: b :: l => (match f a b with | none => SR.stuck | some u => .ok [] ⟨q.go g true q.s q.p, u ++ l, i⟩) | l => .ok [] ⟨q.go g false q.s q.p, l, i⟩) = SR.ok o c' →
+        (∀ a b l', l = a :: b :: l' → l' = r.drop d) → c'.i = i ∧ ∃ u' d, u'.length ≤ 2 ∧ c'.l = u' ++ r.drop d := by
+      intro l d h h1
+      rcases l with _ | ⟨a, _ | ⟨b, l⟩⟩
+      · cases h; exact ⟨rfl, [], r.length, by simp, by simp⟩
+      · cases h; exact ⟨rfl, [a], r.length, by simp, by simp⟩
+      · simp only at h
+        cases e : f a b with
+        | none => rw [e] at h; cases h
+        | some v => rw [e] at h; cases h; exact ⟨rfl, v, d, act_two ha e, by rw [h1 a b l rfl]⟩
+    rcases u with _ | ⟨a, _ | ⟨b, u⟩⟩
+    · obtain ⟨h1, h2⟩ := go (l := r) (d := 2) h (fun a b l' e => by rw [e]; rfl)
+      exact ⟨h1, hn, h2, .inl (by simp)⟩
+    · obtain ⟨h1, h2⟩ := go (l := a :: r) (d := 1) h (fun a' b l' e => by rw [(List.cons.inj e).2]; rfl)
+      exact ⟨h1, hn, h2, .inl (by simp)⟩
+    · simp [touch] at ht
 
 /-! ### 높이 -/
 
@@ -113,35 +75,24 @@ theorem height {t G L} (ho : ∀ k, OneStack t (fetch g k)) (hG : Card (fun a : 
     rw [Nat.mul_add]; omega
   | succ n ih =>
     intro c o c' N T I hL H hi h e
-    have h' := h
-    simp only [run] at h
-    cases e1 : sstep wrap64 g c with
-    | halt => rw [e1] at h; cases h
-    | stuck => rw [e1] at h; cases h
-    | ok o1 c1 =>
-      rw [e1] at h; simp only at h
-      cases e2 : run wrap64 g n c1 with
-      | none => rw [e2] at h; cases h
-      | some x =>
-        obtain ⟨o2, c2⟩ := x
-        rw [e2] at h; simp at h; obtain ⟨_, b⟩ := h; subst b
-        have I1 := I.step ho e1
-        have sfull : seval wrap64 g (n+1+N) c = some (o ++ T) := by rw [seval_run h', e]; rfl
-        have hc := H.len (fun L hn hp => hG.len L hn hp) sfull
-        have s1 := suf_run (n := 1) (c := c) (c' := c1) (o := o1) (w := wrap64) (g := g) (by simp [run, e1])
-        have s2 := suf_run e2
-        refine ih c1 o2 c2 N T I1 (Nat.le_trans s1.length_le hL) ?_ hi e2 e
-        rcases H.step (by omega) (kind e1) (mh_of ho I e1) with H1 | ⟨v, r, e3, hr, e4⟩
-        · obtain ⟨ms, ys, rest, a1, a2, a3, a4⟩ := H1
-          refine ⟨ms, ys, rest, a1, Nat.le_trans a2 ?_, a3, a4⟩
-          exact Nat.add_le_add_left (Nat.mul_le_mul_left _ (by have := s1.length_le; omega)) _
-        · refine .base ?_
-          have hne : c.i ≠ [] := by
-            intro e0; rw [e0] at s1; rw [List.suffix_nil.1 s1] at s2; exact hi (List.suffix_nil.1 s2)
-          have hlt := (read_spec hr e4).2.1 hne
-          rw [e3, List.length_cons]
-          have h2 : (G+1) * (L - c.i.length + 1) ≤ (G+1) * (L - c1.i.length) := Nat.mul_le_mul_left _ (by omega)
-          rw [Nat.mul_add] at h2; omega
+    obtain ⟨o1, c1, o2, e1, e2, _⟩ := run_inv h
+    have I1 := I.step ho e1
+    have sfull : seval wrap64 g (n+1+N) c = some (o ++ T) := by rw [seval_run h, e]; rfl
+    have hc := H.len (fun L hn hp => hG.len L hn hp) sfull
+    have s1 := suf_run (n := 1) (c := c) (c' := c1) (o := o1) (w := wrap64) (g := g) (by simp [run, e1])
+    have s2 := suf_run e2
+    refine ih c1 o2 c' N T I1 (Nat.le_trans s1.length_le hL) ?_ hi e2 e
+    rcases H.step (by omega) (kind e1) (mh_of ho I e1) with H1 | ⟨v, r, e3, hr, e4⟩
+    · obtain ⟨ms, ys, rest, a1, a2, a3, a4⟩ := H1
+      refine ⟨ms, ys, rest, a1, Nat.le_trans a2 ?_, a3, a4⟩
+      exact Nat.add_le_add_left (Nat.mul_le_mul_left _ (by have := s1.length_le; omega)) _
+    · refine .base ?_
+      have hne : c.i ≠ [] := by
+        intro e0; rw [e0] at s1; rw [List.suffix_nil.1 s1] at s2; exact hi (List.suffix_nil.1 s2)
+      have hlt := (read_spec hr e4).2.1 hne
+      rw [e3, List.length_cons]
+      have h2 : (G+1) * (L - c.i.length + 1) ≤ (G+1) * (L - c1.i.length) := Nat.mul_le_mul_left _ (by omega)
+      rw [Nat.mul_add] at h2; omega
 
 /-! ### 앞뒤로 나누기 -/
 
@@ -169,54 +120,31 @@ theorem split2 {t : Nat} (ho : ∀ k, OneStack t (fetch g k)) (C : Cfg) (IC : SI
     cases N1 with
     | zero => simp [seval] at h3
     | succ N1 =>
-    simp only [seval] at h3
-    cases e : sstep wrap64 g ⟨q1, u1 ++ S.drop j, i1⟩ with
-    | stuck => rw [e] at h3; cases h3
-    | halt =>
-      rw [e] at h3; cases h3
-      rcases hi1 with ⟨x', _, e1⟩ | hi1
+    rcases seval_inv h3 with ⟨e, rfl⟩ | ⟨o3, c3, T3, e, e4, rfl⟩
+    · rcases hi1 with ⟨x', _, e1⟩ | hi1
       · have := good _ _ _ x' hrun e1
         rw [TT] at hT; simp at hT this; omega
-      · have hh : act wrap64 (fetch g q1.k) q1.s q1.p = .halt := by
-          simp only [sstep] at e
-          split at e
-          · assumption
-          · split at e <;> cases e
-          · cases e
-          · cases e
-          · split at e <;> cases e
-          · split at e
-            · split at e <;> cases e
-            · cases e
+      · have hh : act wrap64 (fetch g q1.k) q1.s q1.p = .halt := sstep_halt.1 e
         have hn : fetch g q1.k ≠ .nop := by intro e0; rw [e0] at hh; simp [act] at hh
         refine ⟨q, u, x, o, A, n1, j, n, hr, hxm, hu, hk, h1, q1, [], S.length, i1, 1, [], .inl ⟨hn, I1.ks⟩, by simp, Nat.le_refl _, hi1, ?_, ?_, TT⟩
         · exact ⟨I1.ks, I1.s, I1.p, by simp, I1.i⟩
         · simp [seval, sstep, hh]
-    | ok o3 c3 =>
-      rw [e] at h3; simp only at h3
-      cases e4 : seval wrap64 g N1 c3 with
-      | none => rw [e4] at h3; cases h3
-      | some T3 =>
-        rw [e4] at h3; simp at h3
-        obtain ⟨t1, t2, ⟨u', d, t3, t4⟩, t5⟩ := touch_step h5 e
-        have hak := ak_of I1 e t2
-        have run3 : run wrap64 g (n + m + 1) C = some (o ++ A ++ o3, c3) := by
-          have := run_add hrun (run_succ (n := 0) e rfl); simpa using this
-        obtain ⟨q3, l3, i3⟩ := c3
-        simp only at t1 t4 hak
-        subst t1
-        rcases hi1 with ⟨x', s', e1⟩ | hi1
-        · subst e1
-          rw [List.drop_drop, ← drop_min] at t4
-          subst t4
-          exact ih N1 (by omega) _ q3 u' _ x' _ T3 run3 (hx.suf s') (s'.trans hxm) t3 (.inr hak) (Nat.min_le_right _ _) e4 (by rw [TT, ← h3]; simp)
-        · rcases t5 with t5 | ⟨t5, t6⟩
-          · refine ⟨q, u, x, o, A, n1, j, n, hr, hxm, hu, hk, h1, q1, u1, j, _, N1+1, T2, .inl ⟨t2, I1.ks⟩, by omega, hj, hi1, I1, ?_, TT⟩
-            simp only [seval, e, e4]; simpa using h3
-          · subst t5; subst t6
-            have I3 := IC.run ho run3
-            refine ⟨q, u, x, o, A, n1, j, n, hr, hxm, hu, hk, h1, q3, [], S.length, _, N1, T2, .inr hak, by simp, Nat.le_refl _, hi1, ?_, ?_, TT⟩
-            · simpa using I3
-            · simp at h3; simpa [h3] using e4
+    · obtain ⟨t1, t2, ⟨u', d, t3, t4⟩, t5⟩ := touch_step h5 e
+      have hak := ak_of I1 e t2
+      have run3 : run wrap64 g (n + m + 1) C = some (o ++ A ++ o3, c3) := by
+        have := run_add hrun (run_succ (n := 0) e rfl); simpa using this
+      obtain ⟨q3, l3, i3⟩ := c3
+      simp only at t1 t4 hak
+      subst t1
+      rcases hi1 with ⟨x', s', e1⟩ | hi1
+      · subst e1
+        rw [List.drop_drop, ← drop_min] at t4
+        subst t4
+        exact ih N1 (by omega) _ q3 u' _ x' _ T3 run3 (hx.suf s') (s'.trans hxm) t3 (.inr hak) (Nat.min_le_right _ _) e4 (by rw [TT]; simp)
+      · rcases t5 with t5 | ⟨t5, t6⟩
+        · exact ⟨q, u, x, o, A, n1, j, n, hr, hxm, hu, hk, h1, q1, u1, j, _, N1+1, _, .inl ⟨t2, I1.ks⟩, by omega, hj, hi1, I1, h3, TT⟩
+        · subst t5; subst t6
+          have I3 := IC.run ho run3
+          exact ⟨q, u, x, o, A, n1, j, n, hr, hxm, hu, hk, h1, q3, [], S.length, _, N1, _, .inr hak, by simp, Nat.le_refl _, hi1, by simpa using I3, by simpa using e4, by simpa using TT⟩
 
 end Aheui

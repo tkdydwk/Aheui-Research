@@ -201,7 +201,7 @@ theorem inp0_code (i : Nat) : (inp0 i).code = rdc i := by
     · rw [if_neg h2]
       have : Nat.beq (Nat.mod i 4) 1 = false := by cases e : Nat.beq (Nat.mod i 4) 1 with | false => rfl | true => exact absurd (beq_iff.1 e) h2
       rw [this]; rfl
-theorem inp0_small {i : Nat} (h : i ≤ 20) : (inp0 i).Small := by
+theorem inp0_small {i : Nat} (h : i ≤ 24) : (inp0 i).Small := by
   unfold inp0
   split
   · constructor <;> decide
@@ -294,8 +294,8 @@ theorem pair_ok {k : Kont} {r : List Elt} {Q n m rd ep a} (hs : ∀ x ∈ a :: a
     congr 2
     rw [show Nat.sub (j+3) 2 + k = (j + k) + 1 by show j + 1 + k = _; omega]
 
-theorem oper0 {k : Kont} {q Q n m rd ep a} (h : Enc q Q n m a) (hq : q = [] → 0 = 1) (hr : rd ≤ 20) (e : oper k Q n m rd ep 0 = true) :
-    aop inp0 0 q rd = none ∨ ∃ q' rd' f, aop inp0 0 q rd = some (q', rd', f) ∧ rd' ≤ 20 ∧ q' ≠ [] ∧ (Bad q' ∨ Cont k 0 Q m ep a q' rd' f) := by
+theorem oper0 {k : Kont} {q Q n m rd ep a} (h : Enc q Q n m a) (hq : q = [] → 0 = 1) (hr : rd ≤ 24) (e : oper k Q n m rd ep 0 = true) :
+    aop inp0 0 q rd = none ∨ ∃ q' rd' f, aop inp0 0 q rd = some (q', rd', f) ∧ rd' ≤ 24 ∧ q' ≠ [] ∧ (Bad q' ∨ Cont k 0 Q m ep a q' rd' f) := by
   obtain ⟨hQ, hn, hs, hl, hp⟩ := h
   cases q with
   | nil => exact absurd (hq rfl) (by decide)
@@ -319,7 +319,7 @@ theorem oper0 {k : Kont} {q Q n m rd ep a} (h : Enc q Q n m a) (hq : q = [] → 
       have go : ∀ f, aop inp0 0 (x :: y :: u) rd = some (y :: u, rd, f) → (∀ σ v rd, v ≠ [] → (∀ i, x = .fr i → v.head? = some (.fr i)) → aop σ 0 (x :: v) rd = some (v, rd, f)) →
           (∀ i, x = .fr i → y = .fr i) →
           (bif' (Nat.ble 2 m) (post k (pack (y :: u)) (Nat.pred n) (Nat.pred m) rd ep f) (fresh k (pack (y :: u)) (Nat.pred n) rd ep f)) = true →
-          ∃ q' rd' f, aop inp0 0 (x :: y :: u) rd = some (q', rd', f) ∧ rd' ≤ 20 ∧ q' ≠ [] ∧ (Bad q' ∨ Cont k 0 Q m ep a q' rd' f) := by
+          ∃ q' rd' f, aop inp0 0 (x :: y :: u) rd = some (q', rd', f) ∧ rd' ≤ 24 ∧ q' ≠ [] ∧ (Bad q' ∨ Cont k 0 Q m ep a q' rd' f) := by
         intro f hf hlift hfr e
         refine ⟨_, _, f, hf, hr, by simp, ?_⟩
         have hn' : Nat.pred n = (y :: u).length := by rw [hn]; rfl
@@ -388,13 +388,13 @@ theorem oper0 {k : Kont} {q Q n m rd ep a} (h : Enc q Q n m a) (hq : q = [] → 
           refine go true (by simp [aop, hy]) (fun σ v rd _ hv => by simp [aop, hv i rfl]) (fun j hj => by cases hj; exact hy) ?_
           rw [← hf]; exact e
 
-theorem oper1 {k : Kont} {q Q n m rd ep a} (h : Enc q Q n m a) (_ : q = [] → 1 = 1) (hr : rd ≤ 20) (e : oper k Q n m rd ep 1 = true) :
-    aop inp0 1 q rd = none ∨ ∃ q' rd' f, aop inp0 1 q rd = some (q', rd', f) ∧ rd' ≤ 20 ∧ q' ≠ [] ∧ (Bad q' ∨ Cont k 1 Q m ep a q' rd' f) := by
+theorem oper1 {k : Kont} {q Q n m rd ep a} (h : Enc q Q n m a) (_ : q = [] → 1 = 1) (hr : rd ≤ 24) (e : oper k Q n m rd ep 1 = true) :
+    aop inp0 1 q rd = none ∨ ∃ q' rd' f, aop inp0 1 q rd = some (q', rd', f) ∧ rd' ≤ 24 ∧ q' ≠ [] ∧ (Bad q' ∨ Cont k 1 Q m ep a q' rd' f) := by
   obtain ⟨hQ, hn, hs, hl, hp⟩ := h
   right
-  have e : (bif' (Nat.ble rd 19) (bif' (z Q) (post k (snoc Q n (rdc rd)) (Nat.succ n) 1 (Nat.succ rd) (Nat.succ ep) true)
+  have e : (bif' (Nat.ble rd 23) (bif' (z Q) (post k (snoc Q n (rdc rd)) (Nat.succ n) 1 (Nat.succ rd) (Nat.succ ep) true)
       (post k (snoc Q n (rdc rd)) (Nat.succ n) m (Nat.succ rd) ep true)) false) = true := e
-  cases h1 : Nat.ble rd 19 with
+  cases h1 : Nat.ble rd 23 with
   | false => rw [h1] at e; cases e
   | true =>
     rw [h1] at e
@@ -441,8 +441,8 @@ theorem oper1 {k : Kont} {q Q n m rd ep a} (h : Enc q Q n m a) (_ : q = [] → 1
         rw [h3]
         exact ⟨_, _, rfl, t' ++ [σ rd], by rw [hl']; simp, fun h => by cases h⟩
 
-theorem tak1 {k : Kont} {Q n m rd ep a} {x : Elt} (h : Enc ([x]) Q n m a) (hr : rd ≤ 20) (e : tak k Q n m rd ep = true) :
-    aop inp0 2 ([x]) rd = none ∨ ∃ q' rd' f, aop inp0 2 ([x]) rd = some (q', rd', f) ∧ rd' ≤ 20 ∧ q' ≠ [] ∧ (Bad q' ∨ Cont k 2 Q m ep a q' rd' f) := by
+theorem tak1 {k : Kont} {Q n m rd ep a} {x : Elt} (h : Enc ([x]) Q n m a) (hr : rd ≤ 24) (e : tak k Q n m rd ep = true) :
+    aop inp0 2 ([x]) rd = none ∨ ∃ q' rd' f, aop inp0 2 ([x]) rd = some (q', rd', f) ∧ rd' ≤ 24 ∧ q' ≠ [] ∧ (Bad q' ∨ Cont k 2 Q m ep a q' rd' f) := by
   obtain ⟨hQ, hn, hs, hl, hp⟩ := h
   unfold tak at e
   rw [frc_eq, frc_eq, frc_eq, frc_eq] at e
@@ -455,8 +455,8 @@ theorem tak1 {k : Kont} {Q n m rd ep a} {x : Elt} (h : Enc ([x]) Q n m a) (hr : 
   · exact .inl g
   · exact .inr ⟨_, _, _, _, a, g, he, .inl (Nat.lt_succ_self _)⟩
 
-theorem tak2 {k : Kont} {Q n m rd ep a} {x y : Elt} {r : List Elt} (h : Enc (x :: y :: r) Q n m a) (hr : rd ≤ 20) (e : tak k Q n m rd ep = true) :
-    aop inp0 2 (x :: y :: r) rd = none ∨ ∃ q' rd' f, aop inp0 2 (x :: y :: r) rd = some (q', rd', f) ∧ rd' ≤ 20 ∧ q' ≠ [] ∧ (Bad q' ∨ Cont k 2 Q m ep a q' rd' f) := by
+theorem tak2 {k : Kont} {Q n m rd ep a} {x y : Elt} {r : List Elt} (h : Enc (x :: y :: r) Q n m a) (hr : rd ≤ 24) (e : tak k Q n m rd ep = true) :
+    aop inp0 2 (x :: y :: r) rd = none ∨ ∃ q' rd' f, aop inp0 2 (x :: y :: r) rd = some (q', rd', f) ∧ rd' ≤ 24 ∧ q' ≠ [] ∧ (Bad q' ∨ Cont k 2 Q m ep a q' rd' f) := by
   obtain ⟨hQ, hn, hs, hl, hp⟩ := h
   unfold tak at e
   rw [frc_eq, frc_eq, frc_eq, frc_eq] at e
@@ -591,16 +591,16 @@ theorem tak2 {k : Kont} {Q n m rd ep a} {x y : Elt} {r : List Elt} (h : Enc (x :
           rw [sub_code c d, h5] at e
           exact fresh_ok rfl (ss _ sv) (hn' _) (by simp) e
 
-theorem oper2 {k : Kont} {q Q n m rd ep a} (h : Enc q Q n m a) (hq : q = [] → 2 = 1) (hr : rd ≤ 20) (e : oper k Q n m rd ep 2 = true) :
-    aop inp0 2 q rd = none ∨ ∃ q' rd' f, aop inp0 2 q rd = some (q', rd', f) ∧ rd' ≤ 20 ∧ q' ≠ [] ∧ (Bad q' ∨ Cont k 2 Q m ep a q' rd' f) := by
+theorem oper2 {k : Kont} {q Q n m rd ep a} (h : Enc q Q n m a) (hq : q = [] → 2 = 1) (hr : rd ≤ 24) (e : oper k Q n m rd ep 2 = true) :
+    aop inp0 2 q rd = none ∨ ∃ q' rd' f, aop inp0 2 q rd = some (q', rd', f) ∧ rd' ≤ 24 ∧ q' ≠ [] ∧ (Bad q' ∨ Cont k 2 Q m ep a q' rd' f) := by
   have e : tak k Q n m rd ep = true := e
   match q, h with
   | [], _ => exact absurd (hq rfl) (by decide)
   | [x], h => exact tak1 h hr e
   | x :: y :: r, h => exact tak2 h hr e
 
-theorem oper3 {k : Kont} {q Q n m rd ep a} (h : Enc q Q n m a) (hq : q = [] → 3 = 1) (hr : rd ≤ 20) (e : oper k Q n m rd ep 3 = true) :
-    aop inp0 3 q rd = none ∨ ∃ q' rd' f, aop inp0 3 q rd = some (q', rd', f) ∧ rd' ≤ 20 ∧ q' ≠ [] ∧ (Bad q' ∨ Cont k 3 Q m ep a q' rd' f) := by
+theorem oper3 {k : Kont} {q Q n m rd ep a} (h : Enc q Q n m a) (hq : q = [] → 3 = 1) (hr : rd ≤ 24) (e : oper k Q n m rd ep 3 = true) :
+    aop inp0 3 q rd = none ∨ ∃ q' rd' f, aop inp0 3 q rd = some (q', rd', f) ∧ rd' ≤ 24 ∧ q' ≠ [] ∧ (Bad q' ∨ Cont k 3 Q m ep a q' rd' f) := by
   obtain ⟨hQ, hn, hs, hl, hp⟩ := h
   cases q with
   | nil => exact absurd (hq rfl) (by decide)
@@ -633,8 +633,8 @@ theorem oper3 {k : Kont} {q Q n m rd ep a} (h : Enc q Q n m a) (hq : q = [] → 
       · rw [hl', show m + 1 + k = (m + k) + 1 by omega]; rfl
       · rw [hl', show Nat.succ (m+1) + k = (m + 1 + k) + 1 by omega]; rfl
 
-theorem oper4 {k : Kont} {q Q n m rd ep a} (h : Enc q Q n m a) (hq : q = [] → 4 = 1) (hr : rd ≤ 20) (e : oper k Q n m rd ep 4 = true) :
-    aop inp0 4 q rd = none ∨ ∃ q' rd' f, aop inp0 4 q rd = some (q', rd', f) ∧ rd' ≤ 20 ∧ q' ≠ [] ∧ (Bad q' ∨ Cont k 4 Q m ep a q' rd' f) := by
+theorem oper4 {k : Kont} {q Q n m rd ep a} (h : Enc q Q n m a) (hq : q = [] → 4 = 1) (hr : rd ≤ 24) (e : oper k Q n m rd ep 4 = true) :
+    aop inp0 4 q rd = none ∨ ∃ q' rd' f, aop inp0 4 q rd = some (q', rd', f) ∧ rd' ≤ 24 ∧ q' ≠ [] ∧ (Bad q' ∨ Cont k 4 Q m ep a q' rd' f) := by
   obtain ⟨hQ, hn, hs, hl, hp⟩ := h
   right
   have e : k Q n m rd ep true = true := e
@@ -642,8 +642,8 @@ theorem oper4 {k : Kont} {q Q n m rd ep a} (h : Enc q Q n m a) (hq : q = [] → 
     .inr ⟨_, _, _, _, a, e, ⟨hQ, hn, hs, hl, hp⟩, .inr ⟨rfl, rfl, rfl, fun σ k l rd h => ⟨⟨_, h, by have := hp fun g => absurd (hq g) (by decide); omega, fun h => absurd h (by decide), fun h => absurd h (by decide)⟩, l, rd, rfl, h⟩⟩⟩⟩
 
 /-- **명령 하나를 옳게 따라간다.** -/
-theorem oper_ok {k : Kont} {q Q n m rd ep c a} (h : Enc q Q n m a) (hc : c < 5) (hq : q = [] → c = 1) (hr : rd ≤ 20) (e : oper k Q n m rd ep c = true) :
-    aop inp0 c q rd = none ∨ ∃ q' rd' f, aop inp0 c q rd = some (q', rd', f) ∧ rd' ≤ 20 ∧ q' ≠ [] ∧ (Bad q' ∨ Cont k c Q m ep a q' rd' f) := by
+theorem oper_ok {k : Kont} {q Q n m rd ep c a} (h : Enc q Q n m a) (hc : c < 5) (hq : q = [] → c = 1) (hr : rd ≤ 24) (e : oper k Q n m rd ep c = true) :
+    aop inp0 c q rd = none ∨ ∃ q' rd' f, aop inp0 c q rd = some (q', rd', f) ∧ rd' ≤ 24 ∧ q' ≠ [] ∧ (Bad q' ∨ Cont k c Q m ep a q' rd' f) := by
   match c, hc with
   | 0, _ => exact oper0 h hq hr e
   | 1, _ => exact oper1 h hq hr e

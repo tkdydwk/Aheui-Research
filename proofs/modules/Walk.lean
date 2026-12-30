@@ -61,7 +61,7 @@ def oper (k : Nat → Nat → Nat → Nat → Nat → Bool → Bool) (q n m rd e
       bif' (bif' (odd a) (bif' (Nat.beq (cut r) a) false true) false) true
         (bif' (Nat.ble 2 m) (post k r (Nat.pred n) (Nat.pred m) rd ep (bif' (z a) false true)) (fresh k r (Nat.pred n) rd ep (bif' (z a) false true)))))
     (fun c _ => Nat.rec (motive := fun _ => Bool)
-      (bif' (Nat.ble rd 19) (bif' (z q) (post k (snoc q n (rdc rd)) (Nat.succ n) 1 (Nat.succ rd) (Nat.succ ep) true)      -- 밯
+      (bif' (Nat.ble rd 23) (bif' (z q) (post k (snoc q n (rdc rd)) (Nat.succ n) 1 (Nat.succ rd) (Nat.succ ep) true)      -- 밯
         (post k (snoc q n (rdc rd)) (Nat.succ n) m (Nat.succ rd) ep true)) false)
       (fun c _ => Nat.rec (motive := fun _ => Bool)
         (tak k q n m rd ep)                                                                         -- 타

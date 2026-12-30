@@ -67,8 +67,14 @@ theorem hop_mv {S : Shape} {con w : Bool} {n d x r} (h : S.hop con w n d x = som
 
 /-! ### 빠짐없다는 말 -/
 
+/-- 비행 i 의 통과·반사·지남이 실제와 맞는다 -/
+structure Marks (T : Tab) (S : Shape) (b : Nat → Bool) (i : Nat) : Prop where
+  pass : ∀ x < 5, (nth 0 T.pass x).testBit i = true → b x = false
+  bnc : ∀ x < 5, (nth 0 T.bnc x).testBit i = true → b x = true
+  vis : ∀ x < 5, (nth 0 T.vis x).testBit i = true → x ∈ S.E ++ S.O
+
 /-- 비행 i 가 모양 S 와 모음 b (true 면 되돌림) 를 따르는 실제 움직임과 늘 같다. m 은 방향이 정해진 칸의 집합, R 은 지나는 상태. -/
-structure Follows (T : Tab) (m c : Nat) (S : Shape) (b : Nat → Bool) (i : Nat) (R : Nat → Bool → Prop) : Prop where
+structure Follows (T : Tab) (m c : Nat) (S : Shape) (b : Nat → Bool) (i : Nat) (R : Nat → Bool → Prop) : Prop extends Marks T S b i where
   ge : 64 ≤ i
   full : T.full.testBit i = true
   base : m.testBit c = false → R c true
@@ -76,9 +82,6 @@ structure Follows (T : Tab) (m c : Nat) (S : Shape) (b : Nat → Bool) (i : Nat)
     (T.row0 f).Has y (δ || m.testBit y) i ∧ (m.testBit y = false → R y δ)
   step : ∀ x δ, R x δ → ∀ f y ε, S.mv (!m.testBit 4) (b 4) (δ ^^ (b x ^^ !f)) x = some (y, ε) →
     (T.row x δ f).Has y (ε || m.testBit y) i ∧ (m.testBit y = false → R y ε)
-  pass : ∀ x < 5, (nth 0 T.pass x).testBit i = true → b x = false
-  bnc : ∀ x < 5, (nth 0 T.bnc x).testBit i = true → b x = true
-  vis : ∀ x < 5, (nth 0 T.vis x).testBit i = true → x ∈ S.E ++ S.O
 
 /-- **표가 빠짐없다**: 어떤 모양과 모음이든 그대로 따라가는 비행이 표에 있다 -/
 def Covers (T : Tab) (m c : Nat) : Prop := ∀ S : Shape, S.Ok → c ∈ S.E → ∀ b : Nat → Bool, ∃ i R, Follows T m c S b i R
@@ -351,12 +354,6 @@ def Keeps (T : Tab) (m : Nat) (S : Shape) (con w : Bool) (b : Nat → Bool) (i :
   ∀ f y ε, S.mv con w (Nat.beq (st % 2) 1 ^^ (b (st / 2) ^^ !f)) (st / 2) = some (y, ε) →
     (T.row (st / 2) (Nat.beq (st % 2) 1) f).Has y (ε || m.testBit y) i ∧ (m.testBit y = false → R (enc y ε))
 
-/-- 비행 i 의 통과·반사·지남이 실제와 맞는다 -/
-structure Marks (T : Tab) (S : Shape) (b : Nat → Bool) (i : Nat) : Prop where
-  pass : ∀ x < 5, (nth 0 T.pass x).testBit i = true → b x = false
-  bnc : ∀ x < 5, (nth 0 T.bnc x).testBit i = true → b x = true
-  vis : ∀ x < 5, (nth 0 T.vis x).testBit i = true → x ∈ S.E ++ S.O
-
 theorem tidy_ok {T m} (h : tidy T m = true) {x i} (hx : x < 5) (hi : 64 ≤ i) :
     ((nth 0 T.pass x).testBit i = true → (nth 0 T.bnc x).testBit i = false ∧ (nth 0 T.vis x).testBit i = true ∧ m.testBit x = false) ∧
     ((nth 0 T.bnc x).testBit i = true → (nth 0 T.pass x).testBit i = false ∧ (nth 0 T.vis x).testBit i = true ∧ m.testBit x = false) := by
@@ -581,7 +578,7 @@ theorem coverW_ok {T Z S m c j w Y0} {b : Nat → Bool} (hS : S.Ok) (hcE : c ∈
       (m.testBit c = false → R (enc c true)) → (m.testBit c = true → ∀ f y δ, S.mv (!m.testBit 4) w f c = some (y, δ) →
         (T.row0 f).Has y (δ || m.testBit y) i ∧ (m.testBit y = false → R (enc y δ))) → Follows T m c S b i fun x δ => R (enc x δ) := by
     intro i R hi hf hm hk hb hs
-    refine ⟨hi, hf, hb, fun h f y δ q => hs h f y δ (by rw [← hmv]; exact q), fun x δ hR f y ε q => ?_, hm.pass, hm.bnc, hm.vis⟩
+    refine ⟨hm, hi, hf, hb, fun h f y δ q => hs h f y δ (by rw [← hmv]; exact q), fun x δ hR f y ε q => ?_⟩
     have := hk _ hR (Nat.zero_testBit _) f y ε (by rw [enc_div, enc_mod, ← hmv]; exact q)
     rwa [enc_div, enc_mod] at this
   unfold coverW at hw

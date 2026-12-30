@@ -109,17 +109,31 @@ theorem mem_Rp {α : Type} {x : α} {v : List α} : ∀ {m}, x ∈ Rp m v → x 
   | zero => intro h; cases h
   | succ m ih => intro h; rw [Rp_succ] at h; rcases List.mem_append.1 h with h | h; exact h; exact ih h
 
-/-- `ㅊ` 이 (모자라 튕기는 것 말고는) 없거나 `다` 가 없으면 끝나지 않는다. -/
-theorem Tile.idle_false (G : Tile .add g) (V) {p v n Q I T} (hp : p.c < 5) (h0 : v ≠ []) (hc : G.CT V p (fl v Q.length) p) (hs : Steady v Q.length) (hQ : Nz Q) (hI : NzC I)
-    (hi : (∀ x ∈ fl v Q.length, x.1 = 0 → x.2 = false) ∨ (∀ x ∈ fl v Q.length, x.1 = 2 → x.2 = false)) (hr : G.Run V n p Q I T) : False := by
+/-- 길 L 을 돌 때마다 성질 P 가 그대로이면 끝나지 않는다 -/
+theorem rep_loop {G : Tile .add g} {V p n Q I T L} (hp : p.c < 5) (h0 : L ≠ []) (hc : G.CT V p L p) (P : List Int → Prop) (hQ : P Q) (hs : ∀ Q I, P Q → ∃ Q' I', runL L Q I = some (Q', I') ∧ P Q') (hr : G.Run V n p Q I T) : False := by
+  refine G.loop V hp (fun m => ?_) hr
+  have key : ∀ m Q I, P Q → ∃ s, runL (Rp m L) Q I = some s := by
+    intro m; induction m with
+    | zero => intro Q I _; exact ⟨_, rfl⟩
+    | succ m ih =>
+      intro Q I h
+      obtain ⟨Q', I', h1, h2⟩ := hs Q I h
+      obtain ⟨s, h3⟩ := ih Q' I' h2
+      exact ⟨s, by rw [Rp_succ, runL_app, h1]; exact h3⟩
+  obtain ⟨s, h⟩ := key m Q I hQ
+  exact ⟨_, s, Rp_len h0 m, hc.rep m, h⟩
+
+/-- 큐의 길이만으로 정해지는 되풀이 v 를 몇 번이든 할 수 있으면 끝나지 않는다 -/
+theorem Tile.steady_false (G : Tile .add g) (V) {p v n Q I T} (hp : p.c < 5) (h0 : v ≠ []) (hc : G.CT V p (fl v Q.length) p) (hs : Steady v Q.length)
+    (hr : G.Run V n p Q I T) (h : ∀ m, (∀ x ∈ fl (Rp m v) Q.length, x ∈ fl v Q.length) → ∃ s, runL (fl (Rp m v) Q.length) Q I = some s) : False := by
   refine G.loop V hp (fun m => ?_) hr
   obtain ⟨h1, _⟩ := hs.rep m
-  have h2 : ∃ s, runL (fl (Rp m v) Q.length) Q I = some s := by
-    rcases hi with hi | hi
-    · exact runL_noB (by rw [h1]; exact fun x hx => hi x (mem_Rp hx))
-    · exact runL_noA hQ hI (by rw [h1]; exact fun x hx => hi x (mem_Rp hx))
-  obtain ⟨s, h2⟩ := h2
+  obtain ⟨s, h2⟩ := h m (by rw [h1]; exact fun x hx => mem_Rp hx)
   exact ⟨_, s, by rw [fl_len]; exact Rp_len h0 m, by rw [h1]; exact hc.rep m, h2⟩
+/-- `ㅊ` 이 (모자라 튕기는 것 말고는) 없거나 `다` 가 없으면 끝나지 않는다. -/
+theorem Tile.idle_false (G : Tile .add g) (V) {p v n Q I T} (hp : p.c < 5) (h0 : v ≠ []) (hc : G.CT V p (fl v Q.length) p) (hs : Steady v Q.length) (hQ : Nz Q) (hI : NzC I)
+    (hi : (∀ x ∈ fl v Q.length, x.1 = 0 → x.2 = false) ∨ (∀ x ∈ fl v Q.length, x.1 = 2 → x.2 = false)) (hr : G.Run V n p Q I T) : False :=
+  G.steady_false V hp h0 hc hs hr fun _ hm => hi.elim (fun hi => runL_noB fun x hx => hi x (hm x hx)) (fun hi => runL_noA hQ hI fun x hx => hi x (hm x hx))
 
 /-! ### 2. 두 배만 하는 되풀이 -/
 

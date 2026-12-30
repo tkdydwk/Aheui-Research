@@ -356,14 +356,7 @@ theorem SInv.run {t} (ho : ∀ k, OneStack t (fetch g k)) : ∀ {n c o c'}, SInv
   | zero => intro c o c' I h; simp [Aheui.run] at h; exact h.2 ▸ I
   | succ n ih =>
     intro c o c' I h
-    simp only [Aheui.run] at h
-    cases e : sstep wrap64 g c with
-    | halt => rw [e] at h; cases h
-    | stuck => rw [e] at h; cases h
-    | ok o1 c1 =>
-      rw [e] at h; simp only at h
-      cases e2 : Aheui.run wrap64 g n c1 with
-      | none => rw [e2] at h; cases h
-      | some x => rw [e2] at h; simp at h; exact ih (I.step ho e) (by rw [e2, ← h.2])
+    obtain ⟨_, _, _, e, e2, _⟩ := run_inv h
+    exact ih (I.step ho e) e2
 
 end Aheui

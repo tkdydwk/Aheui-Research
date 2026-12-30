@@ -35,15 +35,11 @@ theorem blocked (K : Trio w A x1 y1 x2 x3 y3) (hok : ∀ k, Okay A (fetch g k)) 
         vexec w (fetch g k) 21 (List.replicate (m+1) x3 ++ y3 :: B) i = .ok f [] 21 (List.replicate (m'+1) x3 ++ y3 :: B') i' →
         T1 = T2 ∨ T1 = T3 ∨ ∃ r1 r2 r3, T1 = chr x1 :: r1 ∧ T2 = chr x2 :: r2 ∧ T3 = chr x3 :: r3 := by
       intro f m' B' i' e1 e2 e3
-      simp only [veval, e1] at h1
-      cases c1 : veval w g n (next g k f) 21 (List.replicate (m'+1) x1 ++ y1 :: B') i' with
-      | none => rw [c1] at h1; cases h1
-      | some U1 =>
-        rw [c1] at h1; simp at h1; subst h1
-        obtain ⟨_, U2, c2, d2⟩ := vstep h2 e2
-        obtain ⟨_, U3, c3, d3⟩ := vstep h3 e3
-        simp only [List.nil_append] at d2 d3; subst d2; subst d3
-        exact ih _ _ _ _ _ _ _ _ _ c1 c2 c3
+      obtain ⟨U1, c1, d1⟩ := veval_ok e1 h1
+      obtain ⟨_, U2, c2, d2⟩ := vstep h2 e2
+      obtain ⟨_, U3, c3, d3⟩ := vstep h3 e3
+      simp only [List.nil_append] at d1 d2 d3; subst d1; subst d2; subst d3
+      exact ih _ _ _ _ _ _ _ _ _ c1 c2 c3
     -- 첫째와 둘째가 같은 상태가 되는 경우
     have same2 : ∀ {f l' i'},
         vexec w (fetch g k) 21 (List.replicate (m+1) x1 ++ y1 :: B) i = .ok f [] 21 l' i' →

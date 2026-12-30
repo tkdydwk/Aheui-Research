@@ -1,18 +1,18 @@
 import Board
 import Feed
 /-! # 자유 숫자로 된 입력
-  앞부분 뒤에 이어 붙이는 다섯 수의 숫자를 자유 숫자로 고른다. 자유 숫자 x i 는 1·3 또는 5·7 이고, 그래서 다섯 수는 어떻게 골라도 서로 다르다. -/
+  앞부분 뒤에 이어 붙이는 여섯 수의 숫자를 자유 숫자로 고른다. 자유 숫자 x i 는 1·3 또는 5·7 이고, 그래서 여섯 수는 어떻게 골라도 서로 다르다. -/
 namespace Aheui
 
-/-- i 번째 자유 숫자의 작은 쪽 값: `1` 이나 `5`. 다섯 수마다 세 자리의 1·5 배열이 다르다. -/
+/-- i 번째 자유 숫자의 작은 쪽 값: `1` 이나 `5`. 여섯 수마다 세 자리의 1·5 배열이 다르다. -/
 def low (i : Nat) : Int := if ((i - 2) / 4) / 2^((i - 2) % 4) % 2 = 1 then 53 else 49
 theorem low_or (i) : low i = 49 ∨ low i = 53 := by unfold low; split <;> simp
 theorem on_vals {x} (hx : On low x) (i) : x i = 49 ∨ x i = 51 ∨ x i = 53 ∨ x i = 55 := by have := hx i; have := low_or i; omega
 
 /-- i 번째 글자 -/
 def cc (x : Nat → Int) (i : Nat) : Char := if i = 0 then '8' else if i % 4 = 1 then '\n' else Char.ofNat (x i).toNat
-/-- i 번째부터 21 번째까지, 그리고 그 뒤 -/
-def Ip (R : List Char) (x : Nat → Int) (i : Nat) : List Char := (List.range' i (22 - i)).map (cc x) ++ R
+/-- i 번째부터 25 번째까지, 그리고 그 뒤 -/
+def Ip (R : List Char) (x : Nat → Int) (i : Nat) : List Char := (List.range' i (26 - i)).map (cc x) ++ R
 
 theorem cc_val {x} (hx : On low x) (i) : ((cc x i).toNat : Int) = (rdD i).val x := by
   unfold cc rdD
@@ -25,8 +25,8 @@ theorem cc_val {x} (hx : On low x) (i) : ((cc x i).toNat : Int) = (rdD i).val x 
       show _ = wrap64 (1 * x i + 0)
       rcases on_vals hx i with e | e | e | e <;> rw [e] <;> decide
 
-theorem ip_step (R x) {i} (h : i ≤ 20) : Ip R x i = cc x i :: Ip R x (i+1) := by
-  unfold Ip; rw [show 22 - i = (22 - (i+1)) + 1 by omega, List.range'_succ]; rfl
+theorem ip_step (R x) {i} (h : i ≤ 24) : Ip R x i = cc x i :: Ip R x (i+1) := by
+  unfold Ip; rw [show 26 - i = (26 - (i+1)) + 1 by omega, List.range'_succ]; rfl
 theorem ip_tail (R) {x x'} {i} (h : ∀ j, i ≤ j → x j = x' j) : Ip R x i = Ip R x' i := by
   unfold Ip; congr 1
   refine List.map_congr_left fun j hj => ?_
@@ -44,8 +44,8 @@ theorem num_range {x} (hx : On low x) (m) : 100 ≤ num x m ∧ num x m ≤ 999 
   have h1 := on_vals hx (4*m+2); have h2 := on_vals hx (4*m+3); have h3 := on_vals hx (4*m+4)
   unfold num; omega
 
-/-- 어떻게 고르든 다섯 수는 서로 다르고, 수가 같으면 숫자가 모두 같다 -/
-theorem num_inj {x x'} (hx : On low x) (hx' : On low x') {m m'} (h : m < 5) (h' : m' < 5) (e : num x m = num x' m') :
+/-- 어떻게 고르든 여섯 수는 서로 다르고, 수가 같으면 숫자가 모두 같다 -/
+theorem num_inj {x x'} (hx : On low x) (hx' : On low x') {m m'} (h : m < 6) (h' : m' < 6) (e : num x m = num x' m') :
     m = m' ∧ x (4*m+2) = x' (4*m+2) ∧ x (4*m+3) = x' (4*m+3) ∧ x (4*m+4) = x' (4*m+4) := by
   have a1 := on_vals hx (4*m+2); have a2 := on_vals hx (4*m+3); have a3 := on_vals hx (4*m+4)
   have b1 := on_vals hx' (4*m'+2); have b2 := on_vals hx' (4*m'+3); have b3 := on_vals hx' (4*m'+4)
@@ -53,25 +53,25 @@ theorem num_inj {x x'} (hx : On low x) (hx' : On low x') {m m'} (h : m < 5) (h' 
   obtain ⟨c1, c2, c3⟩ := e1
   have hm : m = m' := by
     -- 자리마다 작은 쪽 값이 같아야 하는데, 세 자리의 배열은 수마다 다르다
-    have key : ∀ m < 5, ∀ m' < 5, low (4*m+2) = low (4*m'+2) → low (4*m+3) = low (4*m'+3) → low (4*m+4) = low (4*m'+4) → m = m' := by decide
+    have key : ∀ m < 6, ∀ m' < 6, low (4*m+2) = low (4*m'+2) → low (4*m+3) = low (4*m'+3) → low (4*m+4) = low (4*m'+4) → m = m' := by decide
     have same : ∀ {i j}, x i = x' j → low i = low j := fun {i j} e => by
       have := hx i; have := hx' j; have := low_or i; have := low_or j; omega
     exact key m h m' h' (same c1) (same c2) (same c3)
   subst hm
   exact ⟨rfl, c1, c2, c3⟩
 
-/-- 다섯 수 -/
-def nl5 (x : Nat → Int) : List Int := [num x 0, num x 1, num x 2, num x 3, num x 4]
+/-- 여섯 수 -/
+def nl6 (x : Nat → Int) : List Int := [num x 0, num x 1, num x 2, num x 3, num x 4, num x 5]
 theorem text_num {x} (hx : On low x) (m l) : text (num x m :: l) = Char.ofNat (x (4*m+2)).toNat :: Char.ofNat (x (4*m+3)).toNat :: Char.ofNat (x (4*m+4)).toNat :: '\n' :: text l := by
   rw [text_cons', show_num hx]; rfl
-theorem ip2 {x} (hx : On low x) (R) : Ip R x 2 = text (nl5 x) ++ R := by
-  unfold nl5; rw [text_num hx, text_num hx, text_num hx, text_num hx, text_num hx]; rfl
+theorem ip2 {x} (hx : On low x) (R) : Ip R x 2 = text (nl6 x) ++ R := by
+  unfold nl6; rw [text_num hx, text_num hx, text_num hx, text_num hx, text_num hx, text_num hx]; rfl
 theorem ip1 (R x) : Ip R x 1 = '\n' :: Ip R x 2 := ip_step R x (by decide)
 theorem ip0 (R x) : Ip R x 0 = '8' :: '\n' :: Ip R x 2 := by rw [ip_step R x (by decide), ip1]; rfl
 
 /-- 읽은 글자가 r0 개일 때 남은 정해진 글자 -/
 def cr : Nat → List Nat | 0 => [56, 10] | 1 => [10] | _ => []
-theorem ip_cr {x} (hx : On low x) (R) {r0} (h : r0 ≤ 2) : txt (cr r0 ++ cod (nl5 x)) ++ R = Ip R x r0 := by
+theorem ip_cr {x} (hx : On low x) (R) {r0} (h : r0 ≤ 2) : txt (cr r0 ++ cod (nl6 x)) ++ R = Ip R x r0 := by
   rw [txt_app, txt_cod, List.append_assoc, ← ip2 hx]
   match r0, h with
   | 0, _ => exact (ip0 R x).symm
@@ -82,12 +82,12 @@ theorem ip_cr {x} (hx : On low x) (R) {r0} (h : r0 ≤ 2) : txt (cr r0 ++ cod (n
 
 /-- m 번째 수의 부호: `-` 까지 읽었으면 첫 수가 음수이다 -/
 def sg (neg : Bool) (m : Nat) : Int := if neg && m == 0 then -1 else 1
-/-- 다섯 수로 나올 수 있는 모든 수. 앞의 여덟은 첫 수이다. -/
+/-- 여섯 수로 나올 수 있는 모든 수. 앞의 여덟은 첫 수이다. -/
 def rt : List Nat := [111, 113, 131, 133, 311, 313, 331, 333, 511, 513, 531, 533, 711, 713, 731, 733, 151, 153, 171, 173, 351, 353, 371, 373,
-  551, 553, 571, 573, 751, 753, 771, 773, 115, 117, 135, 137, 315, 317, 335, 337]
+  551, 553, 571, 573, 751, 753, 771, 773, 115, 117, 135, 137, 315, 317, 335, 337, 515, 517, 535, 537, 715, 717, 735, 737]
 def Rt (v : Int) : Bool := match v with | .ofNat n => rt.contains n | .negSucc n => (rt.take 8).contains (n + 1)
-theorem num_rt {x} (hx : On low x) {m} (hm : m < 5) (neg) : Rt (sg neg m * num x m) = true := by
-  have key : ∀ m < 5, ∀ a ∈ [(0:Int), 2], ∀ b ∈ [(0:Int), 2], ∀ c ∈ [(0:Int), 2], ∀ neg, Rt (sg neg m * (100 * (low (4*m+2) + a - 48) + 10 * (low (4*m+3) + b - 48) + (low (4*m+4) + c - 48))) = true := by decide +kernel
+theorem num_rt {x} (hx : On low x) {m} (hm : m < 6) (neg) : Rt (sg neg m * num x m) = true := by
+  have key : ∀ m < 6, ∀ a ∈ [(0:Int), 2], ∀ b ∈ [(0:Int), 2], ∀ c ∈ [(0:Int), 2], ∀ neg, Rt (sg neg m * (100 * (low (4*m+2) + a - 48) + 10 * (low (4*m+3) + b - 48) + (low (4*m+4) + c - 48))) = true := by decide +kernel
   have two : ∀ i, ∃ b ∈ [(0:Int), 2], x i = low i + b := fun i => by
     rcases hx i with e | e
     · exact ⟨0, by simp, by omega⟩
@@ -108,24 +108,24 @@ theorem rsv_rt : Rsv Rt := by
     | false => rfl
     | true => have := rt_ok e; omega
 
-theorem mem_sgn {neg x v} : v ∈ sgn neg (nl5 x) ↔ ∃ m < 5, v = sg neg m * num x m := by
-  have e : sgn neg (nl5 x) = (List.range 5).map fun m => sg neg m * num x m := by
-    cases neg <;> simp [sgn, nl5, sg, List.range_succ]
+theorem mem_sgn {neg x v} : v ∈ sgn neg (nl6 x) ↔ ∃ m < 6, v = sg neg m * num x m := by
+  have e : sgn neg (nl6 x) = (List.range 6).map fun m => sg neg m * num x m := by
+    cases neg <;> simp [sgn, nl6, sg, List.range_succ]
   rw [e, List.mem_map]
   constructor
   · rintro ⟨m, h, rfl⟩; exact ⟨m, List.mem_range.1 h, rfl⟩
   · rintro ⟨m, h, rfl⟩; exact ⟨m, List.mem_range.2 h, rfl⟩
 /-- 부호까지 같으면 같은 자리의 같은 숫자이다 -/
-theorem sg_inj {x x'} (hx : On low x) (hx' : On low x') {neg m m'} (h : m < 5) (h' : m' < 5) (e : sg neg m * num x m = sg neg m' * num x' m') :
+theorem sg_inj {x x'} (hx : On low x) (hx' : On low x') {neg m m'} (h : m < 6) (h' : m' < 6) (e : sg neg m * num x m = sg neg m' * num x' m') :
     m = m' ∧ x (4*m+2) = x' (4*m+2) ∧ x (4*m+3) = x' (4*m+3) ∧ x (4*m+4) = x' (4*m+4) := by
   have h1 := num_range hx m; have h2 := num_range hx' m'
   refine num_inj hx hx' h h' ?_
   unfold sg at e; split at e <;> split at e <;> omega
-theorem gd_nl {x} (hx : On low x) (neg) : Gd Rt neg (nl5 x) := by
+theorem gd_nl {x} (hx : On low x) (neg) : Gd Rt 6 neg (nl6 x) := by
   refine ⟨rfl, fun v h => ?_, ?_⟩
   · obtain ⟨m, hm, rfl⟩ := mem_sgn.1 h; exact num_rt hx hm neg
-  · have e : sgn neg (nl5 x) = (List.range 5).map fun m => sg neg m * num x m := by
-      cases neg <;> simp [sgn, nl5, sg, List.range_succ]
+  · have e : sgn neg (nl6 x) = (List.range 6).map fun m => sg neg m * num x m := by
+      cases neg <;> simp [sgn, nl6, sg, List.range_succ]
     rw [e, List.nodup_iff_pairwise_ne, List.pairwise_map]
     exact List.pairwise_lt_range.imp_of_mem fun {a b} ha hb h e => by
       have := (sg_inj hx hx (List.mem_range.1 ha) (List.mem_range.1 hb) e).1; omega

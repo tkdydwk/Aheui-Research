@@ -9,7 +9,7 @@ theorem Run.mono {N' k D rd} (h : Run g F N k D rd) (hN : ∀ x, N x ≤ N' x) :
 theorem Emptied.mono {N'} (h : Emptied g F N) (hN : ∀ x, N x ≤ N' x) : Emptied g F N' := by
   obtain ⟨k, rd, h0, h1, h2, h3⟩ := h; exact ⟨k, rd, h0, h1, h2, h3.mono hN⟩
 
-theorem sim_run (G : Grid g m) {s'} : ∀ n {s D k} {N : (Nat → Int) → Nat}, Tally r0 s D → G.At s.pos k → Run g F N k D s.rd → G.world.run m inp0 n s = some s' → s'.rd ≤ 20 →
+theorem sim_run (G : Grid g m) {s'} : ∀ n {s D k} {N : (Nat → Int) → Nat}, Tally r0 s D → G.At s.pos k → Run g F N k D s.rd → G.world.run m inp0 n s = some s' → s'.rd ≤ 24 →
     (∃ D' k', Tally r0 s' D' ∧ G.At s'.pos k' ∧ Run g F (fun x => N x - n) k' D' s'.rd) ∨ Emptied g F N := by
   intro n; induction n with
   | zero => intro s D k N S hA h e _; cases e; exact .inl ⟨D, k, S, hA, h⟩
@@ -46,7 +46,7 @@ theorem cross_eq {p q c d a l : Int} (hp : p = 1 ∨ p = -1) (hq : q = 1 ∨ q =
 /-- 맨 앞이 i 의 사본들이고 바로 뒤가 j 이다 -/
 theorem bad_front (hok : ∀ k, Okay [.sub] (fetch g k)) {n i p c j q d r k rd} (h : Run g F N k (List.replicate n (.fr i p c) ++ .fr i p c :: .fr j q d :: r) rd)
     (hp : p = 1 ∨ p = -1) (hc : c % 2 = 0) (hq : q = 1 ∨ q = -1) (nd : (ids (.fr i p c :: .fr j q d :: r)).Nodup)
-    (hi : Free i ∧ r0 ≤ i ∧ i < rd) (hj : j < rd) (hr : rd ≤ 20) : False := by
+    (hi : Free i ∧ r0 ≤ i ∧ i < rd) (hj : j < rd) (hr : rd ≤ 24) : False := by
   have n1 := List.nodup_cons.1 nd
   have n2 := List.nodup_cons.1 n1.2
   have hij : i ≠ j := fun e => n1.1 (e ▸ List.mem_cons_self ..)
@@ -115,7 +115,7 @@ theorem elt_fr {d : Dat} {i} (h : d.elt = .fr i) : ∃ p c, d = .fr i p c := by
 theorem elt_id {d : Dat} {i} (h : d.elt = .fr i) : d.id = some i := by obtain ⟨p, c, rfl⟩ := elt_fr h; rfl
 
 /-- **서로 다른 글자가 붙으면 틀린다.** -/
-theorem bad_false (hok : ∀ k, Okay [.sub] (fetch g k)) {s D k} (S : Tally r0 s D) (h : Run g F N k D s.rd) (hr : s.rd ≤ 20) (hb : Bad s.q) : False := by
+theorem bad_false (hok : ∀ k, Okay [.sub] (fetch g k)) {s D k} (S : Tally r0 s D) (h : Run g F N k D s.rd) (hr : s.rd ≤ 24) (hb : Bad s.q) : False := by
   have h0 : D ≠ [] := fun e => by
     have := S.elt; rw [e] at this
     obtain ⟨i, j, k, t, h, _⟩ := hb; rw [← this] at h; have := congrArg List.length h; simp at this; omega
@@ -283,7 +283,7 @@ theorem held_run (G : Grid g m) {a va z} (h1 : ∀ c, a = .con c → va = c) (h2
       exact ⟨s', e, C⟩
 
 /-- **영원히 돌면 틀린다.** -/
-theorem ever_false (G : Grid g m) {s D k} (S : Tally r0 s D) (hA : G.At s.pos k) (h : Run g F N k D s.rd) (hr : s.rd ≤ 20) (hE : G.world.Ever m s) : Emptied g F N := by
+theorem ever_false (G : Grid g m) {s D k} (S : Tally r0 s D) (hA : G.At s.pos k) (h : Run g F N k D s.rd) (hr : s.rd ≤ 24) (hE : G.world.Ever m s) : Emptied g F N := by
   rcases hE with hE | ⟨z, a, hE⟩
   · obtain ⟨s', e, hrd⟩ := hE inp0 (N F.lo + 1)
     rcases sim_run G _ S hA h e (by omega) with ⟨D', k', _, _, h3⟩ | h

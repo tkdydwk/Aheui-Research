@@ -143,12 +143,7 @@ theorem Lp.ct {G : Tile .add g} {V p0 p u' v'} (h : Lp G V p0 p u' v') {F : Fz} 
   have hf := rnH_fine F.R hr nil_sm (hc.app (F.ch x hx)) (.inr h.hd)
   have := G.ct_of V (h.p1.app h.p2) h.h0 (by rw [← fl_app]; exact hf) h1 (F.sg x T hx h2)
   obtain ⟨r, a, b⟩ := this.split
-  -- 두 길의 끝이 같다
-  have ue : ∀ {l p q q'}, (G.wd V).Path p l q → G.CT V p l q' → q = q' := by
-    intro l p q q' a; induction a with
-    | nil => intro b; cases b; rfl
-    | cons hm _ ih => intro b; cases b with | cons c d => have := c.1; rw [hm] at this; cases this; exact ih d
-  have := ue h.p1 a; subst this
+  have := path_ct h.p1 a; subst this
   exact ⟨a, b⟩
 
 /-- m 바퀴까지의 길 -/
@@ -466,35 +461,17 @@ theorem odd_false {G : Tile .add g} {V p0 p u' v'} (hp : Lp G V p0 p u' v') {F :
     have hq : q.length = lnL u' 0 := (rn_run s1).2
     have hr : r32 (q.map val) = q.map (· % 32) := r32_val q
     rw [← str_Rp, ← hr] at g2
-    refine G.loop V (c1.lt hp.h0) (fun m => ?_) t1
-    -- j 바퀴를 m 번
-    have key : ∀ m, ∃ Q', runL (Rp m (fl (Rp j v') q.length)) (q.map val) (txt z ++ F.R) = some (Q', txt z ++ F.R) ∧ r32 Q' = r32 (q.map val) ∧ Q'.length = q.length := by
-      have ln : lnL (Rp j v') q.length = q.length := lnL_Rp g1 j
-      intro m; induction m with
-      | zero => exact ⟨_, rfl, rfl, by simp⟩
-      | succ m ih =>
-        obtain ⟨Q1, b1, b2, b3⟩ := rn32_ok (l := Rp j v') (Q := q.map val) (txt z ++ F.R) g2
-        -- 같은 나머지에서 다시 m 번
-        have again : ∀ m (Q : List Int), r32 Q = r32 (q.map val) → Q.length = q.length → ∃ Q', runL (Rp m (fl (Rp j v') q.length)) Q (txt z ++ F.R) = some (Q', txt z ++ F.R) ∧ r32 Q' = r32 (q.map val) ∧ Q'.length = q.length := by
-          intro m; induction m with
-          | zero => intro Q h1 h2; exact ⟨Q, rfl, h1, h2⟩
-          | succ m ih =>
-            intro Q h1 h2
-            obtain ⟨Q1, b1, b2, b3⟩ := rn32_ok (l := Rp j v') (Q := Q) (txt z ++ F.R) (by rw [h1]; exact g2)
-            rw [h2] at b1 b3
-            obtain ⟨Q2, d1, d2, d3⟩ := ih Q1 b2 (by rw [b3, ln])
-            exact ⟨Q2, by rw [Rp_succ, runL_app, b1]; exact d1, d2, d3⟩
-        exact again (m+1) _ rfl (by simp)
-    obtain ⟨Q', d1, _⟩ := key m
-    refine ⟨_, _, ?_, ?_, d1⟩
-    · refine Rp_len (fun e => ?_) m
-      have h3 : 1 ≤ j := Nat.le_of_ble_eq_true h3
-      have := congrArg List.length e
-      rw [fl_len] at this
+    -- j 바퀴마다 나머지가 되풀이된다
+    have ln : lnL (Rp j v') q.length = q.length := lnL_Rp g1 j
+    refine rep_loop (c1.lt hp.h0) (L := fl (Rp j v') q.length) (fun e => ?_) ?_ (fun Q => r32 Q = r32 (q.map val) ∧ Q.length = q.length) ⟨rfl, by simp⟩ (fun Q I hQ => ?_) t1
+    · have h3 : 1 ≤ j := Nat.le_of_ble_eq_true h3
+      have := congrArg List.length e; rw [fl_len] at this
       have := Rp_len hp.ne j
       simp_all
-    · refine Tile.CT.rep ?_ m
-      rw [hq, (hp.st.rep j).1]; exact c2.rep j
+    · rw [hq, (hp.st.rep j).1]; exact c2.rep j
+    · obtain ⟨Q1, b1, b2, b3⟩ := rn32_ok (l := Rp j v') (Q := Q) I (by rw [hQ.1]; exact g2)
+      rw [hQ.2] at b1 b3
+      exact ⟨Q1, I, b1, b2, b3.trans ln⟩
 
 /-- **확인된 증명서가 있으면 그런 길을 지나는 풀이는 없다.** -/
 theorem chk_false {G : Tile .add g} {V p0 p u' v'} (hp : Lp G V p0 p u' v') {F : Fz} {L c} (hL : Lib F L) (hc : Ch c) (hlive : G.Live V F p0 c) {cr : Crt} (h : cr.chk L c (str u') (str v') = true) : False := by

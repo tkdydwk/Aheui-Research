@@ -82,7 +82,7 @@ def World.Ever (W : World) (m : Nat) (s : St) : Prop :=
   (∀ σ n, ∃ s', W.run m σ n s = some s' ∧ s'.rd = s.rd) ∨ ∃ z a, ∀ σ n, ∃ s', W.run m σ n s = some s' ∧ Calm z a s'.pos.cell s'.q
 
 def World.Fin (W : World) (m : Nat) (σ : Nat → Elt) (s : St) : Prop :=
-  ∃ n s', W.run m σ n s = some s' ∧ s'.rd ≤ 20 ∧ (W.step m σ s' = none ∨ Bad s'.q ∨ W.Ever m s')
+  ∃ n s', W.run m σ n s = some s' ∧ s'.rd ≤ 24 ∧ (W.step m σ s' = none ∨ Bad s'.q ∨ W.Ever m s')
 
 /-- 탐색에 쓰는 입력: 한 자리 수(상수), 줄바꿈, 자유 숫자 셋과 줄바꿈이 되풀이된다 -/
 def inp0 (i : Nat) : Elt := if i = 0 then .con 56 else if i % 4 = 1 then .con 10 else .fr i
@@ -90,6 +90,7 @@ def inp0 (i : Nat) : Elt := if i = 0 then .con 56 else if i % 4 = 1 then .con 10
 /-- 쓰는 비행: 정해진 칸에서 떠나는 것과, 밯 이 정해지지 않았을 때 처음의 것 -/
 def Used (m e : Nat) : Prop := (e < 5 ∧ m.testBit e = true) ∨ (e = 5 ∧ m.testBit 1 = false)
 def cellOf (e : Nat) : Nat := if e = 5 then 1 else e
+theorem used_firm {m c} (h : c < 5) (hm : m.testBit c = true) : Used m c := .inl ⟨h, hm⟩
 
 /-- 칸 e 에서 앞으로 떠나 ㅃ 타 ㅃ 를 지나 정해진 칸 t 로 간다 -/
 def World.Dad (W : World) (m e t : Nat) : Prop := ∃ a b c, W.mv m true (.firm e) = some (.on e 3 a) ∧ W.mv m true (.on e 3 a) = some (.on e 2 b) ∧

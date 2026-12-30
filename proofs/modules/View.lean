@@ -159,27 +159,39 @@ theorem eval_view {w g A} (hok : ∀ k, Okay A (fetch g k)) :
     subst a; subst b
     simp only; rw [ih _ _ _ _ _ c]
 
+/-- 끝까지 가는 실행에서 한 걸음을 떼어 낸다 -/
+theorem veval_ok {w g n k s l i T f o s' l' i'} (e : vexec w (fetch g k) s l i = .ok f o s' l' i') (h : veval w g (n+1) k s l i = some T) :
+    ∃ T', veval w g n (next g k f) s' l' i' = some T' ∧ T = o ++ T' := by
+  simp only [veval, e] at h
+  obtain ⟨x, e2, e3⟩ := Option.map_eq_some_iff.1 h; exact ⟨x, e2, e3.symm⟩
+theorem vstep {w g n k s l i T f o s' l' i'} (h : veval w g n k s l i = some T) (e : vexec w (fetch g k) s l i = .ok f o s' l' i') :
+    ∃ m T', veval w g m (next g k f) s' l' i' = some T' ∧ T = o ++ T' := by
+  cases n with
+  | zero => cases h
+  | succ n => exact ⟨n, veval_ok e h⟩
+/-- 아무것도 찍지 않는 걸음. 남은 걸음이 준다. -/
+theorem vstep' {w g n k s l i T f s' l' i'} (h : veval w g n k s l i = some T) (e : vexec w (fetch g k) s l i = .ok f [] s' l' i') :
+    ∃ m, m + 1 ≤ n ∧ veval w g m (next g k f) s' l' i' = some T := by
+  cases n with
+  | zero => cases h
+  | succ n => obtain ⟨T', h1, rfl⟩ := veval_ok e h; exact ⟨n, Nat.le_refl _, h1⟩
+
 theorem veval_det {w g} : ∀ n n' k s l i a b, veval w g n k s l i = some a → veval w g n' k s l i = some b → a = b := by
   intro n
   induction n with
-  | zero => intro n' k s l i a b h; simp [veval] at h
+  | zero => intro n' k s l i a b h; cases h
   | succ n ih =>
     intro n' k s l i a b h h'
     cases n' with
-    | zero => simp [veval] at h'
+    | zero => cases h'
     | succ n' =>
-      simp only [veval] at h h'
       cases e : vexec w (fetch g k) s l i with
-      | halt => rw [e] at h h'; cases h; cases h'; rfl
-      | stuck => rw [e] at h; cases h
+      | halt => simp only [veval, e] at h h'; cases h; cases h'; rfl
+      | stuck => simp only [veval, e] at h; cases h
       | ok f o s' l' i' =>
-        rw [e] at h h'; simp only at h h'
-        cases h1 : veval w g n (next g k f) s' l' i' with
-        | none => rw [h1] at h; cases h
-        | some x =>
-          cases h2 : veval w g n' (next g k f) s' l' i' with
-          | none => rw [h2] at h'; cases h'
-          | some y => rw [h1] at h; rw [h2] at h'; cases h; cases h'; rw [ih _ _ _ _ _ _ _ h1 h2]
+        obtain ⟨x, h1, rfl⟩ := veval_ok e h
+        obtain ⟨y, h2, rfl⟩ := veval_ok e h'
+        rw [ih _ _ _ _ _ _ _ h1 h2]
 
 
 theorem chr_six {v : Int} (h : v ≠ 54) : chr v ≠ '6' := by
@@ -239,16 +251,5 @@ theorem six_of_accept {xs : List Int} {out : List Char} (e : '6' ∈ text (sort 
   rcases h with h | h
   · rw [h]; exact e
   · rw [← h] at e; simpa using e
-
-/-- 끝까지 가는 실행에서 한 걸음을 떼어 낸다 -/
-theorem vstep {w g n k s l i T f o s' l' i'} (h : veval w g n k s l i = some T) (e : vexec w (fetch g k) s l i = .ok f o s' l' i') :
-    ∃ m T', veval w g m (next g k f) s' l' i' = some T' ∧ T = o ++ T' := by
-  cases n with
-  | zero => simp [veval] at h
-  | succ n =>
-    simp only [veval, e] at h
-    cases e1 : veval w g n (next g k f) s' l' i' with
-    | none => rw [e1] at h; cases h
-    | some T' => rw [e1] at h; simp at h; exact ⟨n, T', e1, h.symm⟩
 
 end Aheui

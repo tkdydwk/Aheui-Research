@@ -54,10 +54,6 @@ theorem tbP_ok {T : List (List Nat)} {N H : List Nat} {XT t t1 t0 W p0} (hT : Ta
 /-! ### 되풀이 하나에서의 모순 -/
 
 variable {g : List (List Char)}
-theorem path_ct {G : Tile .add g} {V p l q} (h : (G.wd V).Path p l q) : ∀ {q'}, G.CT V p l q' → q = q' := by
-  induction h with
-  | nil => intro q' h; cases h; rfl
-  | cons h1 _ ih => intro q' h; cases h with | cons a b => have := a.1; rw [h1] at this; cases this; exact ih b
 theorem etab_ok {G : Tile .add g} {V p0} (hp : p0.c < 5) {past cs p} (h : Bk (G.wd V) p0 past cs p) : G.CT V p0 (fl cs 0) p → EOk G V (etab past (ky p)) := by
   induction h with
   | nil => intro _ x hx; cases hx

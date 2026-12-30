@@ -184,7 +184,6 @@ def PosOk (m : Nat) (R : Nat → Nat → Bool → Prop) : Pos → Prop
 variable {W : World} {m : Nat} {tb : List Tab} {i : Nat → Nat} {R : Nat → Nat → Bool → Prop} {go : Go}
 
 theorem used_lt {e} (h : Used m e) : e < 6 := by rcases h with h | h <;> omega
-theorem firm_used {c} (h : c < 5) (hm : m.testBit c = true) : Used m c := .inl ⟨h, hm⟩
 
 theorem dads_ok {al pq dad e t} (hW : W.Ok m) (hL : Lists W m i al pq dad) (he : e < 5) (hm : m.testBit e = true) (hd : W.Dad m e t) (ht : t ≠ e) : dads dad e t = false := by
   have key : ∀ (l : List Nat) (j : Nat), (∀ x, nth 0 l x = nth 0 dad (j + x)) →
@@ -339,7 +338,7 @@ theorem fly_ok {p fw past al pq dad q n mm rd ep f} (hW : W.Ok m) (hF : Flights 
   cases p with
   | firm c =>
     obtain ⟨hc, hm⟩ := hp
-    have hU := firm_used hc hm
+    have hU := used_firm hc hm
     have hcell : cellOf c = c := by unfold cellOf; rw [if_neg (by omega)]
     have h : (frc (nth 0 al c) fun old => each (leg m go (nth noTab tb c) c 1 old f q n mm rd ep past al pq dad) old ((nth noTab tb c).row0 f)) = true := h
     rw [frc_eq] at h
@@ -475,7 +474,7 @@ theorem trap_ok {key rd ep mm q k} : ∀ {l : List Past}, trap key rd ep mm q k 
 structure WInv (W : World) (m : Nat) (i : Nat → Nat) (R : Nat → Nat → Bool → Prop) (s : St) (fw Q n mm ep : Nat) (past : List Past) (al pq dad : List Nat) (a : Elt) : Prop where
   enc : Enc s.q Q n mm a
   emp : s.q = [] → s.pos.cell = 1
-  rd : s.rd ≤ 20
+  rd : s.rd ≤ 24
   pos : PosOk m R s.pos
   fw : FwOk W m fw s.pos
   ls : Lists W m i al pq dad
@@ -485,7 +484,7 @@ structure WInv (W : World) (m : Nat) (i : Nat → Nat) (R : Nat → Nat → Bool
 def GoAt (W : World) (m : Nat) (i : Nat → Nat) (R : Nat → Nat → Bool → Prop) (go : Go) (s : St) : Prop :=
   ∀ fw Q n mm ep past al pq dad a, WInv W m i R s fw Q n mm ep past al pq dad a → go s.pos.st s.pos.e fw Q n mm s.rd ep past al pq dad = true → W.Fin m inp0 s
 
-theorem fin_now {s : St} (hr : s.rd ≤ 20) (h : W.step m inp0 s = none ∨ Bad s.q ∨ W.Ever m s) : W.Fin m inp0 s := ⟨0, s, rfl, hr, h⟩
+theorem fin_now {s : St} (hr : s.rd ≤ 24) (h : W.step m inp0 s = none ∨ Bad s.q ∨ W.Ever m s) : W.Fin m inp0 s := ⟨0, s, rfl, hr, h⟩
 
 theorem node_ok (hW : W.Ok m) (hF : Flights W m tb i R) {s : St} (hg : ∀ s', W.step m inp0 s = some s' → GoAt W m i R go s') : GoAt W m i R (node m tb go) s := by
   intro fw Q n mm ep past al pq dad a I h
@@ -581,7 +580,7 @@ theorem mv_u (hW : W.Ok m) {f p p'} (hp : PosU m p) (h : W.mv m f p = some p') :
       | true => rw [g] at h; cases h; exact ⟨hy, g⟩
       | false => rw [g] at h; cases h; exact ⟨hU, hy⟩
   cases p with
-  | firm c => have hU := firm_used hp.1 hp.2; exact key hU (fun y δ e => (hW.ok c hU).lt y (hop_mem e)) h
+  | firm c => have hU := used_firm hp.1 hp.2; exact key hU (fun y δ e => (hW.ok c hU).lt y (hop_mem e)) h
   | on e x δ => exact key hp.1 (fun y δ' e1 => (hW.ok e hp.1).lt y (hop_mem e1)) h
 
 theorem cvr_wk (hW : W.Ok m) {n ps s} (hs : PosU m s.pos) (h : cvr 5 n ps = true) : ∃ p ∈ ps, Hits (W.step m inp0) (fun s => s.pos.cell) p s := by
@@ -605,7 +604,7 @@ theorem nth_map (tb : List Tab) (e : Nat) : nth 0 (tb.map Tab.full) e = (nth noT
     | zero => rfl
     | succ e => exact ih e
 
-theorem start_ok (hW : W.Ok m) (h6 : tb.length = 6) (hF : Flights W m tb i R) {path rd} (hrd : rd ≤ 20) (h : start' m tb rd path = true)
+theorem start_ok (hW : W.Ok m) (h6 : tb.length = 6) (hF : Flights W m tb i R) {path rd} (hrd : rd ≤ 24) (h : start' m tb rd path = true)
     (hp : Hits (W.step m inp0) (fun s => s.pos.cell) path ⟨pos0 m, [], rd⟩) : W.Fin m inp0 ⟨pos0 m, [], rd⟩ := by
   have key : ∀ (l : List Tab) (k : List Nat → Bool),
       List.rec (motive := fun _ => (List Nat → Bool) → Bool) (fun k => k []) (fun T _ ih k => frc T.full fun a => ih fun l => k (a :: l)) l k = k (l.map Tab.full) := by
@@ -634,7 +633,7 @@ theorem start_ok (hW : W.Ok m) (h6 : tb.length = 6) (hF : Flights W m tb i R) {p
       ⟨Nat.le_refl 2, fun h => by simp at h, fun h => by simp at h, fun h => by simp at h⟩, L, fun p hp => by cases hp⟩ h
 
 /-- **조각들이 모두 참이고 표가 빠짐없으면, 어떤 배치든 `Fin` 이다.** -/
-theorem pieces_ok (hW : W.Ok m) (h6 : tb.length = 6) (hT : ∀ e, Used m e → Covers (nth noTab tb e) m (cellOf e)) {ps rd} (hrd : rd ≤ 20)
+theorem pieces_ok (hW : W.Ok m) (h6 : tb.length = 6) (hT : ∀ e, Used m e → Covers (nth noTab tb e) m (cellOf e)) {ps rd} (hrd : rd ≤ 24)
     (hc : cvr 5 100 ps = true) (h : ∀ p ∈ ps, start' m tb rd p = true) : W.Fin m inp0 ⟨pos0 m, [], rd⟩ := by
   have : ∀ e, ∃ i R, Used m e → Follows (nth noTab tb e) m (cellOf e) (W.S e) (W.b e) i R := fun e => by
     by_cases he : Used m e

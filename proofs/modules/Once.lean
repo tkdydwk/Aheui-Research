@@ -35,14 +35,10 @@ def Fails (out : List Char) : Prop := out.head? = some '2' → '6' ∉ out
 theorem fails_step {n k s l i out f o s' l' i'} (h : veval w g (n+1) k s l i = some out)
     (e : vexec w (fetch g k) s l i = .ok f o s' l' i')
     (ho : (∃ c, o = [c] ∧ c ≠ '2') ∨ o = [] ∧ ∀ y, veval w g n (next g k f) s' l' i' = some y → Fails y) : Fails out := by
-  simp only [veval, e] at h
-  cases h1 : veval w g n (next g k f) s' l' i' with
-  | none => rw [h1] at h; cases h
-  | some y =>
-    rw [h1] at h; cases h
-    rcases ho with ⟨c, e, hc⟩ | ⟨e, h2⟩ <;> subst e
-    · intro h3; simp at h3; exact absurd h3 hc
-    · exact h2 y h1
+  obtain ⟨y, h1, rfl⟩ := veval_ok e h
+  rcases ho with ⟨c, e, hc⟩ | ⟨e, h2⟩ <;> subst e
+  · intro h3; simp at h3; exact absurd h3 hc
+  · exact h2 y h1
 
 /-- 54 가 없으면 `6` 을 출력할 수 없다. -/
 theorem dead (K : Look w A E D Z) (hok : ∀ k, Okay A (fetch g k)) :
@@ -53,10 +49,8 @@ theorem dead (K : Look w A E D Z) (hok : ∀ k, Okay A (fetch g k)) :
     intro k s l i out hl hi h
     have go : ∀ {f o s' l' i'}, vexec w (fetch g k) s l i = .ok f o s' l' i' → '6' ∉ o → (∀ v ∈ l', D v) → (∀ c ∈ i', c = '\n') → '6' ∉ out := by
       intro f o s' l' i' e ho h1 h2
-      simp only [veval, e] at h
-      cases e1 : veval w g n (next g k f) s' l' i' with
-      | none => rw [e1] at h; cases h
-      | some y => rw [e1] at h; cases h; simp [ho, ih _ _ _ _ _ h1 h2 e1]
+      obtain ⟨y, e1, rfl⟩ := veval_ok e h
+      simp [ho, ih _ _ _ _ _ h1 h2 e1]
     have n0 : ('6' : Char) ∉ ([] : List Char) := by simp
     rcases hok k with e | e | e | e | e | e | e | e | ⟨eA, e⟩
     · exact go (by rw [e]; rfl) n0 hl hi
@@ -227,18 +221,11 @@ theorem clash_step {n n' k s s' l l' i i' out out' f o t t' x x' j j'}
     (ho : o = [] ∨ ∃ c, o = [c])
     (ih : ∀ a b, veval w g n (next g k f) t x j = some a → veval w g n' (next g k f) t' x' j' = some b → Clash a b) :
     Clash out out' := by
-  simp only [veval, e] at h
-  simp only [veval, e'] at h'
-  cases h1 : veval w g n (next g k f) t x j with
-  | none => rw [h1] at h; cases h
-  | some a =>
-    cases h2 : veval w g n' (next g k f) t' x' j' with
-    | none => rw [h2] at h'; cases h'
-    | some b =>
-      rw [h1] at h; rw [h2] at h'; cases h; cases h'
-      rcases ho with e | ⟨c, e⟩ <;> subst e
-      · exact ih a b h1 h2
-      · intro h3 _ h4; simp at h3 h4; rw [h3] at h4; exact absurd h4 (by decide)
+  obtain ⟨a, h1, rfl⟩ := veval_ok e h
+  obtain ⟨b, h2, rfl⟩ := veval_ok e' h'
+  rcases ho with e | ⟨c, e⟩ <;> subst e
+  · exact ih a b h1 h2
+  · intro h3 _ h4; simp at h3 h4; rw [h3] at h4; exact absurd h4 (by decide)
 
 /-- 큐: 표적이 맨 앞에 오기 전. 표적 앞의 `L`, 뒤의 `B` 는 두 실행에서 같다. -/
 theorem hidden (K : Look w A E D Z) (hok : ∀ k, Okay A (fetch g k)) :

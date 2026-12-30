@@ -18,10 +18,10 @@ structure Fam (r0 : Nat) where
   odd : e % 2 = 1
   I : (Nat → Int) → Nat → List Char
   Good : (Nat → Int) → List Char → Prop
-  read : ∀ x, On lo x → ∀ i, r0 ≤ i → i ≤ 20 → ∃ c, I x i = c :: I x (i+1) ∧ (c.toNat : Int) = (rdD i).val x
-  tail : ∀ x x', On lo x → On lo x' → ∀ i, r0 ≤ i → i ≤ 21 → (∀ j, i ≤ j → x j = x' j) → I x i = I x' i
+  read : ∀ x, On lo x → ∀ i, r0 ≤ i → i ≤ 24 → ∃ c, I x i = c :: I x (i+1) ∧ (c.toNat : Int) = (rdD i).val x
+  tail : ∀ x x', On lo x → On lo x' → ∀ i, r0 ≤ i → i ≤ 25 → (∀ j, i ≤ j → x j = x' j) → I x i = I x' i
   first : ∀ x T, On lo x → Good x T → ∃ c r, T = c :: r ∧ ∀ v, chr v = c → v = e
-  det : ∀ x x' T, On lo x → On lo x' → Good x T → Good x' T → ∀ i, Free i → r0 ≤ i → i ≤ 20 → x i = x' i
+  det : ∀ x x' T, On lo x → On lo x' → Good x T → Good x' T → ∀ i, Free i → r0 ≤ i → i ≤ 24 → x i = x' i
 
 variable {g : List (List Char)} {m r0 : Nat} {F : Fam r0} {N : (Nat → Int) → Nat}
 
@@ -48,13 +48,13 @@ theorem Run.to {k k' D rd} (h : Run g F N k D rd) (ht : To wrap64 g k k') : Run 
 
 /-- 두 입력이 같은 상태가 되면 틀린다 -/
 theorem clash_out {k L J n n' x x' T T' i} (hx : On F.lo x) (hx' : On F.lo x') (h : veval wrap64 g n k 21 L J = some T) (h' : veval wrap64 g n' k 21 L J = some T')
-    (hg : F.Good x T) (hg' : F.Good x' T') (hi : Free i) (h1 : r0 ≤ i) (h2 : i ≤ 20) (hne : x i ≠ x' i) : False := by
+    (hg : F.Good x T) (hg' : F.Good x' T') (hi : Free i) (h1 : r0 ≤ i) (h2 : i ≤ 24) (hne : x i ≠ x' i) : False := by
   have := veval_det _ _ _ _ _ _ _ _ h h'
   subst this
   exact hne (F.det x x' T hx hx' hg hg' i hi h1 h2)
 
 /-- **잃으면 틀린다.** 다음 큐에 i 번째 숫자가 남지 않는 명령을 하면 모순이다. -/
-theorem lost {k D rd f L i} (h : Run g F N k D rd) (x x' : Nat → Int) (hx : On F.lo x) (hx' : On F.lo x') (hi : Free i) (h1 : r0 ≤ i) (h2 : i < rd) (hr : rd ≤ 20)
+theorem lost {k D rd f L i} (h : Run g F N k D rd) (x x' : Nat → Int) (hx : On F.lo x) (hx' : On F.lo x') (hi : Free i) (h1 : r0 ≤ i) (h2 : i < rd) (hr : rd ≤ 24)
     (hne : x i ≠ x' i) (same : ∀ j, rd ≤ j → x j = x' j)
     (e : ∀ J, vexec wrap64 (fetch g k) 21 (D.map (Dat.val x)) J = .ok f [] 21 L J) (e' : ∀ J, vexec wrap64 (fetch g k) 21 (D.map (Dat.val x')) J = .ok f [] 21 L J) : False := by
   obtain ⟨n, T, _, a2, a3⟩ := h x hx
@@ -126,7 +126,7 @@ theorem Grid.next_s (G : Grid g m) {p k f} (h : G.At p k) : (next g k f).s = 1 �
 /-- 큐가 비는 순간: 상수 하나만 있었고, 자유 숫자는 아직 읽지 않았다 -/
 def Emptied (g : List (List Char)) (F : Fam r0) (N : (Nat → Int) → Nat) : Prop := ∃ k rd, (k.s = 1 ∨ k.s = 2) ∧ r0 < rd ∧ rd ≤ 2 ∧ Run g F N k [] rd
 
-theorem sim_step (G : Grid g m) {s D k} (S : Tally r0 s D) (hA : G.At s.pos k) (hr : s.rd ≤ 20) (h : Run g F N k D s.rd) :
+theorem sim_step (G : Grid g m) {s D k} (S : Tally r0 s D) (hA : G.At s.pos k) (hr : s.rd ≤ 24) (h : Run g F N k D s.rd) :
     (∃ s' D' k', G.world.step m inp0 s = some s' ∧ Tally r0 s' D' ∧ G.At s'.pos k' ∧ Run g F (fun x => N x - 1) k' D' s'.rd) ∨ Emptied g F N := by
   obtain ⟨hc, hf⟩ := G.cell_lt hA
   have hlt : ∀ i ∈ ids D, i < s.rd := fun i hi => ((S.ids i).1 hi).2.2

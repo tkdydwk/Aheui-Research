@@ -38,7 +38,7 @@ structure Tabs (T : List (List Nat)) (N H : List Nat) (L : List (List Int)) (X :
 def srcOk (L : List (List Int)) : Bool :=
   L.contains [955, 553, 377, 737, 797] && L.contains [155, 553, 377, 737, 797] && L.all fun ns => (cod ns).all (fun a => decide (1 ≤ a ∧ a ≤ 57)) && decide (17 ≤ (cod ns).length)
 
-theorem Jt.srcs {p c0 neg A C} (J : Jt Rv p c0 neg A C) {L} (hL : libOk L = true) (h2 : srcOk L = true) (o ho) {c} (hc : c = [] ∨ c = [10] ∨ c = [57, 10]) : ∃ b, Src (J.fz hL o ho) c b := by
+theorem Jt.srcs {p c0 neg A C} (J : Jt Rv 5 p c0 neg A C) {L} (hL : libOk L = true) (h2 : srcOk L = true) (o ho) {c} (hc : c = [] ∨ c = [10] ∨ c = [57, 10]) : ∃ b, Src (J.fz hL o ho) c b := by
   unfold srcOk at h2
   simp only [Bool.and_eq_true, List.contains_iff_mem, List.all_eq_true, decide_eq_true_eq] at h2
   obtain ⟨⟨hx, hy⟩, hall⟩ := h2
@@ -62,7 +62,7 @@ theorem Jt.srcs {p c0 neg A C} (J : Jt Rv p c0 neg A C) {L} (hL : libOk L = true
     intro e; rw [e] at this; exact this rfl
 
 /-- **앞에 정해진 글자가 c 인 자리에서는 옳은 풀이가 이어질 수 없다.** 도중에 큐가 비는 경우는 가정 `hrec` 가 맡는다. -/
-theorem core {T N H L X t ps t1 t0} (B : Tabs T N H L X t ps t1 t0) (hs2 : srcOk L = true) (G : Tile .add g) (hok : ∀ k, Okay [.add] (fetch g k)) {k pfx o c neg A C} (J : Jt Rv pfx c neg A C)
+theorem core {T N H L X t ps t1 t0} (B : Tabs T N H L X t ps t1 t0) (hs2 : srcOk L = true) (G : Tile .add g) (hok : ∀ k, Okay [.add] (fetch g k)) {k pfx o c neg A C} (J : Jt Rv 5 pfx c neg A C)
     (hc3 : c = [] ∨ c = [10] ∨ c = [57, 10]) (hF : c = [] ∨ (Fm9 pfx ∧ ∃ C', C = [200, 202, 204] ++ C')) (hr : Rea g k pfx o) (hrec : ∀ j k', 1 ≤ j → j ≤ c.length → Rea g k' (pfx ++ txt (c.take j)) o → False) : False := by
   have hL := B.lib
   let F := J.fz hL o hr.o1
@@ -160,15 +160,16 @@ theorem no_add_of {T N H L X t ps t1 t0} (B : Tabs T N H L X t ps t1 t0) (hs2 : 
   intro hs
   have P := shp_of h h7 (.inl rfl) hs
   obtain ⟨G⟩ := P.tile
-  obtain ⟨k, p, o, c, neg, A, C, hr, J, h3, hF⟩ := P.begin rsv_rv h
+  obtain ⟨k, p, o, c, neg, A, C, hr, J, h3, hF⟩ := P.begin rsv_rv (K := 5) (by decide) h
   -- 앞에 정해진 글자가 없으면 끝난다
-  have c0 : ∀ {k p neg A C}, Jt Rv p [] neg A C → Rea (rows src) k p o → False := fun J hr => core B hs2 G P.okay J (.inl rfl) (.inl rfl) hr fun j _ h1 h2 => by simp at h2; omega
+  have c0 : ∀ {k p neg A C}, Jt Rv 5 p [] neg A C → Rea (rows src) k p o → False := fun J hr => core B hs2 G P.okay J (.inl rfl) (.inl rfl) hr fun j _ h1 h2 => by simp at h2; omega
   -- 줄바꿈만 정해져 있으면, 큐가 비었을 때는 줄바꿈까지 읽은 것이다
-  have c1 : ∀ {k p neg A C}, Jt Rv p [10] neg A C → Fm9 p ∧ (∃ C', C = [200, 202, 204] ++ C') → Rea (rows src) k p o → False := fun {k p neg A C} J hF hr => core B hs2 G P.okay J (.inr (.inl rfl)) (.inr hF) hr fun j k' h1 h2 hr' => by
+  have c1 : ∀ {k p neg A C}, Jt Rv 5 p [10] neg A C → Fm9 p ∧ (∃ C', C = [200, 202, 204] ++ C') → Rea (rows src) k p o → False := fun {k p neg A C} J hF hr => core B hs2 G P.okay J (.inr (.inl rfl)) (.inr hF) hr fun j k' h1 h2 hr' => by
     have hj : j = 1 := by simp at h2; omega
     subst hj
     refine c0 (p := p ++ txt [10]) (neg := neg) (A := A) (C := C) ⟨J.nd, J.vals, J.len, fun n t h1 h2 => ?_⟩ hr'
     rw [← J.eq n t h1 h2, List.append_assoc, ← List.append_assoc (txt [10]), ← txt_app]; rfl
+  have hF := hF rfl
   rcases h3 with rfl | rfl | ⟨rfl, rfl⟩
   · exact c0 J hr
   · exact c1 J (hF.resolve_left (by simp)) hr

@@ -75,13 +75,8 @@ theorem splitB {g' A} (hc : Cut g g') (hok : ∀ k, Okay A (fetch g k)) : ∀ n 
       | stuck => simp [veval, e] at h
       | ok f out s' l' i' =>
         have := stay (hok k) hs e; subst this
-        obtain ⟨m, T1, h1, h2⟩ := vstep h e
-        have h3 : ∃ o T' m, veval wrap64 g' m (next g k f) 0 l' i' = some o ∧ T1 = o ++ T' ∧ Tail g i' T' := by
-          simp only [veval, e] at h
-          cases e1 : veval wrap64 g n (next g k f) 0 l' i' with
-          | none => rw [e1] at h; cases h
-          | some T2 => have := veval_det _ _ _ _ _ _ _ _ e1 h1; subst this; exact ih _ _ _ _ (next_s hk) e1
-        obtain ⟨o, T', m', a1, a2, a3⟩ := h3
+        obtain ⟨T1, h1, h2⟩ := veval_ok e h
+        obtain ⟨o, T', m', a1, a2, a3⟩ := ih _ _ _ _ (next_s hk) h1
         refine ⟨out ++ o, T', m'+1, ok_step (by rw [c2]; exact a1) (by rw [c1]; exact e), by rw [h2, a2, List.append_assoc], ?_⟩
         rcases a3 with a3 | ⟨k', i2, m2, b1, b2, b3⟩
         · exact .inl a3
@@ -121,12 +116,7 @@ theorem splitS {g' A} (hc : Cut g g') (hok : ∀ k, Okay A (fetch g k)) (fin : L
             exact ⟨x, List.suffix_refl _, a, fun z => b _⟩
         obtain ⟨x', hx', ei, e'⟩ := h3
         subst ei
-        have h4 : ∃ T1, veval wrap64 g n (next g k f) 0 l' (x' ++ fin) = some T1 ∧ T = out ++ T1 := by
-          simp only [veval, e] at h
-          cases e1 : veval wrap64 g n (next g k f) 0 l' (x' ++ fin) with
-          | none => rw [e1] at h; cases h
-          | some T1 => rw [e1] at h; simp at h; exact ⟨T1, rfl, h.symm⟩
-        obtain ⟨T1, a1, a2⟩ := h4
+        obtain ⟨T1, a1, a2⟩ := veval_ok e h
         rcases ih _ _ _ _ (hR.go (by simp [hx]) e) hn.1 hn.2 a1 with ⟨o, k', x2, d1, d2, d3, d5⟩ | ⟨o, T', m, d1, d2, d3⟩
         · left
           refine ⟨out ++ o, k', x2, d1, d2.trans hx', fun z n T h => ?_, d5⟩

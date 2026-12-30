@@ -104,26 +104,28 @@ def Fok (t : Vw) (f : Nat) : Prop := f = 0 ∨ match t with
   | .firm v s d => f = 2 + (v.toNat + 2 * s.toNat + 4 * d.toNat)
   | .slide a b => ∃ x y, f = 16 + (4 * x + y) ∧ (x = 0 ∨ x = 1 + a.toNat) ∧ (y = 0 ∨ y = 1 + b.toNat)
 
-/-- 배치 W 가 상태와 맞는다. a 축으로 칸 c 에 와 있다. -/
-structure Cs (T : List (List Nat)) (N H : List Nat) (W : Wd) (XA XB : List Nat) (Z m F : Nat) (a : Bool) (c : Nat) : Prop where
+/-- 배치 W 가 적어 둔 것과 맞는다 -/
+structure Sv (T : List (List Nat)) (N H : List Nat) (W : Wd) (XA XB : List Nat) (F : Nat) : Prop where
   ok : W.Ok
-  hc : c < 5
   la : XA.length = 5
   lb : XB.length = 5
   xa : ∀ z, z < 5 → ∀ i, Rix T N H (W.J false z) i → (nth 0 XA z).testBit i = true
   xb : ∀ z, z < 5 → ∀ i, Rix T N H (W.J true z) i → (nth 0 XB z).testBit i = true
+  f : ∀ z, z < 5 → Fok (W.ty z) (fld F z)
+/-- 배치 W 가 상태와 맞는다. a 축으로 칸 c 에 와 있다. -/
+structure Cs (T : List (List Nat)) (N H : List Nat) (W : Wd) (XA XB : List Nat) (Z m F : Nat) (a : Bool) (c : Nat) : Prop extends Sv T N H W XA XB F where
+  hc : c < 5
   cur : ∀ i, Rix T N H (W.J a c) i → Z.testBit i = true
   on : ∀ z, z < 5 → m.testBit z = true → W.J a z = W.J a c
-  f : ∀ z, z < 5 → Fok (W.ty z) (fld F z)
 
 /-- 도착한 자리와, 모음 방향으로 떠나는 줄·걸음·방향으로 K 를 부른다 -/
 def K2.at' (K : K2) (XA XB : List Nat) (Z m F : Nat) (a : Bool) (p : Ps) (first : Bool) (o : Bool × Bool × Bool) : Bool := K XA XB Z m F p.c a p.v p.s p.d first o.1 o.2.1 o.2.2
 
 theorem Cs.setF {XA XB Z m F a c y t} (h : Cs T N H W XA XB Z m F a c) (hy : y < 5) (ht : fld F y + t < 256) (h' : Fok (W.ty y) (fld F y + t)) : Cs T N H W XA XB Z m (add8 F y t) a c :=
-  ⟨h.ok, h.hc, h.la, h.lb, h.xa, h.xb, h.cur, h.on, fun z hz => by
+  ⟨⟨h.ok, h.la, h.lb, h.xa, h.xb, fun z hz => by
     rw [fld_add hy hz ht]; split
     · rename_i e; subst e; exact h'
-    · exact h.f z hz⟩
+    · exact h.f z hz⟩, h.hc, h.cur, h.on⟩
 
 theorem arr_ok {XA XB Z m F y v s d} (h : Cs T N H W XA XB Z m F v y) (hr : arr2 K XA XB F y v s d Z m (fld F y) = true) :
     ∃ F' first, Cs T N H W XA XB Z m F' v y ∧ K.at' XA XB Z m F' v (W.at' y v s d) first ((W.ty y).out v s d true) = true := by
@@ -263,7 +265,7 @@ theorem mv_ok (hT : TabOk T N H) {XA XB Z m F c v s d y} (h : Cs T N H W XA XB Z
   have hb := (bif_and hb).1
   rw [frc_eq, frc_eq] at hb
   have hC : Cs T N H W XA XB (salt (Nat.land (Nat.land Z (nth 0 (nth [] T (10 * s.toNat + 5 * d.toNat + c)) y)) (nth 0 (Bool.rec XA XB v : List Nat) y))) (Nat.lor m (Nat.shiftLeft 1 y)) F v y := by
-    refine ⟨h.ok, hy5, h.la, h.lb, h.xa, h.xb, fun j hj => by rw [salt_bit hj.i0]; exact hZ j (hJ ▸ hj), fun z hz hm => ?_, h.f⟩
+    refine ⟨h.toSv, hy5, fun j hj => by rw [salt_bit hj.i0]; exact hZ j (hJ ▸ hj), fun z hz hm => ?_⟩
     rw [lor_bit, one_bit, Bool.or_eq_true] at hm
     rcases hm with hm | hm
     · rw [h.on z hz hm, hJ]
@@ -344,7 +346,7 @@ theorem lv_ok (hT : TabOk T N H) (hl : ∀ r, r < 20 → (nth [] T r).length = 5
     have h1 : (frc (Nat.shiftLeft 1 c) fun m' => mv2 K XA' XB' m' F v s d (salt (cut2 N m c (nth 0 (Bool.rec XA XB v : List Nat) c))) (nth [] T (10 * s.toNat + 5 * d.toNat + c)) (Bool.rec XA' XB' v)) = true := h1
     rw [frc_eq] at h1
     have hC : Cs T N H W XA' XB' (salt (cut2 N m c (nth 0 (Bool.rec XA XB v : List Nat) c))) (Nat.shiftLeft 1 c) F v c :=
-      ⟨h.ok, h.hc, l1, l2, x1, x2, fun j hj => by rw [salt_bit hj.i0]; exact hW j hj, fun z _ hm => by rw [one_bit] at hm; rw [of_decide_eq_true hm], h.f⟩
+      ⟨⟨h.ok, l1, l2, x1, x2, h.f⟩, h.hc, fun j hj => by rw [salt_bit hj.i0]; exact hW j hj, fun z _ hm => by rw [one_bit] at hm; rw [of_decide_eq_true hm]⟩
     obtain ⟨Z', m', F', first, q1, q2⟩ := mv_ok hT hC hy h1 hl
     exact ⟨_, _, Z', m', F', first, q1, q2⟩
   have same : v = a → mv2 K XA XB m F v s d Z (nth [] T (10 * s.toNat + 5 * d.toNat + c)) (Bool.rec XA XB v) = true →

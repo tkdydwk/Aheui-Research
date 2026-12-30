@@ -97,11 +97,7 @@ theorem empty_run {a : Op} (ha : a = .add ∨ a = .sub) (hok : ∀ k, Okay [a] (
       have st : ToE g k (next g k f) := fun n i T h => by
         obtain ⟨m, h1, h2⟩ := vstep' h (e i); exact ⟨m, by omega, h2⟩
       have hs' : (next g k f).s = 1 ∨ (next g k f).s = 2 := by have := next_s12 (g := g) (k := k) (f := f) (by omega) (by omega); omega
-      have h' : veval wrap64 g n (next g k f) 21 [] i = some T := by
-        simp only [veval, e] at h
-        cases e1 : veval wrap64 g n (next g k f) 21 [] i with
-        | none => rw [e1] at h; cases h
-        | some T' => rw [e1] at h; exact h
+      obtain ⟨T, h', rfl⟩ := veval_ok (e i) h
       rcases ih _ _ _ hs' h' with h | ⟨k', a, b, c⟩
       · exact .inl h
       · refine .inr ⟨k', a, b, fun n i T h => ?_⟩

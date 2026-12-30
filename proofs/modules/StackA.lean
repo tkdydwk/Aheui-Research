@@ -227,95 +227,83 @@ variable {w : Int → Int} {g : List (List Char)}
 theorem run_succ {n c o c' o' d} (h : sstep w g c = .ok o c') (h' : run w g n c' = some (o', d)) :
     run w g (n+1) c = some (o ++ o', d) := by simp [run, h, h']
 
+/-- 한 걸음을 떼어 낸다 -/
+theorem run_inv {n c o c'} (h : run w g (n+1) c = some (o, c')) : ∃ o1 c1 o2, sstep w g c = .ok o1 c1 ∧ run w g n c1 = some (o2, c') ∧ o = o1 ++ o2 := by
+  simp only [run] at h
+  split at h
+  · rename_i o1 c1 e
+    obtain ⟨x, e2, e3⟩ := Option.map_eq_some_iff.1 h
+    cases e3; exact ⟨o1, c1, x.1, e, e2, rfl⟩
+  · cases h
+theorem seval_inv {n c T} (h : seval w g (n+1) c = some T) : (sstep w g c = .halt ∧ T = []) ∨ ∃ o c1 T1, sstep w g c = .ok o c1 ∧ seval w g n c1 = some T1 ∧ T = o ++ T1 := by
+  simp only [seval] at h
+  split at h
+  · rename_i e; cases h; exact .inl ⟨e, rfl⟩
+  · cases h
+  · rename_i o1 c1 e
+    obtain ⟨x, e2, e3⟩ := Option.map_eq_some_iff.1 h
+    exact .inr ⟨o1, c1, x, e, e2, e3.symm⟩
+theorem sstep_halt {c} : sstep w g c = .halt ↔ act w (fetch g c.q.k) c.q.s c.q.p = .halt := by
+  constructor
+  · intro e
+    simp only [sstep] at e
+    split at e
+    · assumption
+    · split at e <;> cases e
+    · cases e
+    · cases e
+    · split at e <;> cases e
+    · split at e
+      · split at e <;> cases e
+      · cases e
+  · intro e; simp only [sstep, e]
+
 theorem run_add : ∀ {n m c o c' o' d}, run w g n c = some (o, c') → run w g m c' = some (o', d) →
     run w g (n+m) c = some (o ++ o', d) := by
   intro n
   induction n with
-  | zero => intro m c o c' o' d h h'; simp [run] at h; obtain ⟨a, b⟩ := h; subst a; subst b; simpa using h'
+  | zero => intro m c o c' o' d h h'; cases h; simpa using h'
   | succ n ih =>
     intro m c o c' o' d h h'
-    simp only [run] at h
-    cases e : sstep w g c with
-    | halt => rw [e] at h; cases h
-    | stuck => rw [e] at h; cases h
-    | ok o1 c1 =>
-      rw [e] at h; simp only at h
-      cases e2 : run w g n c1 with
-      | none => rw [e2] at h; cases h
-      | some x =>
-        obtain ⟨o2, c2⟩ := x
-        rw [e2] at h; simp at h; obtain ⟨a, b⟩ := h; subst a; subst b
-        rw [Nat.add_right_comm, run_succ e (ih e2 h')]; simp
+    obtain ⟨o1, c1, o2, e1, e2, rfl⟩ := run_inv h
+    rw [Nat.add_right_comm, List.append_assoc]; exact run_succ e1 (ih e2 h')
 
 theorem seval_run : ∀ {n m c o c'} , run w g n c = some (o, c') → seval w g (n+m) c = (seval w g m c').map (o ++ ·) := by
   intro n
   induction n with
-  | zero => intro m c o c' h; simp [run] at h; obtain ⟨a, b⟩ := h; subst a; subst b; simp
+  | zero => intro m c o c' h; cases h; simp
   | succ n ih =>
     intro m c o c' h
-    simp only [run] at h
-    cases e : sstep w g c with
-    | halt => rw [e] at h; cases h
-    | stuck => rw [e] at h; cases h
-    | ok o1 c1 =>
-      rw [e] at h; simp only at h
-      cases e2 : run w g n c1 with
-      | none => rw [e2] at h; cases h
-      | some x =>
-        obtain ⟨o2, c2⟩ := x
-        rw [e2] at h; simp at h; obtain ⟨a, b⟩ := h; subst a; subst b
-        rw [Nat.add_right_comm]; simp only [seval, e, ih e2, Option.map_map]
-        congr 1; funext x; simp
+    obtain ⟨o1, c1, o2, e1, e2, rfl⟩ := run_inv h
+    rw [Nat.add_right_comm]; simp only [seval, e1, ih e2, Option.map_map]
+    congr 1; funext x; simp
 
 theorem seval_det : ∀ {n n' c a b}, seval w g n c = some a → seval w g n' c = some b → a = b := by
   intro n
   induction n with
-  | zero => intro n' c a b h; simp [seval] at h
+  | zero => intro n' c a b h; cases h
   | succ n ih =>
     intro n' c a b h h'
     cases n' with
-    | zero => simp [seval] at h'
+    | zero => cases h'
     | succ n' =>
-      simp only [seval] at h h'
-      cases e : sstep w g c with
-      | halt => rw [e] at h h'; cases h; cases h'; rfl
-      | stuck => rw [e] at h; cases h
-      | ok o c' =>
-        rw [e] at h h'; simp only at h h'
-        cases h1 : seval w g n c' with
-        | none => rw [h1] at h; cases h
-        | some x =>
-          cases h2 : seval w g n' c' with
-          | none => rw [h2] at h'; cases h'
-          | some y => rw [h1] at h; rw [h2] at h'; cases h; cases h'; rw [ih h1 h2]
+      rcases seval_inv h with ⟨e, rfl⟩ | ⟨o, c1, T, e, e2, rfl⟩ <;> rcases seval_inv h' with ⟨e', rfl⟩ | ⟨o', c1', T', e', e2', rfl⟩ <;> rw [e] at e' <;> cases e'
+      rw [ih e2 e2']
 
 /-- 끝나는 실행은 도중의 상태에서도 끝나고, 출력은 이어 붙인 것이다. 남은 걸음은 줄어든다. -/
 theorem seval_split : ∀ {n N c o c' T}, run w g n c = some (o, c') → seval w g N c = some T →
     ∃ T' m, T = o ++ T' ∧ seval w g m c' = some T' ∧ N = n + m := by
   intro n
   induction n with
-  | zero => intro N c o c' T h h'; simp [run] at h; obtain ⟨a, b⟩ := h; subst a; subst b; exact ⟨T, N, rfl, h', by omega⟩
+  | zero => intro N c o c' T h h'; cases h; exact ⟨T, N, rfl, h', by omega⟩
   | succ n ih =>
     intro N c o c' T h h'
     cases N with
-    | zero => simp [seval] at h'
+    | zero => cases h'
     | succ N =>
-      simp only [run] at h; simp only [seval] at h'
-      cases e : sstep w g c with
-      | halt => rw [e] at h; cases h
-      | stuck => rw [e] at h; cases h
-      | ok o1 c1 =>
-        rw [e] at h h'; simp only at h h'
-        cases e2 : run w g n c1 with
-        | none => rw [e2] at h; cases h
-        | some x =>
-          cases e3 : seval w g N c1 with
-          | none => rw [e3] at h'; cases h'
-          | some y =>
-            obtain ⟨o2, c2⟩ := x
-            rw [e2] at h; rw [e3] at h'; simp at h h'
-            obtain ⟨a, b⟩ := h; subst a; subst b; subst h'
-            obtain ⟨T', m, a, b, c⟩ := ih e2 e3
-            exact ⟨T', m, by simp [a], b, by omega⟩
+      obtain ⟨o1, c1, o2, e1, e2, rfl⟩ := run_inv h
+      rcases seval_inv h' with ⟨e, _⟩ | ⟨o', c1', T1, e, e3, rfl⟩ <;> rw [e1] at e <;> cases e
+      obtain ⟨T', m, a, b, c⟩ := ih e2 e3
+      exact ⟨T', m, by simp [a], b, by omega⟩
 
 end Aheui

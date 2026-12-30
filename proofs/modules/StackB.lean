@@ -9,15 +9,13 @@ def SS (w : Int → Int) (g : List (List Char)) (q : Md) (u : List Int) (o : Lis
 
 /-- 한 걸음의 네 종류 -/
 inductive Kind (w : Int → Int) (g : List (List Char)) (c : Cfg) (o : List Char) (c' : Cfg) : Prop where
-  | top (u u' l : List Int) (h1 : c.l = u ++ l) (h2 : c'.l = u' ++ l) (hi : c'.i = c.i) (hs : SS w g c.q u o c'.q u')
+  | top (u u' l : List Int) (h1 : c.l = u ++ l) (h2 : c'.l = u' ++ l) (hs : SS w g c.q u o c'.q u')
       (h3 : (u = [] ∧ u' = []) ∨ (fetch g c.q.k ≠ .nop ∧
         ((u = [] ∧ ∃ v, u' = [v]) ∨ (∃ a, u = [a] ∧ (u' = [] ∨ (∃ v, u' = [v]) ∨ ∃ v y, u' = [v, y])) ∨
           (∃ a b, u = [a, b] ∧ ((∃ v, u' = [v]) ∨ ∃ v y, u' = [v, y])))))
-  | fail (h1 : c'.l = c.l) (h2 : c.l.length ≤ 1) (hi : c'.i = c.i) (ho : o = []) (hn : fetch g c.q.k ≠ .nop)
-  | reset (h1 : c'.l = []) (hi : c'.i = c.i) (ho : o = []) (hn : fetch g c.q.k ≠ .nop)
-  | read (r : List Char → Option (Int × List Char)) (v : Int) (hr : r = parseNum ∨ r = rchr) (h : r c.i = some (v, c'.i))
-      (ho : o = []) (h1 : c'.l = v :: c.l) (hn : fetch g c.q.k ≠ .nop)
-      (hf : ∀ l i i', r i = some (v, i') → sstep w g ⟨c.q, l, i⟩ = .ok [] ⟨c'.q, v :: l, i'⟩)
+  | fail (h1 : c'.l = c.l) (h2 : c.l.length ≤ 1)
+  | reset (h1 : c'.l = [])
+  | read (r : List Char → Option (Int × List Char)) (v : Int) (hr : r = parseNum ∨ r = rchr) (h : r c.i = some (v, c'.i)) (h1 : c'.l = v :: c.l)
 
 theorem bin_act {w o f} (h : binFun w o = some f) (s p) : act w o s p = .two fun a b => (f b a).map ([·]) := by
   cases o <;> simp [binFun] at h <;> subst h <;> rfl
@@ -28,7 +26,7 @@ theorem kind {c o c'} (h : sstep w g c = .ok o c') : Kind w g c o c' := by
       ((u = []) ∨ (fetch g q.k ≠ .nop ∧ ∃ v, u = [v])) → Kind w g ⟨q, l, i⟩ o c' := by
     intro p u e hu
     simp only [sstep, e] at h; cases h
-    refine .top [] u l rfl rfl rfl (fun r i => by simp only [sstep, e]; rfl) ?_
+    refine .top [] u l rfl rfl (fun r i => by simp only [sstep, e]; rfl) ?_
     rcases hu with x | ⟨x, y⟩
     · exact .inl ⟨rfl, x⟩
     · exact .inr ⟨x, .inl ⟨rfl, y⟩⟩
@@ -37,23 +35,23 @@ theorem kind {c o c'} (h : sstep w g c = .ok o c') : Kind w g c o c' := by
     intro f e hn hu
     simp only [sstep, e] at h
     cases l with
-    | nil => simp only at h; cases h; exact .fail rfl (by simp) rfl rfl hn
+    | nil => simp only at h; cases h; exact .fail rfl (by simp)
     | cons a l =>
       simp only at h; cases h
-      exact .top [a] _ l rfl rfl rfl (fun r i => by simp only [sstep, e]; rfl) (.inr ⟨hn, .inr (.inl ⟨a, rfl, hu a⟩)⟩)
+      exact .top [a] _ l rfl rfl (fun r i => by simp only [sstep, e]; rfl) (.inr ⟨hn, .inr (.inl ⟨a, rfl, hu a⟩)⟩)
   have tw : ∀ f, act w (fetch g q.k) q.s q.p = .two f → fetch g q.k ≠ .nop →
       (∀ a b u, f a b = some u → (∃ v, u = [v]) ∨ ∃ v y, u = [v, y]) → Kind w g ⟨q, l, i⟩ o c' := by
     intro f e hn hu
     simp only [sstep, e] at h
     rcases l with _ | ⟨a, _ | ⟨b, l⟩⟩
-    · simp only at h; cases h; exact .fail rfl (by simp) rfl rfl hn
-    · simp only at h; cases h; exact .fail rfl (by simp) rfl rfl hn
+    · simp only at h; cases h; exact .fail rfl (by simp)
+    · simp only at h; cases h; exact .fail rfl (by simp)
     · simp only at h
       cases e2 : f a b with
       | none => rw [e2] at h; cases h
       | some u =>
         rw [e2] at h; simp only at h; cases h
-        exact .top [a, b] u l rfl rfl rfl (fun r i => by simp only [sstep, e, List.cons_append, List.nil_append, e2])
+        exact .top [a, b] u l rfl rfl (fun r i => by simp only [sstep, e, List.cons_append, List.nil_append, e2])
           (.inr ⟨hn, .inr (.inr ⟨a, b, rfl, hu a b u e2⟩)⟩)
   have rd : ∀ r, act w (fetch g q.k) q.s q.p = .rd r → fetch g q.k ≠ .nop → (r = parseNum ∨ r = rchr) →
       Kind w g ⟨q, l, i⟩ o c' := by
@@ -64,7 +62,7 @@ theorem kind {c o c'} (h : sstep w g c = .ok o c') : Kind w g c o c' := by
     | some x =>
       obtain ⟨v, i'⟩ := x
       rw [e2] at h; simp only at h; cases h
-      exact .read r v hr e2 rfl rfl hn (fun l i i' e3 => by simp only [sstep, e, e3])
+      exact .read r v hr e2 rfl
   have bi : ∀ f, binFun w (fetch g q.k) = some f → fetch g q.k ≠ .nop → Kind w g ⟨q, l, i⟩ o c' := by
     intro f hf hn
     refine tw _ (bin_act hf _ _) hn ?_
@@ -95,7 +93,7 @@ theorem kind {c o c'} (h : sstep w g c = .ok o c') : Kind w g c o c' := by
     · exact fr q.p [] (by rw [e]; simp [act, hj]) (.inl rfl)
     · have e2 : act w (fetch g q.k) q.s q.p = .reset j := by rw [e]; simp [act, hj]
       simp only [sstep, e2] at h; cases h
-      exact .reset rfl rfl rfl (by simp [e])
+      exact .reset rfl
   | mov j =>
     refine on _ (by rw [e]; rfl) (by simp [e]) (fun a => ?_)
     by_cases hj : j = q.s
@@ -105,25 +103,12 @@ theorem kind {c o c'} (h : sstep w g c = .ok o c') : Kind w g c o c' := by
 theorem run_sub {n m c o c1 o1 e} (h : run w g n c = some (o, c1)) (h' : run w g (n+m) c = some (o1, e)) :
     ∃ o2, run w g m c1 = some (o2, e) := by
   induction n generalizing c o o1 with
-  | zero => simp [run] at h; obtain ⟨a, b⟩ := h; subst b; exact ⟨o1, by simpa using h'⟩
+  | zero => cases h; exact ⟨o1, by simpa using h'⟩
   | succ n ih =>
     rw [Nat.add_right_comm] at h'
-    simp only [run] at h h'
-    cases e1 : sstep w g c with
-    | halt => rw [e1] at h; cases h
-    | stuck => rw [e1] at h; cases h
-    | ok o3 c3 =>
-      rw [e1] at h h'; simp only at h h'
-      cases e2 : run w g n c3 with
-      | none => rw [e2] at h; cases h
-      | some x =>
-        cases e4 : run w g (n+m) c3 with
-        | none => rw [e4] at h'; cases h'
-        | some y =>
-          obtain ⟨o5, c5⟩ := x; obtain ⟨o6, c6⟩ := y
-          rw [e2] at h; rw [e4] at h'; simp at h h'
-          obtain ⟨_, b⟩ := h; obtain ⟨_, d⟩ := h'; subst b; subst d
-          exact ih e2 e4
+    obtain ⟨_, _, _, e1, e2, _⟩ := run_inv h
+    obtain ⟨_, _, _, e3, e4, _⟩ := run_inv h'
+    rw [e1] at e3; cases e3; exact ih e2 e4
 
 /-- 아래에 무엇이 있든 n 걸음 뒤에 u 가 u' 로 바뀐다. -/
 def RR (w : Int → Int) (g : List (List Char)) (n : Nat) (q : Md) (u : List Int) (q' : Md) (u' : List Int) : Prop :=
@@ -198,10 +183,10 @@ theorem HI.step {Mk h c o c'} (h1 : 1 ≤ h) (H : HI w g Mk h c) (k : Kind w g c
     (hM : fetch g c.q.k ≠ .nop → ∀ x ∈ c'.l, Mk c'.q x) : HI w g Mk h c' ∨
     ∃ v r, c'.l = v :: c.l ∧ (r = parseNum ∨ r = rchr) ∧ r c.i = some (v, c'.i) := by
   cases k with
-  | fail e1 e2 _ _ _ => exact .inl (.base (by rw [e1]; omega))
-  | reset e1 _ _ _ => exact .inl (.base (by rw [e1]; simp))
-  | read r v h1 h2 _ e _ _ => exact .inr ⟨v, r, e, h1, h2⟩
-  | top u u' l e1 e2 _ hs h3 =>
+  | fail e1 e2 => exact .inl (.base (by rw [e1]; omega))
+  | reset e1 => exact .inl (.base (by rw [e1]; simp))
+  | read r v h1 h2 e => exact .inr ⟨v, r, e, h1, h2⟩
+  | top u u' l e1 e2 hs h3 =>
     left
     obtain ⟨ms, ys, rest, e, hrest, T, hm⟩ := H
     rw [e1] at e
