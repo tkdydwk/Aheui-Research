@@ -115,18 +115,6 @@ theorem chs_inj : ∀ n i b b', b < 8^n → b' < 8^n → (∀ v ∈ chs n i b, v
       · exact e
     omega
 
-/-- 나머지 자리를 채우는 수들 -/
-def rst : List Int := (List.range 1177).map fun i : Nat => if i < 601 then (i : Int) - 700 else (i : Int) - 177
-theorem rst_mem {v} (h : v ∈ rst) : (-700 ≤ v ∧ v ≤ -100) ∨ (424 ≤ v ∧ v < 1000) := by
-  obtain ⟨i, hi, rfl⟩ := List.mem_map.1 h
-  have := List.mem_range.1 hi; split <;> omega
-theorem rst_nd : rst.Nodup := by
-  unfold rst
-  rw [List.nodup_iff_pairwise_ne, List.pairwise_map]
-  refine (List.pairwise_lt_range (n := 1177)).imp fun {a b} h => ?_
-  split <;> split <;> omega
-theorem rst_len : rst.length = 1177 := by simp [rst]
-
 /-- 남은 글자의 수 -/
 theorem rst_txt : (text rst).length = 5309 := by decide +kernel
 theorem text_take (n) : (text (rst.take n)).length ≤ 5309 := by

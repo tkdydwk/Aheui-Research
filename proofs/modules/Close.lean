@@ -93,9 +93,6 @@ theorem nzr (w : Bool) (R : List Char) : ∀ {cs : List Nat} {q z : List Nat} {k
       refine ⟨trivial, vk_hd e5 (by omega) (by rw [e4]; exact hf1), ?_⟩
       rw [← e4]; exact f8 rfl
 
-/-- 앞에 c 가 정해져 있고 빈 큐로 k 에 있는 실행들이 모두 옳게 끝난다 -/
-def LiveE (g : List (List Char)) (F : Fz) (k : Ctl) (c : List Nat) : Prop := (k.s = 1 ∨ k.s = 2) ∧ ∀ z, F.Z z → ∃ n T, veval wrap64 g n k 21 [] (txt (c ++ z) ++ F.R) = some T ∧ F.Ans z T
-
 /-- 입력들이 갖추어야 할 것: 바탕이 되는 입력 b 와, 첫 숫자만 다른 두 입력 x, y -/
 structure Src (F : Fz) (c b : List Nat) : Prop where
   hb : F.Z b
@@ -117,9 +114,9 @@ theorem Fine2.app {l l' : List (Nat × Bool)} : ∀ {Q I s}, Fine2 (l ++ l') Q I
     obtain ⟨a, b⟩ := ih h3 h'
     exact ⟨⟨h1, h2, a⟩, b⟩
 
-/-- **표에서 다루는 되풀이 말고는 모두 모순이거나, 앞에 정해진 글자가 줄어든 새 시작이다.** -/
+/-- **표에서 다루는 되풀이 말고는 모두 모순이거나, 앞에 정해진 글자를 몇 개 읽고 빈 큐로 새로 시작한다.** -/
 theorem out_false (G : Tile g) (V) {F : Fz} {c b : List Nat} (hS : Src F c b) {p0 : Ps} (h1 : p0.c = 1) (hlive : G.Live V F p0 c) {Q} (hO : Out (G.wd V) Q p0)
-    (htab : ∀ u v p, Lp G V p0 p u v → (u ++ v).length ≤ 60 → Q u v p → False) (hemp : ∀ c' k, c'.length < c.length → c' <:+ c → LiveE g F k c' → False) : False := by
+    (htab : ∀ u v p, Lp G V p0 p u v → (u ++ v).length ≤ 60 → Q u v p → False) (hemp : ∀ j k, 1 ≤ j → j ≤ c.length → (k.s = 1 ∨ k.s = 2) → (∀ n Y T, G.Run V n p0 [] (txt (c.take j) ++ Y) T → ∃ n', veval wrap64 g n' k 21 [] Y = some T) → False) : False := by
   have hp0 : p0.c < 5 := by rw [h1]; decide
   have len17 : ∀ z, F.Z z → 17 ≤ (c ++ z).length := fun z hz => by rw [List.length_append]; have := (hS.all z hz).2; omega
   have nil0 : ∀ w k, ∀ a ∈ ([] : List Nat), Vk w k a := fun _ _ a h => by cases h
@@ -149,23 +146,24 @@ theorem out_false (G : Tile g) (V) {F : Fz} {c b : List Nat} (hS : Src F c b) {p
     have hl' : cs.length ≤ 60 := by simp at hl; omega
     have hc' : cs.count 1 ≤ 17 := by rw [List.count_append] at hc; omega
     have hct := ct hp hf hl' hc'
-    -- 어느 입력이든 같은 자리에서 큐가 빈다
-    have step : ∀ z, F.Z z → ∃ n T, veval wrap64 g n (next g (G.k V p) (decide (nC p.c ≤ lnL cs 0))) 21 [] (txt ((c ++ z).drop ((cs ++ [p.c]).count 1)) ++ F.R) = some T ∧ F.Ans z T := fun z hz => by
-      obtain ⟨n, T, b1, b2⟩ := hlive z hz
-      obtain ⟨q', z1, z2, k', e1, e2, e3, e4, e5, e6, e7, _⟩ := nzr false F.R (q := []) (k := 0) (t := 0) (nil0 _ _) (hS.all z hz).1 (Nat.le_refl _) (by omega) (Nat.le_trans hc' (len17 z hz)) hf
-      have e8 := runN_ok e3 nil_sm (fun a ha => ((hS.all z hz).1 a ha).ch) F.R
+    -- 글자를 넉넉히 주면 언제나 같은 자리에서 큐가 빈다
+    have step : ∀ (z : List Nat) (Y : List Char) n T, (∀ a ∈ z, Vk false 0 a) → (cs ++ [p.c]).count 1 ≤ z.length → G.Run V n p0 [] (txt z ++ Y) T →
+        ∃ n, veval wrap64 g n (next g (G.k V p) (decide (nC p.c ≤ lnL cs 0))) 21 [] (txt (z.drop ((cs ++ [p.c]).count 1)) ++ Y) = some T := fun z Y n T hz hcz b1 => by
+      have hcc : cs.count 1 ≤ z.length := by rw [List.count_append] at hcz; omega
+      obtain ⟨q', z1, z2, k', e1, e2, e3, e4, e5, e6, e7, _⟩ := nzr false Y (q := []) (k := 0) (t := 0) (nil0 _ _) hz (Nat.le_refl _) (by omega) hcc hf
+      have e8 := runN_ok e3 nil_sm (fun a ha => (hz a ha).ch) Y
       obtain ⟨n1, _, g1⟩ := hct.run hp0 e8.1 b1
       obtain ⟨n2, _, g2⟩ := G.run_one V (hct.lt hp0) g1
       have hlen : (q'.map val).length = lnL cs 0 := by rw [List.length_map]; exact e4
-      obtain ⟨o1, o2⟩ := one_nz (c := p.c) (Q := q'.map val) (I := txt z2 ++ F.R) (fun _ a t h => by
+      obtain ⟨o1, o2⟩ := one_nz (c := p.c) (Q := q'.map val) (I := txt z2 ++ Y) (fun _ a t h => by
         have : a ∈ q'.map val := by rw [h]; exact List.mem_cons_self ..
         obtain ⟨x, hx, rfl⟩ := List.mem_map.1 this
         have h5 := e5 x hx
         rw [val_small (h5.bd (by simp at e6; omega))]; have := h5.1; omega)
       rw [hlen] at o1 o2; rw [hm] at o2
       rw [o1, List.length_eq_zero_iff.1 o2] at g2
-      refine ⟨n2, T, ?_, b2⟩
-      have : (one p.c (q'.map val) (txt z2 ++ F.R)).2.1 = txt ((c ++ z).drop ((cs ++ [p.c]).count 1)) ++ F.R := by
+      refine ⟨n2, ?_⟩
+      have : (one p.c (q'.map val) (txt z2 ++ Y)).2.1 = txt (z.drop ((cs ++ [p.c]).count 1)) ++ Y := by
         rw [List.count_append, ← e2, e1]
         by_cases h : p.c = 1
         · rw [h] at hm; simp [lnC, nC] at hm
@@ -182,15 +180,17 @@ theorem out_false (G : Tile g) (V) {F : Fz} {c b : List Nat} (hS : Src F c b) {p
       | nil => cases hp; rw [h1]; decide
       | cons c0 cs => have := hp.head; rw [h1] at this; subst this; simp
     by_cases hr : (cs ++ [p.c]).count 1 ≤ c.length
-    · refine hemp (c.drop ((cs ++ [p.c]).count 1)) (next g (G.k V p) (decide (nC p.c ≤ lnL cs 0))) (by rw [List.length_drop]; omega) (List.drop_suffix _ _) ⟨?_, fun z hz => ?_⟩
+    · refine hemp _ (next g (G.k V p) (decide (nC p.c ≤ lnL cs 0))) r1 hr ?_ (fun n Y T h => ?_)
       · have : (G.k V p).s = 1 ∨ (G.k V p).s = 2 := by unfold Tile.k; simp only; split <;> simp
         have := next_s12 (g := g) (k := G.k V p) (f := decide (nC p.c ≤ lnL cs 0)) (by omega) (by omega); omega
-      · obtain ⟨n, T, g1, g2⟩ := step z hz
-        rw [List.drop_append_of_le_length hr] at g1
-        exact ⟨n, T, g1, g2⟩
+      · obtain ⟨n', h'⟩ := step (c.take ((cs ++ [p.c]).count 1)) Y n T (fun a ha => (hS.all b hS.hb).1 a (List.mem_append_left _ (List.mem_of_mem_take ha))) (by rw [List.length_take]; omega) h
+        rw [List.drop_eq_nil_of_le (by rw [List.length_take]; omega)] at h'
+        exact ⟨n', h'⟩
     · obtain ⟨d, d', r, hd, hx, hy⟩ := hS.xy
-      obtain ⟨n, T, g1, g2⟩ := step _ hx
-      obtain ⟨n', T', g1', g2'⟩ := step _ hy
+      obtain ⟨n0, T, g0, g2⟩ := hlive _ hx
+      obtain ⟨n0', T', g0', g2'⟩ := hlive _ hy
+      obtain ⟨n, g1⟩ := step _ _ _ _ (hS.all _ hx).1 (Nat.le_trans hc (len17 _ hx)) g0
+      obtain ⟨n', g1'⟩ := step _ _ _ _ (hS.all _ hy).1 (Nat.le_trans hc (len17 _ hy)) g0'
       have same : (c ++ d :: r).drop ((cs ++ [p.c]).count 1) = (c ++ d' :: r).drop ((cs ++ [p.c]).count 1) := by
         obtain ⟨m, hm⟩ : ∃ m, (cs ++ [p.c]).count 1 = c.length + (m + 1) := ⟨(cs ++ [p.c]).count 1 - c.length - 1, by omega⟩
         rw [hm, ← List.drop_drop (l := c ++ d :: r), ← List.drop_drop (l := c ++ d' :: r), List.drop_left' rfl, List.drop_left' rfl]; rfl

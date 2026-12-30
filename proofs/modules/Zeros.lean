@@ -398,8 +398,8 @@ theorem abP_ok {G : Tile g} {V E p r r' R' n n' T T'} (hE : EOk G V E) (hp : p.c
     · obtain ⟨S, s1, s2, _⟩ := dfs_ok _ _ _ h8 (fun _ h => nomatch h)
       exact clo_same hE s1 n hp (s2 _ (List.mem_cons_self ..)) (by omega) (by omega) (by omega) (fun h => nomatch h) hM hO hT e e'
 
-variable {F : Fz} {X : List (List Nat)} {tl : List Nat} {R' : List Char} {z0 : List Nat}
-theorem absc_ok {G : Tile g} {V E p rs} (hE : EOk G V E) (hp : p.c < 5) (hB : Lb F X tl R') (h : Alv F X R' z0 (At G V p) true rs) (ha : absc E (ky p) rs = true) : False := by
+variable {F : Fz} {Ok : List Nat → List Char → List Char → Prop} {X : List (List Nat)} {tl : List Nat} {R' : List Char} {z0 : List Nat}
+theorem absc_ok {G : Tile g} {V E p rs} (hE : EOk G V E) (hp : p.c < 5) (hB : Lb F Ok z0 X tl R') (h : Alv F Ok X R' z0 (At G V p) true rs) (ha : absc E (ky p) rs = true) : False := by
   obtain ⟨φ, rfl, b⟩ := h
   have hR : Okc R' := fun c hc => hB.okc c (by rw [hB.r]; exact List.mem_append_right _ hc)
   have key : ∀ l : List (List Nat), (∀ x ∈ l, x ∈ X) → l.Nodup → absc E (ky p) (l.map φ) = true → False := by

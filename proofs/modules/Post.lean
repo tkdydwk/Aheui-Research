@@ -1,5 +1,4 @@
 import Zeros
-import Close
 /-! # 0 이 나온 뒤의 배치 탐색
   상수만 두 배 하다가 넘쳐 0 이 된 뒤에는 `ㅊ` 이 아직 모르는 쪽으로 간다. `srch` 는 거기서부터 값을 계산하며 따라가다가, 모르는 데로 나갈 때마다 가능한 배치를 모두 살핀다.
   배치에 대해 아는 것은 `Scan` 과 같은 꼴(`XA`, `XB`, `F`)로 가지고 다닌다. -/
@@ -210,9 +209,9 @@ theorem brn_ok (hT : TabOk T N H) (hl : ∀ r, r < 20 → (nth [] T r).length = 
 
 /-! ### 탐색이 참이면 모순이다 -/
 
-variable {g : List (List Char)} {F : Fz} {X : List (List Nat)} {tl : List Nat} {R' : List Char} {z0 : List Nat}
+variable {g : List (List Char)} {F : Fz} {Ok : List Nat → List Char → List Char → Prop} {X : List (List Nat)} {tl : List Nat} {R' : List Char} {z0 : List Nat}
 
-theorem ded_ok {S : Sem} (hS : ∃ k, ∀ Q I T, S Q I T → ∃ n, veval wrap64 g n k 21 Q I = some T) (hB : Lb F X tl R') {dig rs} (h : Alv F X R' z0 S dig rs) (hl : ded dig rs = true) : False := by
+theorem ded_ok {S : Sem} (hS : ∃ k, ∀ Q I T, S Q I T → ∃ n, veval wrap64 g n k 21 Q I = some T) (hB : Lb F Ok z0 X tl R') {dig rs} (h : Alv F Ok X R' z0 S dig rs) (hl : ded dig rs = true) : False := by
   cases dig with
   | false => cases hl
   | true => exact lst2_ok hS hB h hl
@@ -220,7 +219,7 @@ theorem at_k (G : Tile g) (V p) : ∃ k, ∀ Q I T, At G V p Q I T → ∃ n, ve
 theorem af_k (G : Tile g) (V p f) : ∃ k, ∀ Q I T, Af G V p f Q I T → ∃ n, veval wrap64 g n k 21 Q I = some T := ⟨_, fun _ _ _ h => h⟩
 
 /-- 맨 앞이 괜찮은 실행이 하나라도 있으면, 떠난 곳에 ㅎ 이나 맣 이 없다 -/
-theorem okhd_ok {G : Tile g} {V p f dig rs} (hB : Lb F X tl R') (hp : p.c < 5) (h : Alv F X R' z0 (Af G V p f) dig rs) (ho : okhd rs = true) : ∃ p', G.Clr V p f p' := by
+theorem okhd_ok {G : Tile g} {V p f dig rs} (hB : Lb F Ok z0 X tl R') (hp : p.c < 5) (h : Alv F Ok X R' z0 (Af G V p f) dig rs) (ho : okhd rs = true) : ∃ p', G.Clr V p f p' := by
   have one : ∀ {q I T}, Bd q → okH q = true → Af G V p f (q.map val) I T → Sg T → ∃ p', G.Clr V p f p' := fun hq h ⟨n, e⟩ hs => by
     rcases G.edge V hp e with h' | h'
     · exact (no_stop (okH_hd h hq) h' e hs).elim
@@ -237,11 +236,11 @@ theorem okhd_ok {G : Tile g} {V p f dig rs} (hB : Lb F X tl R') (hp : p.c < 5) (
   obtain ⟨r, hr, h1⟩ := any ho
   cases dig with
   | false =>
-    obtain ⟨q, z, rfl, b1, _, b3⟩ := h
+    obtain ⟨q, z, rfl, b1, b2, b3⟩ := h
     rw [List.mem_singleton.1 hr] at h1
     obtain ⟨x, hx⟩ := List.exists_mem_of_ne_nil _ hB.ne
-    obtain ⟨T, t1, t2⟩ := b3 x (hB.z x hx)
-    exact one b1 h1 t1 (F.sg _ _ (hB.z x hx) t2)
+    obtain ⟨T, t0, t2⟩ := hB.pre hx b2.2
+    exact one b1 h1 (b3 _ T t0) (F.sg _ _ (hB.z x hx) t2)
   | true =>
     obtain ⟨φ, rfl, b⟩ := h
     obtain ⟨x, hx, rfl⟩ := List.mem_map.1 hr
@@ -398,14 +397,14 @@ theorem jmp_ok {G : Tile g} {V p q n k} (hq : n = true → False) : ∀ {tr p' q
     · exact ih hc1 h
 
 /-- **배치를 살피는 탐색이 참이면, 그런 옳은 실행들은 없다.** -/
-theorem srch_ok (hT : TabOk T N H) (hl : ∀ r, r < 20 → (nth [] T r).length = 5) (hN : N.length = 5) {G : Tile g} {V} (hB : Lb F X tl R') (hemp : ∀ k z, z <:+ z0 → LiveE g F k z → False) :
-    ∀ n {XA XB Fm E p dig rs}, Sv T N H (G.wd V) XA XB Fm → EOk G V E → p.c < 5 → Alv F X R' z0 (At G V p) dig rs → srch T N (X.map fun x => x ++ tl) n XA XB Fm E (ky p) dig rs = true → False := by
+theorem srch_ok (hT : TabOk T N H) (hl : ∀ r, r < 20 → (nth [] T r).length = 5) (hN : N.length = 5) {G : Tile g} {V} (hB : Lb F Ok z0 X tl R') (hemp : ∀ k z, z <:+ z0 → (k.s = 1 ∨ k.s = 2) → (∀ Y T, Ok z Y T → ∃ n, veval wrap64 g n k 21 [] Y = some T) → False) :
+    ∀ n {XA XB Fm E p dig rs}, Sv T N H (G.wd V) XA XB Fm → EOk G V E → p.c < 5 → Alv F Ok X R' z0 (At G V p) dig rs → srch T N (X.map fun x => x ++ tl) n XA XB Fm E (ky p) dig rs = true → False := by
   intro n; induction n with
   | zero => intro XA XB Fm E p dig rs _ _ _ _ h; cases h
   | succ n ih =>
     intro XA XB Fm E p dig rs hS hE hp ha h
     have h : laps (srch T N (X.map fun x => x ++ tl) n) T N (X.map fun x => x ++ tl) XA XB Fm E 12 (ky p) dig rs = true := h
-    have hbr : ∀ p f dig rs, p.c < 5 → Alv F X R' z0 (Af G V p f) dig rs → hdq rs ≠ [] → brk (srch T N (X.map fun x => x ++ tl) n) T N XA XB Fm E (ky p) f dig rs = true → False := fun p f dig rs hp ha _ h => by
+    have hbr : ∀ p f dig rs, p.c < 5 → Alv F Ok X R' z0 (Af G V p f) dig rs → hdq rs ≠ [] → brk (srch T N (X.map fun x => x ++ tl) n) T N XA XB Fm E (ky p) f dig rs = true → False := fun p f dig rs hp ha _ h => by
       unfold brk at h
       cases e : ded dig rs with
       | true => exact ded_ok (af_k G V p f) hB ha e
@@ -420,18 +419,17 @@ theorem srch_ok (hT : TabOk T N H) (hl : ∀ r, r < 20 → (nth [] T r).length =
         rcases List.mem_cons.1 hx with rfl | hx
         · exact ⟨p, f, p', hp, rfl, hc⟩
         · exact hE x hx
-    have hem : ∀ p f dig rs, p.c < 5 → Alv F X R' z0 (Af G V p f) dig rs → hdq rs = [] → emk dig rs = true → False := fun p f dig rs hp ha h0 h => by
+    have hem : ∀ p f dig rs, p.c < 5 → Alv F Ok X R' z0 (Af G V p f) dig rs → hdq rs = [] → emk dig rs = true → False := fun p f dig rs hp ha h0 h => by
       cases dig with
       | true => exact lst2_ok (af_k G V p f) hB ha h
       | false =>
         obtain ⟨q, z, rfl, b1, b2, b3⟩ := ha
         have h0 : q = [] := h0
         subst h0
-        refine hemp (next g (G.k V p) f) z b2.2 ⟨?_, fun y hy => ?_⟩
-        · have : (G.k V p).s = 1 ∨ (G.k V p).s = 2 := by unfold Tile.k; simp only; split <;> simp
-          have := next_s12 (g := g) (k := G.k V p) (f := f) (by omega) (by omega); omega
-        · obtain ⟨T, ⟨n, t1⟩, t2⟩ := b3 y hy; exact ⟨n, T, t1, t2⟩
-    have lp : ∀ m {p dig rs}, p.c < 5 → Alv F X R' z0 (At G V p) dig rs → laps (srch T N (X.map fun x => x ++ tl) n) T N (X.map fun x => x ++ tl) XA XB Fm E m (ky p) dig rs = true → False := by
+        refine hemp (next g (G.k V p) f) z b2.2 ?_ (fun Y T hY => b3 Y T hY)
+        have : (G.k V p).s = 1 ∨ (G.k V p).s = 2 := by unfold Tile.k; simp only; split <;> simp
+        have := next_s12 (g := g) (k := G.k V p) (f := f) (by omega) (by omega); omega
+    have lp : ∀ m {p dig rs}, p.c < 5 → Alv F Ok X R' z0 (At G V p) dig rs → laps (srch T N (X.map fun x => x ++ tl) n) T N (X.map fun x => x ++ tl) XA XB Fm E m (ky p) dig rs = true → False := by
       intro m; induction m with
       | zero => intro p dig rs _ _ h; cases h
       | succ m im =>
@@ -449,10 +447,10 @@ theorem srch_ok (hT : TabOk T N H) (hl : ∀ r, r < 20 → (nth [] T r).length =
             obtain ⟨q, z, rfl, b1, b2, b3⟩ := ha
             have h : jmp (ky p) q _ (fun q' => laps (srch T N (X.map fun x => x ++ tl) n) T N (X.map fun x => x ++ tl) XA XB Fm E m (ky p) false [(q', z)]) tr [] = true := h
             obtain ⟨L, q2, c1, c2, c3, c4⟩ := jmp_ok step ht .nil h
-            refine im (dig := false) hp ⟨q2, z, rfl, c3, b2, fun y hy => ?_⟩ c4
-            obtain ⟨T, ⟨n1, t1⟩, t2⟩ := b3 y hy
-            obtain ⟨n2, _, t3⟩ := c1.run hp (runN_ok (runN_z c2 (z ++ y)) b1 (b2.1.app (F.ch y hy)) F.R).1 t1
-            exact ⟨T, ⟨n2, t3⟩, t2⟩
+            refine im (dig := false) hp ⟨q2, z, rfl, c3, b2, fun Y T hY => ?_⟩ c4
+            obtain ⟨n1, t1⟩ := b3 Y T hY
+            obtain ⟨n2, _, t3⟩ := c1.run hp (runN_ok c2 b1 (fun _ h => nomatch h) Y).1 t1
+            exact ⟨n2, t3⟩
         | true =>
           unfold chk1 at e
           cases e1 : ded dig rs with
@@ -466,8 +464,9 @@ theorem srch_ok (hT : TabOk T N H) (hl : ∀ r, r < 20 → (nth [] T r).length =
                 obtain ⟨x, hx⟩ := List.exists_mem_of_ne_nil _ hB.ne
                 cases dig with
                 | false =>
-                  obtain ⟨q, z, rfl, _, _, b3⟩ := ha
-                  obtain ⟨T, ⟨n, t1⟩, _⟩ := b3 x (hB.z x hx)
+                  obtain ⟨q, z, rfl, _, b2, b3⟩ := ha
+                  obtain ⟨T, t0, _⟩ := hB.pre hx b2.2
+                  obtain ⟨n, t1⟩ := b3 _ T t0
                   exact ⟨n, _, T, t1⟩
                 | true =>
                   obtain ⟨φ, rfl, b⟩ := ha

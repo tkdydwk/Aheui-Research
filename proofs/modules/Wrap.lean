@@ -115,39 +115,55 @@ def zok (c x : List Nat) (r : Nat × Nat × Nat × List Nat × List Nat) : Bool 
   let u := dcd r.1; let v := (dcd r.2.1).drop u.length
   rnH (u ++ v) [] (c ++ x) && (rn (u ++ Rp r.2.2.1 v) [] c == some (r.2.2.2.1, r.2.2.2.2)) && Nat.ble (r.2.2.2.2.length + 1) c.length && (c.drop (c.length - r.2.2.2.2.length) == r.2.2.2.2)
 
-theorem rn_ext : ∀ {l q z q' z'}, rn l q z = some (q', z') → ∀ y, rn l q (z ++ y) = some (q', z' ++ y) := by
+/-- 읽지 않은 글자는 상관없다 -/
+theorem rn_cut : ∀ {l q z q' z'}, rn l q z = some (q', z') → ∃ w, z = w ++ z' ∧ rn l q w = some (q', []) := by
   intro l; induction l with
-  | nil => intro q z q' z' h y; cases h; rfl
+  | nil => intro q z q' z' h; cases h; exact ⟨[], rfl, rfl⟩
   | cons c l ih =>
-    intro q z q' z' h y
-    unfold rn at h ⊢
+    intro q z q' z' h
+    unfold rn at h
     cases e : stp c q z with
     | none => rw [e] at h; cases h
     | some s =>
       obtain ⟨q1, z1⟩ := s
       rw [e] at h
-      have : stp c q (z ++ y) = some (q1, z1 ++ y) := by
-        unfold stp at e ⊢
+      obtain ⟨w, hw, h1⟩ := ih h
+      have key : ∃ w1, z = w1 ++ z1 ∧ ∀ y, stp c q (w1 ++ y) = some (q1, y) := by
         match c, e with
         | 0, e => cases q with
-          | nil => cases e; rfl
+          | nil => cases e; exact ⟨[], rfl, fun _ => rfl⟩
           | cons a t =>
-            show (bif Nat.beq a 0 then none else some (t, z ++ y)) = _
             have e : (bif Nat.beq a 0 then none else some (t, z)) = some (q1, z1) := e
             cases h0 : Nat.beq a 0 with
             | true => rw [h0] at e; cases e
-            | false => rw [h0] at e; cases e; rfl
+            | false =>
+              rw [h0] at e; cases e
+              refine ⟨[], rfl, fun y => ?_⟩
+              show (bif Nat.beq a 0 then none else some (_, y)) = _
+              rw [h0]; rfl
         | 1, e => cases z with
           | nil => cases e
-          | cons a z => cases e; rfl
-        | 2, e => rcases q with _ | ⟨a, _ | ⟨b, t⟩⟩ <;> (cases e; rfl)
-        | 3, e => cases q <;> (cases e; rfl)
-        | n+4, e => cases e; rfl
-      rw [this]; exact ih h y
+          | cons a z => cases e; exact ⟨[a], rfl, fun _ => rfl⟩
+        | 2, e => rcases q with _ | ⟨a, _ | ⟨b, t⟩⟩ <;> (cases e; exact ⟨[], rfl, fun _ => rfl⟩)
+        | 3, e => cases q <;> (cases e; exact ⟨[], rfl, fun _ => rfl⟩)
+        | n+4, e => cases e; exact ⟨[], rfl, fun _ => rfl⟩
+      obtain ⟨w1, k1, k2⟩ := key
+      refine ⟨w1 ++ w, by rw [k1, hw, List.append_assoc], ?_⟩
+      unfold rn; rw [k2]; exact h1
 
 variable {F : Fz} {X : List (List Nat)} {tl : List Nat} {R' : List Char}
-theorem qp_false {T : List (List Nat)} {N H : List Nat} {G : Tile g} {V p0 u v p c x k q z} (hT : TabOk T N H) (hl : ∀ r, r < 20 → (nth [] T r).length = 5) (hN : N.length = 5) (hB : Lb F X tl R') (hc : Ch c) (hx : F.Z x)
-    (hL : Lp G V p0 p u v) (h60 : (u ++ v).length ≤ 60) (hlive : G.Live V F p0 c) (hemp : ∀ k z, z.length < c.length → z <:+ c → LiveE g F k z → False)
+/-- 앞에 정해진 글자 c 가운데 z 만 남기고 읽은 뒤 남은 글자가 Y 인 실행 -/
+def Frm (G : Tile g) (V : View2) (p0 : Ps) (c : List Nat) : List Nat → List Char → List Char → Prop := fun z Y T => ∃ c1, c = c1 ++ z ∧ At G V p0 [] (txt c1 ++ Y) T
+theorem Frm.mv {G : Tile g} {V p0 c a z Y T} (h : (a :: z) <:+ c) (h1 : Frm G V p0 c z Y T) : Frm G V p0 c (a :: z) (Char.ofNat a :: Y) T := by
+  obtain ⟨c1, rfl, h1⟩ := h1
+  obtain ⟨w, e⟩ := h
+  have : c1 = w ++ [a] := by
+    have : (w ++ [a]) ++ z = c1 ++ z := by simpa using e
+    exact (List.append_cancel_right this).symm
+  subst this
+  exact ⟨w, by simp, by simpa [txt] using h1⟩
+theorem qp_false {T : List (List Nat)} {N H : List Nat} {G : Tile g} {V p0 u v p c x k q z} (hT : TabOk T N H) (hl : ∀ r, r < 20 → (nth [] T r).length = 5) (hN : N.length = 5) (hB : Lb F (Frm G V p0 c) z X tl R') (hc : Ch c) (hx : F.Z x)
+    (hL : Lp G V p0 p u v) (h60 : (u ++ v).length ≤ 60) (hlive : G.Live V F p0 c) (hemp : ∀ k z, z.length < c.length → z <:+ c → (k.s = 1 ∨ k.s = 2) → (∀ Y T, Frm G V p0 c z Y T → ∃ n, veval wrap64 g n k 21 [] Y = some T) → False)
     (hz : zok c x (cde u, cde (u ++ v), k, q, z) = true) {past XA XB Fm} (hb : Bk (G.wd V) p0 past (u ++ v) p) (hS : Sv T N H (G.wd V) XA XB Fm)
     (hs : srch T N (X.map fun x => x ++ tl) 13 XA XB Fm (etab past (ky p)) (ky p) false [(q, z)] = true) : False := by
   have hu : u.length ≤ 60 := by rw [List.length_append] at h60; omega
@@ -164,12 +180,13 @@ theorem qp_false {T : List (List Nat)} {N H : List Nat} {G : Tile g} {V p0 u v p
     rw [← rn_str, str_app, str_Rp]; exact z2
   have hE : EOk G V (etab past (ky p)) := etab_ok hL.h0 hb (by rw [fl_app]; exact ct1.app ct2)
   have base := runN_ok (rn_run hrun).1 nil_sm hc []
-  have ha : Alv F X R' z (At G V p) false [(q, z)] := ⟨q, z, rfl, base.2.1, ⟨base.2.2, List.suffix_refl _⟩, fun y hy => by
-    obtain ⟨n, T, t1, t2⟩ := hlive y hy
-    have := runN_ok (rn_run (rn_ext hrun y)).1 nil_sm (hc.app (F.ch y hy)) F.R
-    obtain ⟨n', _, h3⟩ := ctk.run hL.h0 this.1 t1
-    exact ⟨T, ⟨n', h3⟩, t2⟩⟩
-  exact srch_ok (z0 := z) hT hl hN hB (fun k' z' h1 h2 => hemp k' z' (by have := h1.length_le; omega) (h1.trans zs) h2) 13 hS hE (ct1.lt hL.h0) ha hs
+  have ha : Alv F (Frm G V p0 c) X R' z (At G V p) false [(q, z)] := ⟨q, z, rfl, base.2.1, ⟨base.2.2, List.suffix_refl _⟩, fun Y T ⟨c1, e, n, t1⟩ => by
+    obtain ⟨w, e2, h2⟩ := rn_cut hrun
+    have : c1 = w := List.append_cancel_right (e.symm.trans e2)
+    subst this
+    obtain ⟨n', _, h3⟩ := ctk.run hL.h0 (runN_ok (rn_run h2).1 nil_sm (fun a ha => hc a (by rw [e]; exact List.mem_append_left _ ha)) Y).1 t1
+    exact ⟨n', h3⟩⟩
+  exact srch_ok (z0 := z) hT hl hN hB (fun k' z' h1 h2 h3 => hemp k' z' (by have := h1.length_le; omega) (h1.trans zs) h2 h3) 13 hS hE (ct1.lt hL.h0) ha hs
 
 end
 end Aheui

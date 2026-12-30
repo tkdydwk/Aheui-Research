@@ -57,8 +57,11 @@ abbrev Sem := List Int → List Char → List Char → Prop
 def At (G : Tile g) (V : View2) (p : Ps) : Sem := fun Q I T => ∃ n, G.Run V n p Q I T
 def Af (G : Tile g) (V : View2) (p : Ps) (f : Bool) : Sem := fun Q I T => ∃ n, veval wrap64 g n (next g (G.k V p) f) 21 Q I = some T
 
-/-- 정해 둔 입력들: 앞부분 x 뒤에 tl, 그 뒤에 아무거나 -/
-structure Lb (F : Fz) (X : List (List Nat)) (tl : List Nat) (R' : List Char) : Prop where
+/-- 정해 둔 입력들: 앞부분 x 뒤에 tl, 그 뒤에 아무거나. `Ok z Y T` 는 앞에 정해진 글자 가운데 z 를 아직 읽지 않았고
+  남은 글자가 Y 일 때(Y 는 z 로 시작하지 않아도 된다) T 를 찍는 실행이 있다는 뜻이다. -/
+structure Lb (F : Fz) (Ok : List Nat → List Char → List Char → Prop) (z0 : List Nat) (X : List (List Nat)) (tl : List Nat) (R' : List Char) : Prop where
+  ok : ∀ x ∈ X, ∃ T, Ok [] (txt x ++ F.R) T ∧ F.Ans x T
+  mv : ∀ a z Y T, (a :: z) <:+ z0 → Ok z Y T → Ok (a :: z) (Char.ofNat a :: Y) T
   z : ∀ x ∈ X, F.Z x
   nd : X.Nodup
   ne : X ≠ []
@@ -66,16 +69,23 @@ structure Lb (F : Fz) (X : List (List Nat)) (tl : List Nat) (R' : List Char) : P
   ch : Ch tl
   okc : Okc F.R
 
-variable {F : Fz} {X : List (List Nat)} {tl : List Nat} {R' : List Char} {z0 : List Nat}
+variable {F : Fz} {Ok : List Nat → List Char → List Char → Prop} {X : List (List Nat)} {tl : List Nat} {R' : List Char} {z0 : List Nat}
 
 /-- 상태가 옳은 실행들을 적고 있다 -/
-def Alv (F : Fz) (X : List (List Nat)) (R' : List Char) (z0 : List Nat) (S : Sem) : Bool → List Run1 → Prop
-  | false, rs => ∃ q z, rs = [(q, z)] ∧ Bd q ∧ (Ch z ∧ z <:+ z0) ∧ ∀ y, F.Z y → ∃ T, S (q.map val) (txt (z ++ y) ++ F.R) T ∧ F.Ans y T
+def Alv (F : Fz) (Ok : List Nat → List Char → List Char → Prop) (X : List (List Nat)) (R' : List Char) (z0 : List Nat) (S : Sem) : Bool → List Run1 → Prop
+  | false, rs => ∃ q z, rs = [(q, z)] ∧ Bd q ∧ (Ch z ∧ z <:+ z0) ∧ ∀ Y T, Ok z Y T → S (q.map val) Y T
   | true, rs => ∃ φ : List Nat → Run1, rs = X.map φ ∧ ∀ x ∈ X, Bd (φ x).1 ∧ Ch (φ x).2 ∧ ∃ T, S ((φ x).1.map val) (txt (φ x).2 ++ R') T ∧ F.Ans x T
 
-theorem Alv.mono {S S' : Sem} (h : ∀ Q I T, S Q I T → S' Q I T) : ∀ {dig rs}, Alv F X R' z0 S dig rs → Alv F X R' z0 S' dig rs := by
+theorem Lb.pre (h : Lb F Ok z0 X tl R') {x} (hx : x ∈ X) : ∀ {z}, z <:+ z0 → ∃ T, Ok z (txt z ++ (txt x ++ F.R)) T ∧ F.Ans x T := by
+  obtain ⟨T, t1, t2⟩ := h.ok x hx
+  intro z hz
+  refine ⟨T, ?_, t2⟩
+  induction z with
+  | nil => exact t1
+  | cons a z ih => exact h.mv a z _ T hz (ih ((List.suffix_cons a z).trans hz))
+theorem Alv.mono {S S' : Sem} (h : ∀ Q I T, S Q I T → S' Q I T) : ∀ {dig rs}, Alv F Ok X R' z0 S dig rs → Alv F Ok X R' z0 S' dig rs := by
   intro dig rs a; cases dig with
-  | false => obtain ⟨q, z, e, b1, b2, b3⟩ := a; exact ⟨q, z, e, b1, b2, fun y hy => by obtain ⟨T, t1, t2⟩ := b3 y hy; exact ⟨T, h _ _ _ t1, t2⟩⟩
+  | false => obtain ⟨q, z, e, b1, b2, b3⟩ := a; exact ⟨q, z, e, b1, b2, fun Y T hY => h _ _ _ (b3 Y T hY)⟩
   | true => obtain ⟨φ, e, b⟩ := a; exact ⟨φ, e, fun x hx => by obtain ⟨b1, b2, T, t1, t2⟩ := b x hx; exact ⟨b1, b2, T, h _ _ _ t1, t2⟩⟩
 
 theorem snc_eq {q a k} : snc q a k = k (q ++ [a]) := by
@@ -166,10 +176,10 @@ theorem oneN_app {c q z q' z' f} (h : oneN c q z = some (q', z', f)) (y) : oneN 
   | n+4 => cases h; rfl
 
 /-- **한 걸음.** 모든 실행이 같은 쪽 f 로 떠나고, 첫 실행의 큐는 명령대로 바뀐다. -/
-theorem stS_ok {G : Tile g} {V p dig rs k} (hB : Lb F X tl R') (hp : p.c < 5) (ha : Alv F X R' z0 (At G V p) dig rs) (h : stS (X.map fun x => x ++ tl) p.c dig rs k = true) :
-    ∃ f dig' rs', k f dig' rs' = true ∧ Alv F X R' z0 (Af G V p f) dig' rs' ∧ ∃ I I', one p.c ((hdq rs).map val) I = ((hdq rs').map val, I', f) := by
+theorem stS_ok {G : Tile g} {V p dig rs k} (hB : Lb F Ok z0 X tl R') (hp : p.c < 5) (ha : Alv F Ok X R' z0 (At G V p) dig rs) (h : stS (X.map fun x => x ++ tl) p.c dig rs k = true) :
+    ∃ f dig' rs', k f dig' rs' = true ∧ Alv F Ok X R' z0 (Af G V p f) dig' rs' ∧ ∃ I I', one p.c ((hdq rs).map val) I = ((hdq rs').map val, I', f) := by
   have many : ∀ {φ : List Nat → Run1} {k : Bool → List Run1 → Bool}, (∀ x ∈ X, Bd (φ x).1 ∧ Ch (φ x).2 ∧ ∃ T, At G V p ((φ x).1.map val) (txt (φ x).2 ++ R') T ∧ F.Ans x T) → stA p.c (X.map φ) k = true →
-      ∃ f rs', k f rs' = true ∧ Alv F X R' z0 (Af G V p f) true rs' ∧ ∃ I I', one p.c ((hdq (X.map φ)).map val) I = ((hdq rs').map val, I', f) := fun {φ k} b h => by
+      ∃ f rs', k f rs' = true ∧ Alv F Ok X R' z0 (Af G V p f) true rs' ∧ ∃ I I', one p.c ((hdq (X.map φ)).map val) I = ((hdq rs').map val, I', f) := fun {φ k} b h => by
     obtain ⟨f, h1, h2⟩ := stA_ok h
     refine ⟨f, _, h2, ⟨fun x => nx1 p.c (φ x), rfl, fun x hx => ?_⟩, ?_⟩
     · obtain ⟨b1, b2, T, b3, b4⟩ := b x hx
@@ -191,16 +201,30 @@ theorem stS_ok {G : Tile g} {V p dig rs k} (hB : Lb F X tl R') (hp : p.c < 5) (h
     exact ⟨f, true, rs', h1, h2, h3⟩
   | false =>
     obtain ⟨q, z, rfl, b1, b2, b3⟩ := ha
-    have single : stA p.c [(q, z)] (fun f rs' => k f false rs') = true → ∃ f dig' rs', k f dig' rs' = true ∧ Alv F X R' z0 (Af G V p f) dig' rs' ∧ ∃ I I', one p.c ((hdq [(q, z)]).map val) I = ((hdq rs').map val, I', f) := fun h => by
+    have single : stA p.c [(q, z)] (fun f rs' => k f false rs') = true → ∃ f dig' rs', k f dig' rs' = true ∧ Alv F Ok X R' z0 (Af G V p f) dig' rs' ∧ ∃ I I', one p.c ((hdq [(q, z)]).map val) I = ((hdq rs').map val, I', f) := fun h => by
       obtain ⟨f, h1, h2⟩ := stA_ok (φ := fun r : Run1 => r) (l := [(q, z)]) h
       obtain ⟨q', z', e⟩ := h1 (q, z) (List.mem_cons_self ..)
       have e0 : nx1 p.c (q, z) = (q', z') := by unfold nx1; rw [e]
       obtain ⟨g1, g2, g3⟩ := oneN_ok e b1 b2.1 []
-      refine ⟨f, false, _, h2, ⟨q', z', by simp [e0], g2, ⟨g3, (oneN_suf e).trans b2.2⟩, fun y hy => ?_⟩, ?_⟩
-      · obtain ⟨T, t1, t2⟩ := b3 y hy
-        have e1 := oneN_app e y
-        obtain ⟨_, _, _, c4, _⟩ := nx1_run (r := (q, z ++ y)) hp e1 b1 (b2.1.app (F.ch y hy)) t1
-        exact ⟨T, c4, t2⟩
+      refine ⟨f, false, _, h2, ⟨q', z', by simp [e0], g2, ⟨g3, (oneN_suf e).trans b2.2⟩, fun Y T hY => ?_⟩, ?_⟩
+      · by_cases h1c : p.c = 1
+        · cases z with
+          | nil => rw [h1c] at e; cases e
+          | cons a z =>
+            have ez : z' = z := by rw [h1c] at e; cases e; rfl
+            subst ez
+            have hb := b3 _ T (hB.mv a z' Y T b2.2 hY)
+            have e2 : oneN p.c q [a] = some (q', [], f) := by rw [h1c] at e ⊢; cases e; rfl
+            exact (nx1_run (r := (q, [a])) (S := Y) hp e2 b1 (fun x hx => b2.1 x (by rw [List.mem_singleton.1 hx]; exact List.mem_cons_self ..)) hb).2.2.2.1
+        · have e' : z' = z ∧ oneN p.c q [] = some (q', [], f) := by
+            generalize p.c = c at e h1c
+            match c, h1c with
+            | 0, _ => cases q <;> (cases e; exact ⟨rfl, rfl⟩)
+            | 2, _ => rcases q with _ | ⟨a, _ | ⟨b, t⟩⟩ <;> (cases e; exact ⟨rfl, rfl⟩)
+            | 3, _ => cases q <;> (cases e; exact ⟨rfl, rfl⟩)
+            | n+4, _ => cases e; exact ⟨rfl, rfl⟩
+          obtain ⟨rfl, e'⟩ := e'
+          exact (nx1_run (r := (q, [])) (S := Y) hp e' b1 (fun _ h => nomatch h) (b3 Y T hY)).2.2.2.1
       · exact ⟨_, _, by show one p.c (q.map val) _ = ((nx1 p.c (q, z)).1.map val, _, f); rw [e0]; exact g1⟩
     have h : (bif' (Nat.beq p.c 1) (List.rec (stA p.c (List.map (fun t => (q, t)) (X.map fun x => x ++ tl)) fun f rs' => k f true rs') (fun _ _ _ => stA p.c [(q, z)] fun f rs' => k f false rs') z : Bool) (stA p.c [(q, z)] fun f rs' => k f false rs')) = true := h
     cases e : Nat.beq p.c 1 with
@@ -213,9 +237,10 @@ theorem stS_ok {G : Tile g} {V p dig rs k} (hB : Lb F X tl R') (hp : p.c < 5) (h
         have h : stA p.c (List.map (fun t => (q, t)) (X.map fun x => x ++ tl)) (fun f rs' => k f true rs') = true := h
         rw [List.map_map] at h
         obtain ⟨f, rs', h1, h2, h3⟩ := many (φ := (fun t => (q, t)) ∘ fun x => x ++ tl) (fun x hx => by
-          obtain ⟨T, t1, t2⟩ := b3 x (hB.z x hx)
+          obtain ⟨T, t0, t2⟩ := hB.ok x hx
+          have t1 := b3 _ T t0
           refine ⟨b1, (F.ch x (hB.z x hx)).app hB.ch, T, ?_, t2⟩
-          have : txt ([] ++ x) ++ F.R = txt (x ++ tl) ++ R' := by rw [hB.r]; simp [txt]
+          have : txt x ++ F.R = txt (x ++ tl) ++ R' := by rw [hB.r]; simp [txt]
           show At G V p (q.map val) (txt (x ++ tl) ++ R') T
           rw [← this]; exact t1) h
         refine ⟨f, true, rs', h1, h2, ?_⟩
@@ -257,7 +282,7 @@ inductive Tc (G : Tile g) (V : View2) : List TE → Ps → List Nat → Prop
   | nil {p q} : Tc G V [] p q
   | cons {tr p q f p' q' I I'} : Tc G V tr p q → p.c < 5 → one p.c (q.map val) I = (q'.map val, I', f) → G.Clr V p f p' → Tc G V ((ky p, f, q) :: tr) p' q'
 
-theorem hdq_ne {G : Tile g} {V p f dig rs} (hB : Lb F X tl R') (h : Alv F X R' z0 (Af G V p f) dig rs) : ∃ q z t, rs = (q, z) :: t := by
+theorem hdq_ne {G : Tile g} {V p f dig rs} (hB : Lb F Ok z0 X tl R') (h : Alv F Ok X R' z0 (Af G V p f) dig rs) : ∃ q z t, rs = (q, z) :: t := by
   cases dig with
   | false => obtain ⟨q, z, e, _⟩ := h; exact ⟨q, z, [], e⟩
   | true =>
@@ -267,11 +292,11 @@ theorem hdq_ne {G : Tile g} {V p f dig rs} (hB : Lb F X tl R') (h : Alv F X R' z
     | cons x X => exact ⟨(φ x).1, (φ x).2, _, e⟩
 
 /-- **아는 길 따라가기** -/
-theorem kn_ok {G : Tile g} {V E br em en} (hB : Lb F X tl R') (hE : EOk G V E)
-    (hbr : ∀ p f dig rs, p.c < 5 → Alv F X R' z0 (Af G V p f) dig rs → hdq rs ≠ [] → br (ky p) f dig rs = true → False)
-    (hem : ∀ p f dig rs, p.c < 5 → Alv F X R' z0 (Af G V p f) dig rs → hdq rs = [] → em dig rs = true → False)
-    (hen : ∀ p dig rs tr, p.c < 5 → Alv F X R' z0 (At G V p) dig rs → Tc G V tr p (hdq rs) → en (ky p) dig rs tr = true → False) :
-    ∀ n {p dig rs tr}, p.c < 5 → Alv F X R' z0 (At G V p) dig rs → Tc G V tr p (hdq rs) → kn (X.map fun x => x ++ tl) E br em en n (ky p) dig rs tr = true → False := by
+theorem kn_ok {G : Tile g} {V E br em en} (hB : Lb F Ok z0 X tl R') (hE : EOk G V E)
+    (hbr : ∀ p f dig rs, p.c < 5 → Alv F Ok X R' z0 (Af G V p f) dig rs → hdq rs ≠ [] → br (ky p) f dig rs = true → False)
+    (hem : ∀ p f dig rs, p.c < 5 → Alv F Ok X R' z0 (Af G V p f) dig rs → hdq rs = [] → em dig rs = true → False)
+    (hen : ∀ p dig rs tr, p.c < 5 → Alv F Ok X R' z0 (At G V p) dig rs → Tc G V tr p (hdq rs) → en (ky p) dig rs tr = true → False) :
+    ∀ n {p dig rs tr}, p.c < 5 → Alv F Ok X R' z0 (At G V p) dig rs → Tc G V tr p (hdq rs) → kn (X.map fun x => x ++ tl) E br em en n (ky p) dig rs tr = true → False := by
   intro n; induction n with
   | zero => intro p dig rs tr hp ha ht h; exact hen p dig rs tr hp ha ht h
   | succ n ih =>
@@ -297,7 +322,7 @@ theorem eqL_ok : ∀ {a b}, eqL a b = true → a = b := by
     | cons y b => have h := bif_and h; rw [Nat.eq_of_beq_eq_true h.1, ih h.2]
 theorem eqR_ok {r r'} (h : eqR r r' = true) : r = r' := by have h := bif_and h; exact Prod.ext (eqL_ok h.1) (eqL_ok h.2)
 /-- **두 입력의 상태가 같으면 모순이다.** -/
-theorem lst2_ok {S : Sem} (hS : ∃ k, ∀ Q I T, S Q I T → ∃ n, veval wrap64 g n k 21 Q I = some T) (hB : Lb F X tl R') {rs} (h : Alv F X R' z0 S true rs) (hl : lst2 rs = true) : False := by
+theorem lst2_ok {S : Sem} (hS : ∃ k, ∀ Q I T, S Q I T → ∃ n, veval wrap64 g n k 21 Q I = some T) (hB : Lb F Ok z0 X tl R') {rs} (h : Alv F Ok X R' z0 S true rs) (hl : lst2 rs = true) : False := by
   obtain ⟨k, hS⟩ := hS
   obtain ⟨φ, rfl, b⟩ := h
   have two : ∀ x y, x ∈ X → y ∈ X → x ≠ y → φ x = φ y → False := fun x y hx hy hne e => by
