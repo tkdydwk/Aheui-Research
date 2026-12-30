@@ -53,7 +53,6 @@ theorem cut_pack {a l} (h : a.Small) : cut (pack (a :: l)) = a.code := by
 theorem shr_add (q i : Nat) : shr q (i+1) = shr (q / 1048576) i := by
   show q >>> (20 * (i+1)) = (q / 1048576) >>> (20 * i)
   rw [Nat.mul_succ, Nat.add_comm, Nat.shiftRight_add, Nat.shiftRight_eq_div_pow q 20]
-theorem shr_zero (q : Nat) : shr q 0 = q := rfl
 theorem pack_div {a l} (h : a.Small) : pack (a :: l) / 1048576 = pack l := by
   have := code_lt h; show (a.code + 1048576 * pack l) / 1048576 = _; omega
 theorem shr_pack : ∀ (l : List Elt) (i : Nat), (∀ x ∈ l, x.Small) → shr (pack l) i = pack (l.drop i) := by
@@ -288,7 +287,6 @@ theorem small_code {c d : Int} (hc : -4096 ≤ c ∧ c ≤ 4096) (hd : -4096 ≤
   have h : (2 * ((d - c) % 524288).toNat + 8192) % 1048576 ≤ 16384 := h
   constructor <;> omega
 
-theorem ble_false {a b : Nat} (h : Nat.ble a b = false) : b < a := Nat.lt_of_not_le fun g => by rw [Nat.ble_eq_true_of_le g] at h; cases h
 theorem rep_snoc (a : Elt) (k : Nat) (t : List Elt) : List.replicate (k+1) a ++ t = a :: (List.replicate k a ++ t) := rfl
 
 theorem zero_snoc (a : Elt) (k : Nat) : List.replicate k a ++ [a] = List.replicate (k+1) a := by rw [List.replicate_succ']

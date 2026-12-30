@@ -185,8 +185,24 @@ theorem card_st (Rest : List Char) (hR : Rest.length ≤ 5315) : Card (fun c : P
     rw [List.suffix_iff_eq_drop.1 h, List.suffix_iff_eq_drop.1 h', e])
   exact c1.prod (c2.prod c3)
 
+theorem rn_last {l z q z'} (h : rn (l ++ [3]) [] z = some (q, z')) (h0 : q ≠ []) : ∃ a t, q = a :: a :: t := by
+  have key : ∀ {l q0 z}, rn (l ++ [3]) q0 z = some (q, z') → ∃ a t, q = a :: a :: t := by
+    intro l; induction l with
+    | nil =>
+      intro q0 z h
+      cases q0 with
+      | nil => cases h; exact absurd rfl h0
+      | cons a t => cases h; exact ⟨a, t, rfl⟩
+    | cons c l ih =>
+      intro q0 z h
+      rw [List.cons_append] at h; unfold rn at h
+      cases e : stp c q0 z with
+      | none => rw [e] at h; cases h
+      | some s => rw [e] at h; exact ih h
+  exact key h
+
 /-- **읽으면서 자라는 되풀이를 도는 풀이는 없다.** pfx 는 거기까지 읽은 앞부분, o 는 그때까지의 출력이다. -/
-theorem crowd_false {G : Tile g} {V p0 p u v} {pfx o : List Char} (hL : Lp G V p0 p u v) (h60 : (u ++ v).length ≤ 60) (hct : G.CT V p0 (fl u 0) p ∧ G.CT V p (fl v (lnL u 0)) p) {S : Z3 → Prop} (hS : Cl3 G V S) (hs : S (ky p, 1, false))
+theorem crowd_false {G : Tile g} {V p0 p u v} {pfx o : List Char} (hL : Lp G V p0 p u v) (h60 : (u ++ v).length ≤ 60) (hct : G.CT V p0 (fl u 0) p ∧ G.CT V p (fl v (lnL u 0)) p) {S : Z3 → Prop} (hS : Cl3 G V S) (hs : S (ky p, hd0 (cde (u ++ v)), false))
     (hF : Fm9 pfx) (hpok : ∀ n, 113 ≤ n → n ≤ 116 → pok n (cde u, cde (u ++ v)) = true) (ho : o.length ≤ 1)
     (hrun : ∀ xs, Valid xs → ∀ y, pfx ++ y = inputText xs → ∃ n T, G.Run V n p0 [] y T ∧ Accept xs (o ++ T)) : False := by
   classical
@@ -237,7 +253,7 @@ theorem crowd_false {G : Tile g} {V p0 p u v} {pfx o : List Char} (hL : Lp G V p
   | none => rw [hd] at p2; cases p2
   | some Q' =>
     rw [hd] at p2
-    have mid : ∀ b, ∃ q', q' ≠ [] ∧ Bd q' ∧ ∀ T n, G.Run V n p0 [] (txt c2 ++ text (chs 28 0 b ++ R0)) T → ∃ n', G.Run V n' p (q'.map val) (text R0) T := fun b => by
+    have mid : ∀ b, ∃ q', Fr (q'.map val) (hd0 (cde (u ++ v))) false ∧ Bd q' ∧ ∀ T n, G.Run V n p0 [] (txt c2 ++ text (chs 28 0 b ++ R0)) T → ∃ n', G.Run V n' p (q'.map val) (text R0) T := fun b => by
       obtain ⟨k1, k2⟩ := cod_nums _ (hch b)
       rw [chs_len] at k1
       have hz : ∀ a ∈ c2 ++ cod (chs 28 0 b), 1 ≤ a ∧ a ≤ 57 := fun a ha => by
@@ -248,8 +264,39 @@ theorem crowd_false {G : Tile g} {V p0 p u v} {pfx o : List Char} (hL : Lp G V p
       rw [p1, List.drop_eq_nil_of_le (by rw [List.length_append, k1]; show _ ≤ c2.length + 112; omega), rn_str] at h1
       have hch' : Ch (c2 ++ cod (chs 28 0 b)) := fun a ha => by have := hz a ha; omega
       have h3 := runN_ok (rn_run h1).1 nil_sm hch' (text R0)
-      refine ⟨q', fun e => ?_, h3.2.1, fun T n hr => ?_⟩
-      · subst e; cases h2; cases p2
+      have hq0 : q' ≠ [] := fun e => by subst e; cases h2; cases p2
+      refine ⟨q', ?_, h3.2.1, fun T n hr => ?_⟩
+      · unfold hd0; rw [dcd_cde h60]; split
+        · rename_i hl3
+          -- 순환이 ㅃ 으로 끝난다
+          have hv0 : str v ≠ [] := fun e => by
+            have e1 : (str (u ++ Rp m v)).count 1 ≤ 60 := by
+              have : str (Rp m v) = [] := by rw [str_Rp, e]; exact List.flatten_eq_nil_iff.2 (fun l hl => (List.mem_replicate.1 hl).2)
+              rw [str_app, this, List.append_nil]
+              exact Nat.le_trans List.count_le_length (Nat.le_trans (List.length_filter_le _ _) hu)
+            have : Lc = c2.length + 112 := rfl
+            omega
+          obtain ⟨m', rfl⟩ : ∃ m', m = m' + 1 := ⟨m - 1, by
+            cases m with
+            | zero =>
+              have e1 : (str (u ++ Rp 0 v)).count 1 ≤ 60 := by
+                have : u ++ Rp 0 v = u := by simp [Rp]
+                rw [this]; exact Nat.le_trans List.count_le_length (Nat.le_trans (List.length_filter_le _ _) hu)
+              have : Lc = c2.length + 112 := rfl
+              omega
+            | succ m => rfl⟩
+          obtain ⟨l1, hl1⟩ : ∃ l1, str v = l1 ++ [3] := by
+            rw [str_app, List.getLast?_append, List.getLast?_eq_some_getLast hv0] at hl3
+            have hl3 : (str v).getLast hv0 = 3 := by simpa using hl3
+            exact ⟨(str v).dropLast, by rw [← hl3]; exact (List.dropLast_concat_getLast hv0).symm⟩
+          have snoc : ∀ (t : Nat) (l : List Nat), Rp (t+1) l = Rp t l ++ l := fun t l => by
+            induction t with
+            | zero => simp [Rp]
+            | succ t ih => rw [Rp_succ, ih, ← List.append_assoc, ← Rp_succ, ih]
+          rw [← rn_str, str_app, str_Rp, snoc, hl1, ← List.append_assoc, ← List.append_assoc] at h1
+          obtain ⟨a, t, rfl⟩ := rn_last h1 hq0
+          exact ⟨val a, t.map val, rfl, by decide, by decide, fun h => nomatch h⟩
+        · exact Fr.one (by simpa using hq0)
       · have ctm := hL.many hct.1 hct.2 m
         have e : txt c2 ++ text (chs 28 0 b ++ R0) = txt (c2 ++ cod (chs 28 0 b)) ++ text R0 := by rw [text_app, txt_app, txt_cod, List.append_assoc]
         rw [e] at hr
@@ -265,7 +312,7 @@ theorem crowd_false {G : Tile g} {V p0 p u v} {pfx o : List Char} (hL : Lp G V p
         obtain ⟨q', q1, q2, q3⟩ := mid b
         obtain ⟨n2, r3⟩ := q3 T n1 r1
         have hsg := sg_acc (hV b) (hm b) ho r2
-        obtain ⟨n3, p', Q1, I1, d1, d2, d3, d4, d5⟩ := cl3_run hS n2 hpc hs (Fr.one (by simpa using q1)) (fun x hx => by
+        obtain ⟨n3, p', Q1, I1, d1, d2, d3, d4, d5⟩ := cl3_run hS n2 hpc hs q1 (fun x hx => by
           obtain ⟨a, _, rfl⟩ := List.mem_map.1 hx; exact wrap_wrap _) (fun x _ => by
           have := x.valid; have : x.toNat < 1114112 := by
             show x.val.toNat < 1114112

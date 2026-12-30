@@ -7,27 +7,6 @@ namespace Aheui
 noncomputable section
 variable {g : List (List Char)}
 
-def Lnk (G : Tile g) (V : View2) (p : Ps) (f : Bool) (p' : Ps) : Prop := G.Clr V p f p' ∧ Lnd G V p f p'
-theorem edge2 (G : Tile g) (V) {p : Ps} (hp : p.c < 5) {f n l i T} (h : veval wrap64 g n (next g (G.k V p) f) 21 l i = some T) :
-    (Stops wrap64 g (next g (G.k V p) f) ∧ ∃ k', Land g (next g (G.k V p) f) k' ∧ nmAt g k'.r k'.c = none ∧ Hg g k'.r k'.c) ∨ ∃ p', Lnk G V p f p' := by
-  obtain ⟨k', hl⟩ := veval_land h
-  cases e : nmAt g k'.r k'.c with
-  | none =>
-    left
-    have hh := land_hg hl
-    obtain ⟨ch, h1, h2⟩ := land_hg hl
-    have hf : fetch g k' = opOf ch := by unfold fetch; rw [h1]
-    refine ⟨?_, k', hl, e, hh⟩
-    rcases G.rest _ _ _ h1 h2 e with e | e
-    · exact (halt_stops (hf.trans e)).back (land_to hl)
-    · exact (print_stops (hf.trans e)).back (land_to hl)
-  | some y =>
-    right
-    obtain ⟨p', h1, h2, h3, h4⟩ := G.step V hp hl e
-    refine ⟨p', ⟨h1, h2 ▸ h3, fun n l i T h => ?_⟩, k', hl, h2 ▸ e, h1⟩
-    obtain ⟨n', a, b⟩ := land_to (w := wrap64) hl _ _ _ _ h
-    exact ⟨n', a, by unfold Tile.Run; rw [← h4]; exact b⟩
-
 /-! ### 옆 칸 규칙 -/
 
 /-- 길의 표 E 에 x 에서 (v, s, d) 로 떠나 y 로 가는 길이 있는가 -/
@@ -36,8 +15,6 @@ def hasE (F : Nat) (E : List (Nat × Nat)) (v : Bool) (a : Bool × Bool × Nat �
     v1 == v && s1 == a.1 && (d1 ^^ !(Nat.beq (e.1 % 2) 1)) == a.2.1
 def adjB (F : Nat) (E : List (Nat × Nat)) (key : Nat) (f : Bool) : Bool := outF F (Nat.div key 8) (Nat.testBit key 2) (Nat.testBit key 1) (Nat.testBit key 0) fun v s d1 =>
   !s && [true, false].any fun δ => (eK δ).all (hasE F E v) && (eL δ).contains (d1 ^^ !f, Nat.div key 8)
-
-def ELn (G : Tile g) (V : View2) (E : List (Nat × Nat)) : Prop := ∀ a ∈ E, ∃ p f p', p.c < 5 ∧ a = (ekey (ky p) f, ky p') ∧ Lnk G V p f p'
 
 theorem ekey_dec (k : Nat) (f : Bool) : ekey k f / 2 = k ∧ Nat.beq (ekey k f % 2) 1 = f := by
   have e : ekey k f = 2 * k + f.toNat := by cases f <;> rfl
@@ -48,7 +25,7 @@ theorem ekey_dec (k : Nat) (f : Bool) : ekey k f / 2 = k ∧ Nat.beq (ekey k f %
 theorem out_f (t : Vw) (v s d f) : t.out v s d f = ((t.out v s d true).1, (t.out v s d true).2.1, (t.out v s d true).2.2 ^^ !f) := by cases t <;> cases f <;> simp [Vw.out]
 
 variable {T : List (List Nat)} {N H : List Nat}
-theorem adjB_ok (hT : TabOk T N H) (hS : SideOk T) {G : Tile g} {V XA XB Fm E p f} (h : Sv T N H (G.wd V) XA XB Fm) (hE : ELn G V E) (hp : p.c < 5) (ha : adjB Fm E (ky p) f = true)
+theorem adjB_ok (hT : TabOk T N H) (hS : SideOk T) {G : Tile g} {V XA XB Fm E p f} (h : Sv T N H (G.wd V) XA XB Fm) (hE : EOk G V E) (hp : p.c < 5) (ha : adjB Fm E (ky p) f = true)
     {k'} (hl : Land g (next g (G.k V p) f) k') (h0 : nmAt g k'.r k'.c = none) (hh : Hg g k'.r k'.c) : False := by
   unfold adjB at ha
   obtain ⟨b1, b2, b3⟩ := ky_bits p
@@ -59,7 +36,7 @@ theorem adjB_ok (hT : TabOk T N H) (hS : SideOk T) {G : Tile g} {V XA XB Fm E p 
   have a1 := not_t a1
   generalize hv : ((G.wd V).ty p.c).out p.v p.s p.d true = o at a1 a2 a3
   have ho : ((G.wd V).ty p.c).out p.v p.s p.d f = (o.1, false, o.2.2 ^^ !f) := by rw [out_f, hv, a1]
-  obtain ⟨m1, m2, m3⟩ := G.hit V hp hl ho
+  obtain ⟨m1, m2, _, m3⟩ := G.hit V hp hl ho
   generalize hvv : (o.1 ^^ V.a) = v' at m1 m2 m3
   generalize hof : G.off v' p.c = of at m1 m3
   -- 아는 길 하나가 뜻하는 것
@@ -79,10 +56,10 @@ theorem adjB_ok (hT : TabOk T N H) (hS : SideOk T) {G : Tile g} {V XA XB Fm E p 
     have h3 := outF_ok (h.f p1.c hp1) h3
     simp only [Bool.and_eq_true, beq_iff_eq] at h3
     have ho1 : ((G.wd V).ty p1.c).out p1.v p1.s p1.d f1 = (o.1, a.1, a.2.1) := by rw [out_f, h3.1.1, h3.1.2, h3.2]
-    obtain ⟨k1, l1, l2, _⟩ := hc.2
-    obtain ⟨n1, n2, n3⟩ := G.hit V hp1 l1 ho1
+    obtain ⟨k1, l1, l2⟩ := hc.2.2.2
+    obtain ⟨n1, n2, _, n3⟩ := G.hit V hp1 l1 ho1
     rw [hvv] at n1 n2 n3
-    obtain ⟨r1, r2⟩ := G.lone _ _ _ _ _ l2 (G.name p2.c hc.1.2.1)
+    obtain ⟨r1, r2⟩ := G.lone _ _ _ _ _ l2 (G.name p2.c hc.2.1)
     have hpos : k1.pos = G.psn v' p2.c := by unfold Ctl.pos Tile.psn; rw [n2, dirOf_vert, r1, r2]
     have hoff : k1.oth = G.off v' p2.c := by unfold Ctl.oth Tile.off; rw [n2, dirOf_vert, r1, r2]
     rw [hpos] at n3
@@ -134,7 +111,7 @@ def nx3 (c h : Nat) (z : Bool) : List (Bool × Nat × Bool) := match c with
   | 0 => let r := fun z => if Nat.ble 2 h then (h - 1, z) else (1, false)
          if z then [(false, r true)] else [(true, r false), (false, r true)]
   | 2 => [(true, if Nat.ble 3 h then (h - 2, z) else (1, false))]
-  | 3 => [(true, if Nat.ble 3 h then h else h + 1, z)]
+  | 3 => [(true, if Nat.ble 5 h then h else h + 1, z)]
   | _ => [(true, h, z)]
 abbrev Z3 := Nat × Nat × Bool
 /-- 갈 수 없는 길의 목록에 있는가. 둘째 항이 거짓이면 맨 앞이 0 일 때만이다. -/
@@ -153,17 +130,11 @@ def clz (T : List (List Nat)) (N : List Nat) : Nat → (XA XB : List Nat) → (F
 /-- 옳은 실행은 p 를 f 쪽으로 (z 이면 맨 앞에 0 을 두고) 떠나지 않는다 -/
 def Nev (G : Tile g) (V : View2) (p : Ps) (f z : Bool) : Prop := ∀ n l i T, veval wrap64 g n (next g (G.k V p) f) 21 l i = some T → Sg T → (z = true → ∃ t, l = 0 :: t) → False
 /-- 자리의 모임 S 는 큐에 값이 둘 이상인 동안 벗어날 수 없다 -/
-def Cl3 (G : Tile g) (V : View2) (S : Z3 → Prop) : Prop := ∀ s, S s → ∃ p, p.c < 5 ∧ s.1 = ky p ∧ ∀ o ∈ nx3 p.c s.2.1 s.2.2, (∃ p', Lnk G V p o.1 p' ∧ S (ky p', o.2)) ∨ Nev G V p o.1 o.2.2
+def Cl3 (G : Tile g) (V : View2) (S : Z3 → Prop) : Prop := ∀ s, S s → ∃ p, p.c < 5 ∧ s.1 = ky p ∧ ∀ o ∈ nx3 p.c s.2.1 s.2.2, (∃ p', G.Clr V p o.1 p' ∧ S (ky p', o.2)) ∨ Nev G V p o.1 o.2.2
 
-theorem ELn.get {G : Tile g} {V E p f b} (h : ELn G V E) (hm : (ekey (ky p) f, b) ∈ E) : ∃ p', b = ky p' ∧ Lnk G V p f p' := by
-  obtain ⟨p1, f1, p', _, e, h2⟩ := h _ hm
-  obtain ⟨e1, e2⟩ := Prod.mk.inj e
-  obtain ⟨e3, rfl⟩ := ekey_inj e1
-  rw [ky_inj e3]; exact ⟨p', e2, h2⟩
-
-theorem clz_ok (hT : TabOk T N H) (hl : ∀ r, r < 20 → (nth [] T r).length = 5) (hN : N.length = 5) (hS : SideOk T) {G : Tile g} {V} : ∀ n {XA XB F E D todo seen}, Sv T N H (G.wd V) XA XB F → ELn G V E →
+theorem clz_ok (hT : TabOk T N H) (hl : ∀ r, r < 20 → (nth [] T r).length = 5) (hN : N.length = 5) (hS : SideOk T) {G : Tile g} {V} : ∀ n {XA XB F E D todo seen}, Sv T N H (G.wd V) XA XB F → EOk G V E →
     (∀ e ∈ D, ∀ p f, p.c < 5 → e.1 = ekey (ky p) f → Nev G V p f (!e.2)) → (∀ s ∈ todo, ∃ p, p.c < 5 ∧ s.1 = ky p) →
-    (∀ s ∈ seen, ∃ p, p.c < 5 ∧ s.1 = ky p ∧ ∀ o ∈ nx3 p.c s.2.1 s.2.2, (∃ p', Lnk G V p o.1 p' ∧ ((ky p', o.2) ∈ seen ∨ (ky p', o.2) ∈ todo)) ∨ Nev G V p o.1 o.2.2) →
+    (∀ s ∈ seen, ∃ p, p.c < 5 ∧ s.1 = ky p ∧ ∀ o ∈ nx3 p.c s.2.1 s.2.2, (∃ p', G.Clr V p o.1 p' ∧ ((ky p', o.2) ∈ seen ∨ (ky p', o.2) ∈ todo)) ∨ Nev G V p o.1 o.2.2) →
     clz T N n XA XB F E D todo seen = true → ∃ S : Z3 → Prop, Cl3 G V S ∧ (∀ s ∈ todo, S s) ∧ ∀ s ∈ seen, S s := by
   intro n; induction n with
   | zero => intro XA XB F E D todo seen _ _ _ _ _ h; cases h
@@ -203,9 +174,9 @@ theorem clz_ok (hT : TabOk T N H) (hl : ∀ r, r < 20 → (nth [] T r).length = 
         · -- 모르는 길
           rename_i o hf
           rw [Bool.and_eq_true, Bool.and_eq_true] at h
-          by_cases hx : ∃ p', Lnk G V p o.1 p'
+          by_cases hx : ∃ p', G.Clr V p o.1 p'
           · obtain ⟨p', hc⟩ := hx
-            obtain ⟨Z, m, F', a, first, o1, g1, g2⟩ := brn_ok hT hl hW hp hc.1.1 h.1.1
+            obtain ⟨Z, m, F', a, first, o1, g1, g2⟩ := brn_ok hT hl hW hp hc.1 h.1.1
             obtain ⟨XA', XB', g3, g4⟩ := sv_ok hT hN g1 g2
             refine ih g3 (fun x hx => ?_) hD ht hs g4
             rcases List.mem_cons.1 hx with rfl | hx
@@ -213,7 +184,7 @@ theorem clz_ok (hT : TabOk T N H) (hl : ∀ r, r < 20 → (nth [] T r).length = 
             · exact hE x hx
           · have h2 := h.1.2
             have nev : Nev G V p o.1 o.2.2 := fun n l i T e hs hz => by
-              rcases edge2 G V hp e with ⟨a1, k', a2, a3, a4⟩ | h'
+              rcases G.edge V hp e with ⟨a1, k', a2, a3, a4⟩ | h'
               · cases hz0 : o.2.2 with
                 | true =>
                   obtain ⟨t, rfl⟩ := hz hz0
@@ -227,7 +198,7 @@ theorem clz_ok (hT : TabOk T N H) (hl : ∀ r, r < 20 → (nth [] T r).length = 
             · exact hD e he p1 f1 hp1 e1
         · rename_i hf
           have hf := List.find?_eq_none.1 hf
-          have hstep : ∀ o ∈ nx3 p.c r z, (∃ p', Lnk G V p o.1 p' ∧ (ky p', o.2) ∈ ((nx3 p.c r z).filterMap fun o => (fnd (ekey (ky p) o.1) E).map fun k => (k, o.2))) ∨ Nev G V p o.1 o.2.2 := fun o ho => by
+          have hstep : ∀ o ∈ nx3 p.c r z, (∃ p', G.Clr V p o.1 p' ∧ (ky p', o.2) ∈ ((nx3 p.c r z).filterMap fun o => (fnd (ekey (ky p) o.1) E).map fun k => (k, o.2))) ∨ Nev G V p o.1 o.2.2 := fun o ho => by
             have := hf o ho
             cases e : fnd (ekey (ky p) o.1) E with
             | some k =>
@@ -249,7 +220,7 @@ theorem clz_ok (hT : TabOk T N H) (hl : ∀ r, r < 20 → (nth [] T r).length = 
               | some k =>
                 rw [e] at h; cases h
                 obtain ⟨p', rfl, h1⟩ := hE.get (fnd_mem e)
-                exact ⟨p', h1.1.2.1, rfl⟩
+                exact ⟨p', h1.2.1, rfl⟩
             · exact ht s (List.mem_cons_of_mem _ h)) (fun s1 h1 => by
             rcases List.mem_cons.1 h1 with rfl | h1
             · refine ⟨p, hp, rfl, fun o ho => ?_⟩
@@ -300,7 +271,7 @@ theorem one_wok {c Q I} (h : Wok Q) (hI : ∀ x ∈ I, x.toNat < 2^63) : Wok (on
   | n+4 => exact ⟨h, List.suffix_refl _⟩
 
 /-- 맨 앞의 값이 h 개 이어지고, z 이면 0 이다 -/
-def Fr (Q : List Int) (h : Nat) (z : Bool) : Prop := ∃ a t, Q = List.replicate h a ++ t ∧ 1 ≤ h ∧ h ≤ 3 ∧ (z = true → a = 0)
+def Fr (Q : List Int) (h : Nat) (z : Bool) : Prop := ∃ a t, Q = List.replicate h a ++ t ∧ 1 ≤ h ∧ h ≤ 5 ∧ (z = true → a = 0)
 theorem Fr.one {Q : List Int} (h : Q ≠ []) : Fr Q 1 false := by
   cases Q with
   | nil => exact absurd rfl h
@@ -331,9 +302,10 @@ theorem nx3_ok {c h z Q I} (hc : c < 5) (hF : Fr Q h z) (h2 : 2 ≤ Q.length) : 
       | cons x I => exact ⟨a, t ++ [(x.toNat : Int)], by simp [one], h1, h3, hz⟩⟩
   | 2, _ =>
     by_cases h4 : 3 ≤ h
-    · have : h = 3 := by omega
-      subst this
-      exact ⟨_, List.mem_cons_self .., rfl, ⟨a, t ++ [wrap64 (a + a)], by simp [one, List.replicate_succ], Nat.le_refl 1, (by decide : (1:Nat) ≤ 3), hz⟩⟩
+    · obtain ⟨k, rfl⟩ : ∃ k, h = k + 3 := ⟨h - 3, by omega⟩
+      have e1 : one 2 (List.replicate (k+3) a ++ t) I = (List.replicate (k+1) a ++ (t ++ [wrap64 (a + a)]), I, true) := by simp [one, List.replicate_succ]
+      rw [e1]
+      refine ⟨(true, k + 1, z), by simp only [nx3]; rw [if_pos (Nat.ble_eq_true_of_le h4)]; exact List.mem_cons_self .., rfl, ⟨a, _, rfl, Nat.le_add_left 1 k, (by show k + 1 ≤ 5; omega), hz⟩⟩
     · refine ⟨(true, 1, false), by simp only [nx3]; rw [if_neg (fun h => h4 (Nat.le_of_ble_eq_true h))]; exact List.mem_cons_self .., ?_⟩
       generalize List.replicate h a ++ t = Q at h2
       rcases Q with _ | ⟨x, _ | ⟨y, r⟩⟩
@@ -349,7 +321,7 @@ theorem nx3_ok {c h z Q I} (hc : c < 5) (hF : Fr Q h z) (h2 : 2 ≤ Q.length) : 
     split
     · rename_i h; have := Nat.le_of_ble_eq_true h
       exact ⟨a, a :: t, by simp [List.replicate_succ'], by omega, by omega, hz⟩
-    · rename_i h; exact ⟨a, t, rfl, by omega, by have : ¬ 3 ≤ k + 1 := fun h' => h (Nat.ble_eq_true_of_le h'); omega, hz⟩
+    · rename_i h; exact ⟨a, t, rfl, by omega, by have : ¬ 5 ≤ k + 1 := fun h' => h (Nat.ble_eq_true_of_le h'); omega, hz⟩
   | 4, _ => exact ⟨_, List.mem_cons_self .., rfl, ⟨a, t, rfl, h1, h3, hz⟩⟩
 
 /-- **모임 안에서는 큐가 값 하나 이하로 줄어야 끝날 수 있다.** 그동안 찍는 것은 없다. -/
@@ -366,8 +338,8 @@ theorem cl3_run {G : Tile g} {V} {S : Z3 → Prop} (hS : Cl3 G V S) : ∀ n {p h
       obtain ⟨w1, w2⟩ := one_wok (c := p.c) hw hI
       rw [o1] at a2
       rcases hstep o ho with ⟨p', b1, b2⟩ | b
-      · obtain ⟨n2, c1, c2⟩ := b1.1.2.2 _ _ _ _ a2
-        obtain ⟨n3, p3, Q3, I3, d1, d2, d3, d4, d5⟩ := ih n2 (by omega) b1.1.2.1 b2 o2 w1 (fun x hx => hI x (w2.subset hx)) hT c2
+      · obtain ⟨n2, c1, c2⟩ := b1.2.2.1 _ _ _ _ a2
+        obtain ⟨n3, p3, Q3, I3, d1, d2, d3, d4, d5⟩ := ih n2 (by omega) b1.2.1 b2 o2 w1 (fun x hx => hI x (w2.subset hx)) hT c2
         exact ⟨n3, p3, Q3, I3, d1, d2, d3, d4.trans w2, d5⟩
       · refine (b _ _ _ _ a2 hT fun hz => ?_).elim
         obtain ⟨a, t, e, l1, _, l3⟩ := o2

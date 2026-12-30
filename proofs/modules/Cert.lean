@@ -60,11 +60,6 @@ theorem rn_str : ∀ {l q z}, rn (str l) q z = rn l q z := by
     · rename_i h; rw [ih]; simp only [rn, stp4 h]
     · simp only [rn, ih]
 
-theorem rn_app : ∀ {l l' q z}, rn (l ++ l') q z = (rn l q z).bind fun s => rn l' s.1 s.2 := by
-  intro l; induction l with
-  | nil => intros; rfl
-  | cons c l ih => intro l' q z; simp only [List.cons_append, rn]; cases stp c q z with | none => rfl | some s => exact ih
-
 theorem rn_run : ∀ {l q z q' z'}, rn l q z = some (q', z') → runN (fl l q.length) q z = some (q', z') ∧ q'.length = lnL l q.length := by
   intro l; induction l with
   | nil => intro q z q' z' h; cases h; exact ⟨rfl, rfl⟩
@@ -123,7 +118,7 @@ theorem rnH_fine (R : List Char) : ∀ {l q z}, rnH (str l) q z = true → Bd q 
 
 inductive Crt where
   | lose (a b : Nat) (m k : Nat)
-  | dbl (a b : Nat) (j h : Nat) (o : Bool) (M r : Nat)
+  | dbl (a b : Nat) (j h M r : Nat)
   | odd (a : Nat) (j : Nat)
 
 /-- 2^M 배가 같고 2^(M-1) 배가 0 이 아니다 -/
@@ -152,11 +147,11 @@ def Crt.chk (L : List (List Nat)) (c u v : List Nat) : Crt → Bool
   | .lose a b m k =>
     let x := L.getD a []; let y := L.getD b []; let w := (u ++ Rp m v).take k
     Nat.blt a L.length && Nat.blt b L.length && rnH (u ++ v) [] (c ++ x) && (match rn w [] (c ++ x), rn w [] (c ++ y) with | some s, some t => !(x == y) && s == t | _, _ => false)
-  | .dbl a b j h o M r =>
+  | .dbl a b j h M r =>
     let x := L.getD a []; let y := L.getD b []; let w := u ++ Rp j v
-    Nat.blt a L.length && Nat.blt b L.length && rnH (u ++ v) [] (c ++ x) && Nat.ble M 60 && Nat.ble 1 h && (hsL v h o == some (h, o)) && !(x == y) &&
+    Nat.blt a L.length && Nat.blt b L.length && rnH (u ++ v) [] (c ++ x) && Nat.ble M 60 && Nat.ble 1 h && (hsL v h == some h) && !(x == y) &&
     (match rn w [] (c ++ x), rn w [] (c ++ y) with
-      | some (q, z), some (q', z') => (!o || Nat.ble 1 r) && z == z' && (z.all fun a => !(Nat.beq (a % 32) 0)) && Nat.ble (h + r) q.length && q.take h == List.replicate h (q.getD 0 0) && q'.take h == List.replicate h (q'.getD 0 0) && mtL M (q.length - r) q q' &&
+      | some (q, z), some (q', z') => z == z' && (z.all fun a => !(Nat.beq (a % 32) 0)) && Nat.ble (h + r) q.length && q.take h == List.replicate h (q.getD 0 0) && q'.take h == List.replicate h (q'.getD 0 0) && mtL M (q.length - r) q q' &&
           (fl v q.length).all fun x => x.2
       | _, _ => false)
   | .odd a j =>
@@ -274,14 +269,14 @@ theorem fl_true : ∀ {l n}, (∀ x ∈ fl l n, x.2 = true) → fl l n = l.map f
     simp only [fl, List.map_cons]
     rw [ih fun x hx => h x (List.mem_cons_of_mem _ hx)]
     simp only at h1; rw [h1]
-theorem hsL_str : ∀ {l h o}, hsL (str l) h o = hsL l h o := by
+theorem hsL_str : ∀ {l h}, hsL (str l) h = hsL l h := by
   intro l; induction l with
   | nil => intros; rfl
   | cons c l ih =>
-    intro h o; rw [str_cons]; split
+    intro h; rw [str_cons]; split
     · rename_i hc
-      have : hs c h o = some (h, o) := by match c, hc with | k+4, _ => rfl
-      rw [ih]; simp only [hsL, this]
+      have : ab1 true c h false 0 = some (true, false, h, 0) := by match c, hc with | k+4, _ => rfl
+      rw [ih]; simp only [hsL, this]; rfl
     · simp only [hsL, ih]
 
 /-- j 바퀴 뒤에도 순환의 길은 그대로다 -/
@@ -397,8 +392,8 @@ theorem okc_txt {z : List Nat} {R : List Char} (hz : Ch z) (h : (z.all fun a => 
   · exact hR ch h'
 
 /-- 확인한 두 큐는 나란하다 -/
-theorem twin_of' (f : Nat → Int) (hf : ∀ {M x y}, mtN M x y = true → Mt M (f x) (f y)) {M h' r : Nat} {o : Bool} {q q' : List Nat} (h5 : 1 ≤ h') (g3 : h' + r ≤ q.length) (g4 : q.take h' = List.replicate h' (q.getD 0 0)) (g5 : q'.take h' = List.replicate h' (q'.getD 0 0))
-    (g6 : mtL M (q.length - r) q q' = true) (h7' : o = true → 1 ≤ r) : ∃ v L R, Twin M h' o v L R ∧ q.map f = (twq h' v L R).map Prod.fst ∧ q'.map f = (twq h' v L R).map Prod.snd := by
+theorem twin_of' (f : Nat → Int) (hf : ∀ {M x y}, mtN M x y = true → Mt M (f x) (f y)) {M h' r : Nat} {q q' : List Nat} (h5 : 1 ≤ h') (g3 : h' + r ≤ q.length) (g4 : q.take h' = List.replicate h' (q.getD 0 0)) (g5 : q'.take h' = List.replicate h' (q'.getD 0 0))
+    (g6 : mtL M (q.length - r) q q' = true) : ∃ v L R, TwZ false M false v L R ∧ q.map f = (twq h' v L R).map Prod.fst ∧ q'.map f = (twq h' v L R).map Prod.snd := by
   obtain ⟨P, e1, e2, e3, e4⟩ := mtL_spec g6
   have hPl : P.length = q.length := by rw [← e1]; simp
   -- 나란한 두 큐를 세 토막으로 나눈다
@@ -425,8 +420,8 @@ theorem twin_of' (f : Nat → Int) (hf : ∀ {M x y}, mtN M x y = true → Mt M 
     refine (congrArg (List.map f) k2).trans ?_
     unfold twq
     rw [k4, g5, List.map_append, List.map_append, List.map_append, List.map_append, f3, f3, List.map_replicate, List.map_replicate]
-  have hTw : Twin M h' o v0 L0 R0 := by
-    refine ⟨?_, fun x hx => ?_, fun x hx => ?_, fun ho => ?_⟩
+  have hTw : TwZ false M false v0 L0 R0 := by
+    refine ⟨?_, fun x hx => .inr ?_, fun x hx => .inr ?_⟩
     · obtain ⟨y, hy1, hy2⟩ : ∃ y ∈ P.take (q.length - r), y = (q.getD 0 0, q'.getD 0 0) := by
         cases P with
         | nil => simp at hPl; omega
@@ -438,16 +433,11 @@ theorem twin_of' (f : Nat → Int) (hf : ∀ {M x y}, mtN M x y = true → Mt M 
       rw [hy2] at hy1; exact hf (e3 _ hy1)
     · obtain ⟨y, hy, rfl⟩ := List.mem_map.1 hx; exact hf (e3 y (List.mem_of_mem_drop hy))
     · obtain ⟨y, hy, rfl⟩ := List.mem_map.1 hx; exact hf (e4 y hy)
-    · rw [ho] at h7'
-      have h7' : 1 ≤ r := by simpa using Nat.le_of_ble_eq_true (by simpa using h7')
-      intro e
-      have := congrArg List.length e
-      simp [R0] at this; omega
   exact ⟨v0, L0, R0, hTw, q1, q2⟩
 
-theorem twin_of {M h' r : Nat} {o : Bool} {q q' : List Nat} (h5 : 1 ≤ h') (g3 : h' + r ≤ q.length) (g4 : q.take h' = List.replicate h' (q.getD 0 0)) (g5 : q'.take h' = List.replicate h' (q'.getD 0 0))
-    (g6 : mtL M (q.length - r) q q' = true) (h7' : o = true → 1 ≤ r) : ∃ v L R, Twin M h' o v L R ∧ q.map val = (twq h' v L R).map Prod.fst ∧ q'.map val = (twq h' v L R).map Prod.snd :=
-  twin_of' val mtN_ok h5 g3 g4 g5 g6 h7'
+theorem twin_of {M h' r : Nat} {q q' : List Nat} (h5 : 1 ≤ h') (g3 : h' + r ≤ q.length) (g4 : q.take h' = List.replicate h' (q.getD 0 0)) (g5 : q'.take h' = List.replicate h' (q'.getD 0 0))
+    (g6 : mtL M (q.length - r) q q' = true) : ∃ v L R, TwZ false M false v L R ∧ q.map val = (twq h' v L R).map Prod.fst ∧ q'.map val = (twq h' v L R).map Prod.snd :=
+  twin_of' val mtN_ok h5 g3 g4 g5 g6
 
 theorem lose_false {G : Tile g} {V p0 p u' v'} (hp : Lp G V p0 p u' v') {F : Fz} {L c} (hL : Lib F L) (hc : Ch c) (hlive : G.Live V F p0 c) {a b m k} (h : (Crt.lose a b m k).chk L c (str u') (str v') = true) : False := by
   simp only [Crt.chk, Bool.and_eq_true] at h
@@ -475,7 +465,7 @@ theorem lose_false {G : Tile g} {V p0 p u' v'} (hp : Lp G V p0 p u' v') {F : Fz}
       have := h4.1
       rw [e] at this; simp at this
 
-theorem dbl_false {G : Tile g} {V p0 p u' v'} (hp : Lp G V p0 p u' v') {F : Fz} {L c} (hL : Lib F L) (hc : Ch c) (hlive : G.Live V F p0 c) {a b j h' o M r} (h : (Crt.dbl a b j h' o M r).chk L c (str u') (str v') = true) : False := by
+theorem dbl_false {G : Tile g} {V p0 p u' v'} (hp : Lp G V p0 p u' v') {F : Fz} {L c} (hL : Lib F L) (hc : Ch c) (hlive : G.Live V F p0 c) {a b j h' M r} (h : (Crt.dbl a b j h' M r).chk L c (str u') (str v') = true) : False := by
   simp only [Crt.chk, Bool.and_eq_true] at h
   obtain ⟨⟨⟨⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, h5⟩, h6⟩, h7⟩, h8⟩ := h
   have za := hL.z _ (getD_mem h1); have zb := hL.z _ (getD_mem h2)
@@ -491,7 +481,7 @@ theorem dbl_false {G : Tile g} {V p0 p u' v'} (hp : Lp G V p0 p u' v') {F : Fz} 
     | some t =>
       obtain ⟨q, z⟩ := s; obtain ⟨q', z'⟩ := t
       rw [s1, s2] at h8; simp only [Bool.and_eq_true] at h8
-      obtain ⟨⟨⟨⟨⟨⟨⟨h7', g1⟩, g2⟩, g3⟩, g4⟩, g5⟩, g6⟩, g7⟩ := h8
+      obtain ⟨⟨⟨⟨⟨⟨g1, g2⟩, g3⟩, g4⟩, g5⟩, g6⟩, g7⟩ := h8
       have g1 := beq_list g1; subst g1
       have g3 := Nat.le_of_ble_eq_true g3
       have g4 := beq_list g4; have g5 := beq_list g5
@@ -502,14 +492,14 @@ theorem dbl_false {G : Tile g} {V p0 p u' v'} (hp : Lp G V p0 p u' v') {F : Fz} 
       obtain ⟨m1, _, t1⟩ := hct.run hp.h0 w1.1 r1
       obtain ⟨m2, _, t2⟩ := hct.run hp.h0 w2.1 r1'
       have h5 := Nat.le_of_ble_eq_true h5
-      obtain ⟨v0, L0, R0, hTw, q1, q2⟩ := twin_of (o := o) h5 g3 g4 g5 g6 (fun ho => by rw [ho] at h7'; exact Nat.le_of_ble_eq_true (by simpa using h7'))
+      obtain ⟨v0, L0, R0, hTw, q1, q2⟩ := twin_of h5 g3 g4 g5 g6
       have hok : Okc (txt z ++ F.R) := okc_txt w1.2.2 g2 hL.okc
       have hv : ∀ x ∈ fl v' q.length, x.2 = true := fl_str (fun x hx => List.all_eq_true.1 g7 x hx)
       have hq : q.length = lnL (u' ++ Rp j v') 0 := (rn_run s1).2
       have hcl : G.CT V p (v'.map fun c => (c, true)) p := by
         rw [← fl_true hv, hq, hp.fl_at]; exact c2
       rw [q1] at t1; rw [q2] at t2
-      have hh : hsL v' h' o = some (h', o) := by rw [hsL_str] at h6; simpa using h6
+      have hh : hsL v' h' = some h' := by rw [hsL_str] at h6; simpa using h6
       have := G.twice V hp.ne hcl (c1.lt hp.h0) hh _ (Nat.le_of_ble_eq_true h4) hok h5 hTw t1 t2
       subst this
       have hne : L.getD a [] ≠ L.getD b [] := fun e => by rw [e] at h7; simp at h7
@@ -567,12 +557,11 @@ theorem odd_false {G : Tile g} {V p0 p u' v'} (hp : Lp G V p0 p u' v') {F : Fz} 
     · refine Tile.CT.rep ?_ m
       rw [hq, (hp.st.rep j).1]; exact c2.rep j
 
-
 /-- **확인된 증명서가 있으면 그런 길을 지나는 풀이는 없다.** -/
 theorem chk_false {G : Tile g} {V p0 p u' v'} (hp : Lp G V p0 p u' v') {F : Fz} {L c} (hL : Lib F L) (hc : Ch c) (hlive : G.Live V F p0 c) {cr : Crt} (h : cr.chk L c (str u') (str v') = true) : False := by
   cases cr with
   | lose a b m k => exact lose_false hp hL hc hlive h
-  | dbl a b j h' o M r => exact dbl_false hp hL hc hlive h
+  | dbl a b j h' M r => exact dbl_false hp hL hc hlive h
   | odd a j => exact odd_false hp hL hc hlive h
 
 end Aheui

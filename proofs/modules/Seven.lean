@@ -10,7 +10,6 @@ structure Nice (w : Int → Int) : Prop where
 /-- 부호 있는 64비트로 감싸기 -/
 def wrap64 (v : Int) : Int := (v + 9223372036854775808) % 18446744073709551616 - 9223372036854775808
 
-theorem nice_id : Nice id := ⟨fun _ _ _ => rfl, fun _ h => h⟩
 theorem nice_wrap64 : Nice wrap64 := by
   constructor
   · intro v h1 h2; unfold wrap64; omega

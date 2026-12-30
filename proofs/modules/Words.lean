@@ -47,7 +47,7 @@ def Row1.ok (L : List (List Nat)) (c : List Nat) (r : Row1) : Bool :=
 
 section
 open Lean Elab Term Meta
-/-- 글로 적은 표를 읽는다: 줄마다 `u w l a b m k`, `u w d a b j h o M r`, `u w o a j` -/
+/-- 글로 적은 표를 읽는다: 줄마다 `u w l a b m k`, `u w d a b j h M r`, `u w o a j` -/
 elab "row_tab% " s:str : term => do
   let lit := mkRawNatLit
   let ty ← elabType (← `(Nat × Nat × Crt))
@@ -60,14 +60,11 @@ elab "row_tab% " s:str : term => do
     let a := w.map fun x => x.toNat!
     let cr := match w[2]! with
       | "0" => mkApp4 (Lean.mkConst ``Crt.lose) (lit a[3]!) (lit a[4]!) (lit a[5]!) (lit a[6]!)
-      | "1" => mkAppN (Lean.mkConst ``Crt.dbl) #[lit a[3]!, lit a[4]!, lit a[5]!, lit a[6]!, if a[7]! == 1 then Lean.mkConst ``Bool.true else Lean.mkConst ``Bool.false, lit a[8]!, lit a[9]!]
+      | "1" => mkAppN (Lean.mkConst ``Crt.dbl) #[lit a[3]!, lit a[4]!, lit a[5]!, lit a[6]!, lit a[7]!, lit a[8]!]
       | _ => mkApp2 (Lean.mkConst ``Crt.odd) (lit a[3]!) (lit a[4]!)
     let e := mkApp4 (Lean.mkConst ``Prod.mk [levelZero, levelZero]) nat pr (lit a[0]!) (mkApp4 (Lean.mkConst ``Prod.mk [levelZero, levelZero]) nat crt (lit a[1]!) cr)
     l := mkApp3 (Lean.mkConst ``List.cons [levelZero]) ty e l
   return l
 end
-
-/-- 나무에 있는 되풀이마다 c 로 시작하는 입력의 증명서가 있다 -/
-def AllCrt (t : Tr) (L : List (List Nat)) (c : List Nat) (P : Nat → Nat → Prop) : Prop := ∀ u w, (u, w) ∈ t.list → P u w ∨ ∃ cr : Crt, cr.chk L c (dcd u) ((dcd w).drop (dcd u).length) = true
 
 end Aheui

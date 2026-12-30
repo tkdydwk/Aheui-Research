@@ -1,4 +1,4 @@
-import AddF
+import Late
 import NoSub
 import Real
 /-! # 입력 고르기 (다)
@@ -12,76 +12,8 @@ namespace Aheui
 def resv : List Nat := [153, 155, 353, 377, 513, 515, 533, 551, 553, 555, 557, 559, 571, 573, 575, 593, 595, 715, 735, 737, 751, 753, 755, 797, 935, 953, 955]
 def Rv (v : Int) : Bool := resv.contains v.natAbs
 
-/-- 묶음 i 에서 j 번째 선택의 두 수가 모두 비워 둔 수가 아니다 -/
-def okj (i j : Nat) : Bool := !Rv (bs i + (pq j).1) && !Rv (bs i + (pq j).2)
-/-- 그런 선택 -/
-def slj (i : Nat) : Nat := ((List.range 6).find? (okj i)).getD 0
-def heldR (i : Nat) : Bool := !((List.range 6).all (okj i))
-
-theorem slj_ok : ∀ i < 450, slj i < 6 ∧ okj i (slj i) = true := by decide +kernel
-
-/-- 비워 둔 수가 든 묶음의 선택은 정해 두고, 나머지 묶음의 선택만 a 로 정한다 -/
-def padR : Nat → Nat → Nat → Nat
-  | 0, _, _ => 0
-  | n+1, i, a => if heldR i then slj i + 6 * padR n (i+1) a else a % 6 + 6 * padR n (i+1) (a / 6)
-def leftR : Nat → Nat → Nat
-  | 0, _ => 0
-  | n+1, i => if heldR i then leftR n (i+1) else leftR n (i+1) + 1
-
-theorem padR_lt : ∀ n i a, i + n ≤ 450 → padR n i a < 6^n := by
-  intro n; induction n with
-  | zero => intros; exact Nat.zero_lt_one
-  | succ n ih =>
-    intro i a hi
-    have h1 := ih (i+1) a (by omega)
-    have h2 := ih (i+1) (a/6) (by omega)
-    have h3 := (slj_ok i (by omega)).1
-    unfold padR; rw [Nat.pow_succ]; split <;> omega
-theorem padR_inj : ∀ n i a a', a < 6^(leftR n i) → a' < 6^(leftR n i) → padR n i a = padR n i a' → a = a' := by
-  intro n; induction n with
-  | zero => intro i a a' h h' _; simp [leftR] at h h'; omega
-  | succ n ih =>
-    intro i a a' h h' e
-    unfold padR at e; unfold leftR at h h'
-    split at e
-    · rename_i hh; rw [if_pos hh] at h h'; exact ih _ _ _ h h' (by omega)
-    · rename_i hh; rw [if_neg hh, Nat.pow_succ] at h h'
-      have := ih _ _ _ (by omega) (by omega) (by omega : padR n (i+1) (a/6) = padR n (i+1) (a'/6))
-      omega
-theorem padR_res : ∀ n i a, i + n ≤ 450 → ∀ v ∈ bl n i (padR n i a), Rv v = false := by
-  intro n; induction n with
-  | zero => intro i a _ v h; cases h
-  | succ n ih =>
-    intro i a hi v h
-    obtain ⟨s1, s2⟩ := slj_ok i (by omega)
-    have two : ∀ j, okj i j = true → ∀ v, v = bs i + (pq j).1 ∨ v = bs i + (pq j).2 → Rv v = false := fun j hj v hv => by
-      unfold okj at hj; simp only [Bool.and_eq_true, Bool.not_eq_true'] at hj
-      rcases hv with rfl | rfl; exact hj.1; exact hj.2
-    unfold padR at h
-    split at h
-    · unfold bl at h
-      rw [show (slj i + 6 * padR n (i+1) a) % 6 = slj i by omega, show (slj i + 6 * padR n (i+1) a) / 6 = padR n (i+1) a by omega] at h
-      simp only [List.mem_cons] at h
-      rcases h with h | h | h
-      · exact two _ s2 v (.inl h)
-      · exact two _ s2 v (.inr h)
-      · exact ih _ _ (by omega) v h
-    · rename_i hh
-      unfold bl at h
-      rw [show (a % 6 + 6 * padR n (i+1) (a/6)) % 6 = a % 6 by omega, show (a % 6 + 6 * padR n (i+1) (a/6)) / 6 = padR n (i+1) (a/6) by omega] at h
-      have hh : (List.range 6).all (okj i) = true := by unfold heldR at hh; simpa using hh
-      have hj := List.all_eq_true.1 hh (a % 6) (List.mem_range.2 (Nat.mod_lt _ (by decide)))
-      simp only [List.mem_cons] at h
-      rcases h with h | h | h
-      · exact two _ hj v (.inl h)
-      · exact two _ hj v (.inr h)
-      · exact ih _ _ (by omega) v h
-
-theorem leftR_val : 390 ≤ leftR 444 0 := by decide +kernel
-theorem last_resR : ∀ v ∈ bl 6 444 0, Rv v = false := by decide +kernel
-theorem ba_app2 {a} (h : a < 6^444) : ba a = bl 444 0 a ++ bl 6 444 0 := by
-  show bl (444 + 6) 0 a = _
-  rw [bl_app, Nat.div_eq_of_lt h]
+theorem fre_rv : Fre Rv := ⟨by decide +kernel, by decide +kernel⟩
+theorem left_rv : 390 ≤ leftR Rv 444 0 := by decide +kernel
 
 variable {src : List Char}
 
@@ -172,22 +104,10 @@ set_option exponentiation.threshold 2000 in
 /-- **비워 둔 수를 쓰지 않고 `상` 을 처음 66묶음 안에서 만나는 입력이 있다.** -/
 theorem soon_pick {A} (h : Solves wrap64 src) (hc : hangulCount src ≤ 7) (hnn : ∀ r c ch, cellAt (rows src) r c = some ch → isHangul ch = true → opOf ch ≠ .nop) (hok : ∀ k, Okay A (fetch (rows src) k)) :
     ∃ a, a < 6^444 ∧ Soon src a ∧ ∀ v ∈ ba a, Rv v = false := by
-  classical
-  apply Classical.byContradiction
-  intro hno
-  have cd0 : Card (fun a : Nat => a < 6^444 ∧ ¬ Soon src a) ((nS + (nX * NB + NA * nK nW)) + 2 * (7 * (4 * 3) * (4060 * 6^378))) :=
+  have cd : Card (fun a : Nat => a < 6^444 ∧ ¬ Soon src a) ((nS + (nX * NB + NA * nK nW)) + 2 * (7 * (4 * 3) * (4060 * 6^378))) :=
     Card.union (A := fun a => ¬ Early src a) (B := Early src) ((late_card h (Nat.le_trans hc (by decide)) hok).sub fun a ha => ⟨ha.1.1, ha.2⟩) ((card_late h hc hnn hok).sub fun a ha => ⟨ha.1.1, ha.2, ha.1.2⟩)
       (fun a _ => (Classical.em (Early src a)).symm)
-  have cd : Card (fun a : Nat => a < 6^(leftR 444 0)) ((nS + (nX * NB + NA * nK nW)) + 2 * (7 * (4 * 3) * (4060 * 6^378))) :=
-    cd0.comap (padR 444 0) (fun a _ => ⟨padR_lt _ _ _ (by omega), fun he => hno ⟨_, padR_lt _ _ _ (by omega), he, fun v hv => by
-      rw [ba_app2 (padR_lt _ _ _ (by omega))] at hv
-      rcases List.mem_append.1 hv with h | h
-      · exact padR_res 444 0 a (by omega) v h
-      · exact last_resR v h⟩⟩) (fun a a' h h' e => padR_inj 444 0 a a' h h' e)
-  have := cd.len (List.range (6^(leftR 444 0))) List.nodup_range (fun a ha => List.mem_range.1 ha)
-  rw [List.length_range] at this
-  have h6 : (6:Nat)^390 ≤ 6^(leftR 444 0) := Nat.pow_le_pow_right (by decide) leftR_val
-  exact absurd (Nat.lt_of_lt_of_le numPick h6) (Nat.not_lt.2 this)
+  exact free_pick fre_rv cd (Nat.lt_of_lt_of_le numPick (Nat.pow_le_pow_right (by decide) left_rv))
 
 end Aheui
 #print axioms Aheui.soon_pick

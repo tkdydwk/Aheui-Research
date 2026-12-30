@@ -71,22 +71,6 @@ theorem Dom.text_len {D c} (d : Dom D c) : ∀ xs : List Int, (∀ x ∈ xs, D x
     rw [text_cons', List.length_append, List.length_cons, ih (fun y hy => h y (by simp [hy])), d.len x (h x (by simp)), List.length_cons, Nat.add_mul]
     omega
 
-theorem Dom.text_inj {D c} (d : Dom D c) : ∀ xs ys : List Int, xs.length = ys.length → (∀ x ∈ xs, D x) → (∀ x ∈ ys, D x) → text xs = text ys → xs = ys := by
-  intro xs
-  induction xs with
-  | nil => intro ys h _ _ _; cases ys with
-    | nil => rfl
-    | cons y ys => simp at h
-  | cons x xs ih =>
-    intro ys h hx hy e
-    cases ys with
-    | nil => simp at h
-    | cons y ys =>
-      rw [text_cons', text_cons'] at e
-      have dx := hx x (by simp); have dy := hy y (by simp)
-      obtain ⟨e1, e2⟩ := List.append_inj e (by rw [d.len x dx, d.len y dy])
-      rw [d.inj x y dx dy e1, ih ys (by simpa using h) (fun z hz => hx z (by simp [hz])) (fun z hz => hy z (by simp [hz])) (by simpa using e2)]
-
 theorem text_nl (l : List Int) : NL (text l) := by
   rcases List.eq_nil_or_concat l with e | ⟨l', x, e⟩
   · subst e; exact .inl rfl
@@ -286,8 +270,6 @@ def yy : List Char := text (bl 6 444 0)
 theorem ba_split {a} (h : a < 6^444) : text (ba a) = text (bl 444 0 a) ++ yy := by
   show text (bl (444 + 6) 0 a) = _
   rw [bl_app, text_app, Nat.div_eq_of_lt h]; rfl
-theorem yy_len : yy.length = 48 := by decide
-
 def hd9 : List Char := ['9', '0', '1', '\n']
 theorem inp1 (a) : inputText (ba a ++ [1000]) = (hd9 ++ text (ba a)) ++ fin1 := by
   have h : (ba a ++ [1000]).length = 901 := by simp [bl_len]

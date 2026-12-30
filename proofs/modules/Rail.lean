@@ -283,8 +283,6 @@ theorem Tile.wd_ok (G : Tile g) (V : View2) : (G.wd V).Ok := by
 def dirOf (v f : Bool) : Dir := if v then (if f then .down else .up) else (if f then .right else .left)
 theorem dirOf_vert (v f) : (dirOf v f).vert = v := by cases v <;> cases f <;> rfl
 theorem dirOf_fw (v f) : (dirOf v f).fw = f := by cases v <;> cases f <;> rfl
-theorem dirOf_eq (d : Dir) : dirOf d.vert d.fw = d := by cases d <;> rfl
-
 /-- 자리 p 의 실제 자리와 방향 -/
 def Tile.k (G : Tile g) (V : View2) (p : Ps) : Ctl := ⟨G.r p.c, G.c p.c, dirOf (p.v ^^ V.a) (p.d ^^ V.x p.v), if p.s then 2 else 1⟩
 
@@ -315,30 +313,34 @@ theorem veval_same {w k k'} (h : ∀ f, next g k f = next g k' f) (hf : fetch g 
   | zero => intros; rfl
   | succ n => intro s l i; simp only [veval, hf, h]
 
-/-- **실제 한 걸음.** 칸을 f 쪽으로 떠나 처음 만나는 글자가 다섯 칸 가운데 하나이면, 그 칸은 배치의 한 걸음이 준다. -/
-theorem Tile.step (G : Tile g) (V : View2) {p : Ps} (hp : p.c < 5) {f k' y} (hl : Land g (next g (G.k V p) f) k') (hy : nmAt g k'.r k'.c = some y) :
-    ∃ p', (G.wd V).mv p f = some p' ∧ p'.c = y ∧ y < 5 ∧ ∀ n s l i, veval wrap64 g n k' s l i = veval wrap64 g n (G.k V p') s l i := by
-  have hy5 := nm_lt hy
+/-- 칸 x 의, 축 v 에서 본 줄 위의 자리 -/
+def Tile.psn (G : Tile g) (v : Bool) (x : Nat) : Nat := if v then G.r x else G.c x
+
+/-- **실제 한 걸음은 줄 위의 한 걸음이다.** 칸을 f 쪽으로 떠나 처음 만나는 글자는 배치가 말하는 줄에 있다. -/
+theorem Tile.hit (G : Tile g) (V : View2) {p : Ps} (hp : p.c < 5) {f k'} (hl : Land g (next g (G.k V p) f) k') {v s d} (ho : ((G.wd V).ty p.c).out p.v p.s p.d f = (v, s, d)) :
+    k'.oth = G.off (v ^^ V.a) p.c ∧ k'.d = dirOf (v ^^ V.a) (d ^^ V.x v) ∧ k'.s = (if s then 2 else 1) ∧
+    Hit (lineOf g (v ^^ V.a) (G.off (v ^^ V.a) p.c)) (onLine g (v ^^ V.a) (G.off (v ^^ V.a) p.c)) (if s then 2 else 1) (d ^^ V.x v) (G.psn (v ^^ V.a) p.c) k'.pos := by
   have hcell : cellAt g (G.k V p).r (G.k V p).c = some (G.ch p.c) := G.cell p.c hp
-  -- 떠나는 방향과 걸음을 배치의 말로 적는다
-  obtain ⟨v, s, d, ho, e⟩ : ∃ v s d, ((G.wd V).ty p.c).out p.v p.s p.d f = (v, s, d) ∧
-      next g (G.k V p) f = leave g (G.r p.c) (G.c p.c) (dirOf (v ^^ V.a) (d ^^ V.x v)) (if s then 2 else 1) := by
-    refine ⟨_, _, _, rfl, ?_⟩
+  have e : next g (G.k V p) f = leave g (G.r p.c) (G.c p.c) (dirOf (v ^^ V.a) (d ^^ V.x v)) (if s then 2 else 1) := by
     rw [next_leave hcell]
     have flipd : ∀ (D : Dir) (b : Bool), (if f then D else D.rev) = dirOf D.vert (D.fw ^^ !f) := fun D _ => by cases D <;> cases f <;> rfl
     rw [flipd _ true]
     cases hm : G.fm p.c with
     | true =>
       have hf := G.firm p.c hp hm
-      simp only [hf.2, Tile.wd, hm, if_true, Vw.out]
+      simp only [Tile.wd, hm, if_true, Vw.out, Prod.mk.injEq] at ho
+      obtain ⟨rfl, rfl, rfl⟩ := ho
+      simp only [hf.2]
       congr 1
       · obtain ⟨a, r⟩ := V
         cases (G.d p.c).vert <;> cases (G.d p.c).fw <;> cases f <;> cases a <;> cases r <;> rfl
       · rcases hf.1 with e | e <;> rw [e] <;> rfl
     | false =>
       have hb := G.slide p.c hp hm
+      simp only [Tile.wd, hm, Bool.false_eq_true, if_false, Vw.out, Prod.mk.injEq] at ho
+      obtain ⟨rfl, rfl, rfl⟩ := ho
       rw [hb]
-      simp only [Tile.wd, hm, Bool.false_eq_true, if_false, Vw.out, Tile.k, dirOf_vert]
+      simp only [Tile.k, dirOf_vert]
       congr 1
       generalize G.b p.c = b
       obtain ⟨a, r⟩ := V
@@ -348,14 +350,25 @@ theorem Tile.step (G : Tile g) (V : View2) {p : Ps} (hp : p.c < 5) {f k' y} (hl 
   rw [dirOf_vert, dirOf_fw] at h4
   have hoth : k'.oth = G.off (v ^^ V.a) p.c := by
     rw [← h3]; unfold Ctl.oth Tile.off; simp only [dirOf_vert]
-  have hpos : lnAt g (v ^^ V.a) k'.oth (Ctl.mk (G.r p.c) (G.c p.c) (dirOf (v ^^ V.a) (d ^^ V.x v)) (if s then 2 else 1)).pos = some p.c := by
-    rw [hoth]; unfold lnAt Ctl.pos Tile.off; simp only [dirOf_vert]
+  rw [hoth] at h4
+  refine ⟨hoth, h1, h2, ?_⟩
+  have : (Ctl.mk (G.r p.c) (G.c p.c) (dirOf (v ^^ V.a) (d ^^ V.x v)) (if s then 2 else 1)).pos = G.psn (v ^^ V.a) p.c := by
+    unfold Ctl.pos Tile.psn; simp only [dirOf_vert]
+  rw [this] at h4; exact h4
+
+/-- **실제 한 걸음.** 칸을 f 쪽으로 떠나 처음 만나는 글자가 다섯 칸 가운데 하나이면, 그 칸은 배치의 한 걸음이 준다. -/
+theorem Tile.step (G : Tile g) (V : View2) {p : Ps} (hp : p.c < 5) {f k' y} (hl : Land g (next g (G.k V p) f) k') (hy : nmAt g k'.r k'.c = some y) :
+    ∃ p', (G.wd V).mv p f = some p' ∧ p'.c = y ∧ y < 5 ∧ ∀ n s l i, veval wrap64 g n k' s l i = veval wrap64 g n (G.k V p') s l i := by
+  have hy5 := nm_lt hy
+  obtain ⟨v, s, d, ho⟩ : ∃ v s d, ((G.wd V).ty p.c).out p.v p.s p.d f = (v, s, d) := ⟨_, _, _, rfl⟩
+  obtain ⟨hoth, h1, h2, h4⟩ := G.hit V hp hl ho
+  have hpos : lnAt g (v ^^ V.a) (G.off (v ^^ V.a) p.c) (G.psn (v ^^ V.a) p.c) = some p.c := by
+    unfold lnAt Tile.psn Tile.off
     cases (v ^^ V.a) <;> exact G.name p.c hp
-  have hq : lnAt g (v ^^ V.a) k'.oth k'.pos = some y := by
-    unfold lnAt Ctl.pos Ctl.oth; rw [h1, dirOf_vert]
+  have hq : lnAt g (v ^^ V.a) (G.off (v ^^ V.a) p.c) k'.pos = some y := by
+    rw [← hoth]; unfold lnAt Ctl.pos Ctl.oth; rw [h1, dirOf_vert]
     cases (v ^^ V.a) <;> exact hy
-  have key : (grail g (v ^^ V.a) (G.off (v ^^ V.a) p.c)).nxt s (d ^^ V.x v) p.c = some y := by
-    rw [← hoth]; exact rail_nxt (line_in g _ _) (ln_names G _ _) hpos hq h4
+  have key : (grail g (v ^^ V.a) (G.off (v ^^ V.a) p.c)).nxt s (d ^^ V.x v) p.c = some y := rail_nxt (line_in g _ _) (ln_names G _ _) hpos hq h4
   have hJ : ((G.wd V).J v p.c).nxt s d p.c = some y := by
     unfold Tile.wd; simp only
     cases hx : V.x v with

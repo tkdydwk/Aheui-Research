@@ -21,7 +21,7 @@ for r in (2, 1, 0):
         t = l.split()
         if len(t) < 3: continue
         u, v = t[0].split('|'); a, b = cde(u), cde(u + v)
-        rows.append((b, a, ' '.join([K[t[1]]] + t[2:]))); keys.add((b, a))
+        rows.append((b, a, ' '.join([K[t[1]]] + (t[2:6] + t[7:] if t[1] == 'd' else t[2:])))); keys.add((b, a))
     for l in open(os.path.join(src, f'un_{r}.txt')):
         if '|' in l: u, v = l.strip().split('|'); keys.add((cde(u + v), cde(u)))
     rows.sort(); parts[r] = [rows[i:i+CH] for i in range(0, len(rows), CH)]

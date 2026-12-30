@@ -102,8 +102,6 @@ structure Src (F : Fz) (c b : List Nat) : Prop where
   nz : NzC F.R
 
 theorem Wd.Path.head {W : Wd} {p q c f l} (h : W.Path p ((c, f) :: l) q) : p.c = c := by cases h; rfl
-theorem CT_snoc {G : Tile g} {V p l q f p'} (h : G.CT V p l q) (h' : G.Clr V q f p') : G.CT V p (l ++ [(q.c, f)]) p' := h.app (.cons h' .nil)
-
 theorem Fine2.app {l l' : List (Nat × Bool)} : ∀ {Q I s}, Fine2 (l ++ l') Q I → runL l Q I = some s → Fine2 l Q I ∧ Fine2 l' s.1 s.2 := by
   induction l with
   | nil => intro Q I s h h'; cases h'; exact ⟨trivial, h⟩

@@ -116,21 +116,6 @@ theorem hit_lst {L C s p q} (hL : L.In C) (hs : s = 1 ∨ s = 2) (h : Hit L C s 
       · exact .inl ⟨by omega, by rw [b, par], fun r hr x y => c r hr (key r hr x y) (by rw [y, par])⟩
       · exact .inr ⟨fun r hr x y => a r hr (key r hr x y) (by rw [y, par]), b, c⟩
 
-/-- 처음 만나는 글자는 하나뿐이다 -/
-theorem Fst.uniq {L C s p q q'} (h : Fst L C s p q) (h' : Fst L C s p q') (c : C q) (c' : C q') : q = q' := by
-  rcases h with ⟨a, b, m⟩ | ⟨a, b, m⟩ <;> rcases h' with ⟨a', b', m'⟩ | ⟨a', b', m'⟩
-  · exact Nat.le_antisymm (m _ c' a' b') (m' _ c a b)
-  · exact absurd b (a' _ c a)
-  · exact absurd b' (a _ c' a')
-  · exact Nat.le_antisymm (m _ c' b') (m' _ c b)
-
-theorem Lst.uniq {L C s p q q'} (h : Lst L C s p q) (h' : Lst L C s p q') (c : C q) (c' : C q') : q = q' := by
-  rcases h with ⟨a, b, m⟩ | ⟨a, b, m⟩ <;> rcases h' with ⟨a', b', m'⟩ | ⟨a', b', m'⟩
-  · exact Nat.le_antisymm (m' _ c a b) (m _ c' a' b')
-  · exact absurd b (a' _ c a)
-  · exact absurd b' (a _ c' a')
-  · exact Nat.le_antisymm (m' _ c b) (m _ c' b')
-
 /-! ### 격자의 줄 -/
 
 /-- 세로로 가는 방향인가 -/
@@ -270,7 +255,6 @@ theorem land_hit {g r c d s k'} (h : Land g (leave g r c d s) k') :
 
 /-! ### 모음은 두 가지뿐이다 -/
 
-theorem dir_rev_rev (d : Dir) : d.rev.rev = d := by cases d <;> rfl
 theorem rev_vert (d : Dir) : d.rev.vert = d.vert := by cases d <;> rfl
 theorem rev_fw (d : Dir) : d.rev.fw = !d.fw := by cases d <;> rfl
 

@@ -165,16 +165,6 @@ theorem oneN_suf {c q z q' z' f} (h : oneN c q z = some (q', z', f)) : z' <:+ z 
   | 2 => rcases q with _ | ⟨a, _ | ⟨b, t⟩⟩ <;> (cases h; exact List.suffix_refl _)
   | 3 => cases q <;> (cases h; exact List.suffix_refl _)
   | n+4 => cases h; exact List.suffix_refl _
-theorem oneN_app {c q z q' z' f} (h : oneN c q z = some (q', z', f)) (y) : oneN c q (z ++ y) = some (q', z' ++ y, f) := by
-  match c with
-  | 0 => cases q <;> (cases h; rfl)
-  | 1 => cases z with
-    | nil => cases h
-    | cons a z => cases h; rfl
-  | 2 => rcases q with _ | ⟨a, _ | ⟨b, t⟩⟩ <;> (cases h; rfl)
-  | 3 => cases q <;> (cases h; rfl)
-  | n+4 => cases h; rfl
-
 /-- **한 걸음.** 모든 실행이 같은 쪽 f 로 떠나고, 첫 실행의 큐는 명령대로 바뀐다. -/
 theorem stS_ok {G : Tile g} {V p dig rs k} (hB : Lb F Ok z0 X tl R') (hp : p.c < 5) (ha : Alv F Ok X R' z0 (At G V p) dig rs) (h : stS (X.map fun x => x ++ tl) p.c dig rs k = true) :
     ∃ f dig' rs', k f dig' rs' = true ∧ Alv F Ok X R' z0 (Af G V p f) dig' rs' ∧ ∃ I I', one p.c ((hdq rs).map val) I = ((hdq rs').map val, I', f) := by
@@ -312,7 +302,7 @@ theorem kn_ok {G : Tile g} {V E br em en} (hB : Lb F Ok z0 X tl R') (hE : EOk G 
       rcases look_ok h1 with h1 | ⟨b, h4, h5⟩
       · exact hbr p f dig' _ hp h2 (by simp [hdq]) h1
       · obtain ⟨p', rfl, hc⟩ := hE.get h4
-        exact ih hc.2.1 (h2.mono fun Q I T => by rintro ⟨n, hn⟩; obtain ⟨m, _, hm⟩ := hc.2.2 _ _ _ _ hn; exact ⟨m, hm⟩) (.cons ht hp h3 hc) h5
+        exact ih hc.2.1 (h2.mono fun Q I T => by rintro ⟨n, hn⟩; obtain ⟨m, _, hm⟩ := hc.2.2.1 _ _ _ _ hn; exact ⟨m, hm⟩) (.cons ht hp h3 hc) h5
 
 theorem eqL_ok : ∀ {a b}, eqL a b = true → a = b := by
   intro a; induction a with

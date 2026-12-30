@@ -1,5 +1,6 @@
 import Value
 import Blocked
+import Late
 /-! # 여러 입력을 나란히 돌리기
   자유 숫자마다 값이 둘(`lo i` 와 `lo i + 2`)인 입력을 모두 모은 것이 `Fam` 이다. 어느 입력이든 실행은 같은 자리를 지나고, 큐의 값만 다르다.
   그러므로 숫자를 하나 잃으면 두 입력이 같은 상태가 되어 같은 것을 출력한다. -/
@@ -44,16 +45,6 @@ theorem Run.to {k k' D rd} (h : Run g F N k D rd) (ht : To wrap64 g k k') : Run 
   obtain ⟨n, T, h1, h2, h3⟩ := h x hx
   obtain ⟨n', h4, h5⟩ := ht _ _ _ _ h2
   exact ⟨n', T, Nat.le_trans h4 h1, h5, h3⟩
-
-theorem vstep' {n k s l i T f s' l' i'} (h : veval wrap64 g n k s l i = some T) (e : vexec wrap64 (fetch g k) s l i = .ok f [] s' l' i') :
-    ∃ m, m + 1 ≤ n ∧ veval wrap64 g m (next g k f) s' l' i' = some T := by
-  cases n with
-  | zero => cases h
-  | succ n =>
-    simp only [veval, e] at h
-    cases e1 : veval wrap64 g n (next g k f) s' l' i' with
-    | none => rw [e1] at h; cases h
-    | some T' => rw [e1] at h; exact ⟨n, Nat.le_refl _, by rw [e1]; exact h⟩
 
 /-- 두 입력이 같은 상태가 되면 틀린다 -/
 theorem clash_out {k L J n n' x x' T T' i} (hx : On F.lo x) (hx' : On F.lo x') (h : veval wrap64 g n k 21 L J = some T) (h' : veval wrap64 g n' k 21 L J = some T')

@@ -37,25 +37,29 @@ theorem vexec_one (c Q I) : vexec wrap64 (opA c) 21 Q I = .ok (one c Q I).2.2 []
 def Tile.Run (G : Tile g) (V : View2) (n : Nat) (p : Ps) (Q : List Int) (I : List Char) (T : List Char) : Prop :=
   veval wrap64 g n (G.k V p) 21 Q I = some T
 
-/-- p 를 f 쪽으로 떠나면 ㅎ 이나 맣 을 만나지 않고 p' 으로 간다 -/
+/-- p 를 f 쪽으로 떠나면 ㅎ 이나 맣 을 만나지 않고 p' 으로 간다. 처음 닿는 글자가 p' 의 칸이다. -/
 def Tile.Clr (G : Tile g) (V : View2) (p : Ps) (f : Bool) (p' : Ps) : Prop :=
-  (G.wd V).mv p f = some p' ∧ p'.c < 5 ∧ ∀ n l i T, veval wrap64 g n (next g (G.k V p) f) 21 l i = some T → ∃ n', n' ≤ n ∧ G.Run V n' p' l i T
+  (G.wd V).mv p f = some p' ∧ p'.c < 5 ∧ (∀ n l i T, veval wrap64 g n (next g (G.k V p) f) 21 l i = some T → ∃ n', n' ≤ n ∧ G.Run V n' p' l i T) ∧
+    ∃ k', Land g (next g (G.k V p) f) k' ∧ nmAt g k'.r k'.c = some p'.c
 
+/-- 떠난 실행이 끝난다면, ㅎ 이나 맣 에 닿았거나 다섯 칸 가운데 하나로 간다 -/
 theorem Tile.edge (G : Tile g) (V) {p : Ps} (hp : p.c < 5) {f n l i T} (h : veval wrap64 g n (next g (G.k V p) f) 21 l i = some T) :
-    Stops wrap64 g (next g (G.k V p) f) ∨ ∃ p', G.Clr V p f p' := by
+    (Stops wrap64 g (next g (G.k V p) f) ∧ ∃ k', Land g (next g (G.k V p) f) k' ∧ nmAt g k'.r k'.c = none ∧ Hg g k'.r k'.c) ∨ ∃ p', G.Clr V p f p' := by
   obtain ⟨k', hl⟩ := veval_land h
   cases e : nmAt g k'.r k'.c with
   | none =>
     left
+    have hh := land_hg hl
     obtain ⟨ch, h1, h2⟩ := land_hg hl
     have hf : fetch g k' = opOf ch := by unfold fetch; rw [h1]
+    refine ⟨?_, k', hl, e, hh⟩
     rcases G.rest _ _ _ h1 h2 e with e | e
     · exact (halt_stops (hf.trans e)).back (land_to hl)
     · exact (print_stops (hf.trans e)).back (land_to hl)
   | some y =>
     right
     obtain ⟨p', h1, h2, h3, h4⟩ := G.step V hp hl e
-    refine ⟨p', h1, h2 ▸ h3, fun n l i T h => ?_⟩
+    refine ⟨p', h1, h2 ▸ h3, fun n l i T h => ?_, k', hl, h2 ▸ e⟩
     obtain ⟨n', a, b⟩ := land_to (w := wrap64) hl _ _ _ _ h
     exact ⟨n', a, by unfold Tile.Run; rw [← h4]; exact b⟩
 
@@ -112,7 +116,7 @@ theorem Tile.CT.run {G : Tile g} {V p l q} (h : G.CT V p l q) (hp : p.c < 5) {n 
     · rename_i hf
       obtain ⟨n1, h1, h2⟩ := G.run_one V hp hn
       rw [hf] at h2
-      obtain ⟨n2, h3, h4⟩ := a.2.2 _ _ _ _ h2
+      obtain ⟨n2, h3, h4⟩ := a.2.2.1 _ _ _ _ h2
       obtain ⟨n3, h5, h6⟩ := ih a.2.1 hr h4
       exact ⟨n3, by simp only [List.length_cons]; omega, h6⟩
     · cases hr
@@ -138,14 +142,6 @@ def Fine2 : List (Nat × Bool) → List Int → List Char → Prop
   | [], _, _ => True
   | (c, f) :: l, Q, I => (one c Q I).2.2 = f ∧ Hd (one c Q I).1 ∧ Fine2 l (one c Q I).1 (one c Q I).2.1
 
-theorem Fine2.run : ∀ {l Q I}, Fine2 l Q I → ∃ s, runL l Q I = some s := by
-  intro l; induction l with
-  | nil => intro Q I _; exact ⟨_, rfl⟩
-  | cons a l ih =>
-    intro Q I h; obtain ⟨c, f⟩ := a
-    obtain ⟨h1, _, h3⟩ := h
-    unfold runL; rw [if_pos h1]; exact ih h3
-
 /-- **옳은 실행이 지나는 길에는 ㅎ 도 맣 도 끼어들지 않는다.** -/
 theorem Tile.ct_of (G : Tile g) (V) {p l q} (h : (G.wd V).Path p l q) (hp : p.c < 5) {n Q I T} (hg : Fine2 l Q I) (hn : G.Run V n p Q I T) (hT : Sg T) : G.CT V p l q := by
   induction h generalizing n Q I with
@@ -154,11 +150,11 @@ theorem Tile.ct_of (G : Tile g) (V) {p l q} (h : (G.wd V).Path p l q) (hp : p.c 
     obtain ⟨h1, h2, h3⟩ := hg
     obtain ⟨n1, _, h5⟩ := G.run_one V hp hn
     rw [h1] at h5
-    rcases G.edge V hp h5 with hs | ⟨p2, hc⟩
+    rcases G.edge V hp h5 with ⟨hs, _⟩ | ⟨p2, hc⟩
     · exact (no_stop h2 hs h5 hT).elim
     · have : p2 = p' := Option.some.inj (hc.1.symm.trans hm)
       subst this
-      obtain ⟨n2, _, h6⟩ := hc.2.2 _ _ _ _ h5
+      obtain ⟨n2, _, h6⟩ := hc.2.2.1 _ _ _ _ h5
       exact .cons hc (ih hc.2.1 h3 h6)
 
 /-- 갈 칸이 없는 길로는 옳은 실행이 끝나지 못한다 -/
@@ -166,7 +162,7 @@ theorem Tile.dead (G : Tile g) (V) {p : Ps} (hp : p.c < 5) {f n Q I T} (h0 : (G.
     (hn : G.Run V n p Q I T) (hT : Sg T) : False := by
   obtain ⟨n1, _, h5⟩ := G.run_one V hp hn
   rw [h1] at h5
-  rcases G.edge V hp h5 with hs | ⟨p2, hc⟩
+  rcases G.edge V hp h5 with ⟨hs, _⟩ | ⟨p2, hc⟩
   · exact no_stop h2 hs h5 hT
   · have := hc.1; rw [h0] at this; cases this
 
@@ -216,8 +212,6 @@ def val (a : Nat) : Int := wrap64 a
 theorem val_zero {a : Nat} (h : a < 2^64) : val a = 0 ↔ a = 0 := by unfold val wrap64; omega
 theorem val_add (a b : Nat) : wrap64 (val b + val a) = val ((a + b) % 2^64) := by unfold val wrap64; omega
 theorem val_small {a : Nat} (h : a < 2^63) : val a = a := by unfold val wrap64; omega
-theorem val_inj2 {a b : Nat} (h : a < 2^64) (h' : b < 2^64) (e : val a = val b) : a = b := by unfold val wrap64 at e; omega
-
 /-- 글자 번호의 목록을 입력으로 -/
 def txt (z : List Nat) : List Char := z.map Char.ofNat
 

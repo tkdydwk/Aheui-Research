@@ -273,7 +273,7 @@ def Joint.fam (J : Joint p r0 A C) (o : List Char) (ho : o.length ≤ 1) : Fam r
 theorem no_sub_of (hW : Walked) (h : Solves wrap64 src) (h7 : hangulCount src ≤ 7) : ¬ Uses src .sub := by
   classical
   intro hs
-  have B := board_of h h7 hs
+  have B := shp_of h h7 (.inr rfl) hs
   obtain ⟨a, ha, ⟨o, k, y, hy, hsuf, ho, k1, k2, hR, hz⟩, hres⟩ := early_spare h (Nat.le_trans h7 (by decide)) B.okay
   obtain ⟨p, o2, e1, hp⟩ := rch_prefix B.okay hR
   have e1 : p ++ y = hd9 ++ text (bl 444 0 a) := by

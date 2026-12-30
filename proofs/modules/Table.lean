@@ -553,12 +553,6 @@ theorem enc_mod (y δ) : Nat.beq (enc y δ % 2) 1 = δ := by
     rw [this]; rfl
   · have : (2 * y + (bif true then 1 else 0)) % 2 = 1 := by simp
     rw [this]; rfl
-theorem enc_dec (st) : enc (st / 2) (Nat.beq (st % 2) 1) = st := by
-  unfold enc
-  rcases Nat.mod_two_eq_zero_or_one st with h | h <;> rw [h]
-  · show 2 * (st / 2) + 0 = st; omega
-  · show 2 * (st / 2) + 1 = st; omega
-
 /-- 상태 st 에서 나가는 두 길을 비행 i 가 따른다 -/
 def Keeps (T : Tab) (m : Nat) (S : Shape) (con w : Bool) (b : Nat → Bool) (i : Nat) (R : Nat → Prop) (st : Nat) : Prop :=
   ∀ f y ε, S.mv con w (Nat.beq (st % 2) 1 ^^ (b (st / 2) ^^ !f)) (st / 2) = some (y, ε) →

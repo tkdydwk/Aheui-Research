@@ -7,8 +7,6 @@ import Vals
 namespace Aheui
 noncomputable section
 
-theorem not_t {b : Bool} (h : (!b) = true) : b = false := by cases b <;> first | rfl | cases h
-
 /-- 맨 앞의 값들만으로 명령 하나를 한다. 뒤에 붙는 값은 버린다. -/
 def lop (c : Nat) (F : List Nat) : Option (List Nat) := match c, F with
   | 0, _ :: t => some t

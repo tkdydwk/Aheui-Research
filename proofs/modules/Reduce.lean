@@ -83,10 +83,14 @@ theorem core {T N H L X t ps t1 t0} (B : Tabs T N H L X t ps t1 t0) (hs2 : srcOk
     obtain ⟨n, T, e, hacc⟩ := hr.run _ (J.valid hL hn) _ e3
     exact ⟨n, T, e, _, hn, rfl, hacc⟩
   obtain ⟨n, T0, h1, h2⟩ := live0 b hS.hb
-  rcases empty_runA hok _ _ _ _ hr.s h1 with e | ⟨k', a1, a2, a3⟩
+  rcases empty_run (.inl rfl) hok _ _ _ _ hr.s h1 with e | ⟨k', a1, a2, a3⟩
   · subst e
     obtain ⟨_, _, e, _⟩ := F.sg _ _ hS.hb h2
     cases e
+  have a1 : nmAt g k'.r k'.c = some 1 := by
+    obtain ⟨ch, e1, e2⟩ := hasop_fetch (by decide) a1
+    have e1 : cellAt g k'.r k'.c = some ch := e1
+    unfold nmAt; rw [e1]; simp only; rw [e2]; rfl
   obtain ⟨V, p0, s, a, ha, hst, he⟩ := G.start a1 a2
   have hc1 : p0.c = 1 := by match a, ha, hst with | 0, _, h => rw [h.2] | 1, _, h => rw [h.2] | 2, _, h => rw [h.2]
   have conv : ∀ n i T, veval wrap64 g n k 21 [] i = some T → ∃ n', G.Run V n' p0 [] i T := fun n i T h => by
@@ -148,11 +152,8 @@ theorem core {T N H L X t ps t1 t0} (B : Tabs T N H L X t ps t1 t0) (hs2 : srcOk
   · exact crx_false hp hLib hch live h
   · -- 입력의 수를 센다
     obtain ⟨past, XA, XB, Fm, g1, g2, g3⟩ := hQR h1
-    obtain ⟨n1, T1, r1, r2⟩ := live _ hx0
-    have hfine := rnH_fine F.R (l := u ++ v) (by rw [str_app]; exact h2) nil_sm (hch.app (F.ch _ hx0)) (.inr hp.hd)
-    have hlt : LT G V p0 (fl (u ++ v) 0) p := lt_of G V (by rw [fl_app]; exact hp.p1.app hp.p2) hp.h0 hfine r1 (F.sg _ _ hx0 r2)
     have hct := hp.ct hch live hx0 (by rw [str_app]; exact h2)
-    obtain ⟨S, s1, s2, _⟩ := clz_ok B.hT B.hl B.hN B.hS 200 g2 (etab_ln hp.h0 g1 hlt) (D := []) (seen := []) (fun _ h => by cases h) (fun s hs => by
+    obtain ⟨S, s1, s2, _⟩ := clz_ok B.hT B.hl B.hN B.hS 200 g2 (etab_ok hp.h0 g1 (by rw [fl_app]; exact hct.1.app hct.2)) (D := []) (seen := []) (fun _ h => by cases h) (fun s hs => by
       rw [List.mem_singleton.1 hs]; exact ⟨p, hct.1.lt hp.h0, rfl⟩) (fun _ h => by cases h) g3
     refine crowd_false hp h60 hct s1 (s2 _ (List.mem_singleton.2 rfl)) (hF.resolve_left hne).1 h3 hr.o1 fun xs hv y hy => ?_
     obtain ⟨n, T, e, hacc⟩ := hr.run xs hv y hy
@@ -168,8 +169,8 @@ theorem core {T N H L X t ps t1 t0} (B : Tabs T N H L X t ps t1 t0) (hs2 : srcOk
 /-- **`다` 를 쓰는 7자 풀이는 없다.** 표와 계산의 결론 `Tabs` 를 가정한다. 걸음 제한은 없다. -/
 theorem no_add_of {T N H L X t ps t1 t0} (B : Tabs T N H L X t ps t1 t0) (hs2 : srcOk L = true) (h : Solves wrap64 src) (h7 : hangulCount src ≤ 7) : ¬ Uses src .add := by
   intro hs
-  have P := plus_of h h7 hs
-  obtain ⟨G⟩ := P.tile
+  have P := shp_of h h7 (.inl rfl) hs
+  obtain ⟨G⟩ := plus_tile P
   obtain ⟨a, ha, ⟨o0, k, w, ho, h5, h6, _, hR, hz⟩, hres⟩ := soon_pick h h7 (fun r c ch h h' => P.no_nop h h') P.okay
   obtain ⟨p, o, e1, hp⟩ := rch_prefix P.okay hR
   have e2 : p ++ (w ++ text (bl 378 66 (a / 6^66))) = hd9 ++ text (bl 444 0 a) := by

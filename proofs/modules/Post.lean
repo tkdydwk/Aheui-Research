@@ -222,7 +222,7 @@ theorem af_k (G : Tile g) (V p f) : ∃ k, ∀ Q I T, Af G V p f Q I T → ∃ n
 theorem okhd_ok {G : Tile g} {V p f dig rs} (hB : Lb F Ok z0 X tl R') (hp : p.c < 5) (h : Alv F Ok X R' z0 (Af G V p f) dig rs) (ho : okhd rs = true) : ∃ p', G.Clr V p f p' := by
   have one : ∀ {q I T}, Bd q → okH q = true → Af G V p f (q.map val) I T → Sg T → ∃ p', G.Clr V p f p' := fun hq h ⟨n, e⟩ hs => by
     rcases G.edge V hp e with h' | h'
-    · exact (no_stop (okH_hd h hq) h' e hs).elim
+    · exact (no_stop (okH_hd h hq) h'.1 e hs).elim
     · exact h'
   have any : ∀ {l : List Run1}, okhd l = true → ∃ r ∈ l, okH r.1 = true := by
     intro l; induction l with
@@ -337,24 +337,6 @@ theorem runN_app {L L' : List (Nat × Bool)} : ∀ {q z q1 z1}, runN L q z = som
       split at h
       · rename_i hf; rw [if_pos hf]; exact ih h
       · cases h
-theorem runN_z : ∀ {L q q'} , runN L q [] = some (q', []) → ∀ z, runN L q z = some (q', z) := by
-  intro L; induction L with
-  | nil => intro q q' h z; cases h; rfl
-  | cons a L ih =>
-    intro q q' h z; obtain ⟨c, f⟩ := a
-    unfold runN at h ⊢
-    cases e : oneN c q [] with
-    | none => rw [e] at h; cases h
-    | some s =>
-      obtain ⟨q2, z2, f2⟩ := s
-      have := oneN_z e; subst this
-      have e2 := oneN_app e z
-      simp only [List.nil_append] at e2
-      rw [e] at h; rw [e2]; simp only at h ⊢
-      split at h
-      · rename_i hf; rw [if_pos hf]; exact ih h z
-      · cases h
-
 /-- m 바퀴를 한꺼번에 -/
 theorem jok_ok {L Q m} (h : jok L Q m = true) : runN (Rp m L) (scl 1 Q) [] = some (scl (m+1) Q, []) := by
   unfold jok at h; rw [Bool.and_eq_true] at h
@@ -415,7 +397,7 @@ theorem srch_ok (hT : TabOk T N H) (hl : ∀ r, r < 20 → (nth [] T r).length =
         obtain ⟨Z, m, F', a, first, o, h1, h2⟩ := brn_ok hT hl hS hp hc.1 h.2
         obtain ⟨XA', XB', h3, h4⟩ := sv_ok hT hN h1 h2
         rw [frc_eq, frc_eq] at h4
-        refine ih h3 (fun x hx => ?_) hc.2.1 (ha.mono fun Q I T => by rintro ⟨n, hn⟩; obtain ⟨m, _, hm⟩ := hc.2.2 _ _ _ _ hn; exact ⟨m, hm⟩) h4
+        refine ih h3 (fun x hx => ?_) hc.2.1 (ha.mono fun Q I T => by rintro ⟨n, hn⟩; obtain ⟨m, _, hm⟩ := hc.2.2.1 _ _ _ _ hn; exact ⟨m, hm⟩) h4
         rcases List.mem_cons.1 hx with rfl | hx
         · exact ⟨p, f, p', hp, rfl, hc⟩
         · exact hE x hx

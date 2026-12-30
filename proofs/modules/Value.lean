@@ -31,8 +31,6 @@ theorem ids_fr (i p c t) : ids (.fr i p c :: t) = i :: ids t := rfl
 theorem ids_app (a b) : ids (a ++ b) = ids a ++ ids b := List.filterMap_append
 theorem mem_ids {D i} : i ∈ ids D ↔ ∃ d ∈ D, d.id = some i := List.mem_filterMap
 theorem ids_one {d : Dat} {i} : i ∈ ids [d] ↔ d.id = some i := by rw [mem_ids]; simp
-theorem ids_tail {a D i} (h : i ∈ ids D) : i ∈ ids (a :: D) := by
-  obtain ⟨d, h1, h2⟩ := mem_ids.1 h; exact mem_ids.2 ⟨d, List.mem_cons_of_mem _ h1, h2⟩
 theorem nodup_tail {a D} (h : (ids (a :: D)).Nodup) : (ids D).Nodup := by
   cases a with | con c => exact h | fr i p c => exact (List.nodup_cons.1 h).2
 
@@ -66,8 +64,6 @@ theorem dis_snoc {D d} (h : Dis D) (hd : ∀ i, d.id = some i → i ∉ ids D) :
 def opc : Nat → Op | 0 => .br | 1 => .readChr | 2 => .sub | 3 => .dup | _ => .sel 21
 
 theorem fr_ne {p c x : Int} (hx : x % 2 = 1) (h : (p = 1 ∨ p = -1) ∧ c % 2 = 0) : wrap64 (p * x + c) ≠ 0 := by
-  unfold wrap64; rcases h with ⟨rfl | rfl, h⟩ <;> omega
-theorem fr_odd {p c x : Int} (hx : x % 2 = 1) (h : (p = 1 ∨ p = -1) ∧ c % 2 = 0) : wrap64 (p * x + c) % 2 = 1 := by
   unfold wrap64; rcases h with ⟨rfl | rfl, h⟩ <;> omega
 theorem wrap_l (a b : Int) : wrap64 (b - wrap64 a) = wrap64 (b - a) := by unfold wrap64; omega
 theorem wrap_r (a b : Int) : wrap64 (wrap64 b - a) = wrap64 (b - a) := by unfold wrap64; omega

@@ -183,19 +183,6 @@ theorem Tw.adv {q ys1 ms q' u u' o} (h : Tw w g q (u ++ ys1) ms) (hs : SS w g q 
   rw [List.take_append, List.take_of_length_le (by omega), show j + i + 1 - u.length = i + t by omega] at this
   exact this.step hs
 
-theorem Tw.mk' {q ys} {ms : List Mark} (j : Nat) {ms0 : List Mark} (h0 : ms0.Pairwise (fun a b => a.n < b.n)) (e : ms = (ms0.drop j).map Mark.up)
-    (hl : ys.length = ms.length)
-    (h : ∀ i m, (ms0.drop j)[i]? = some m → RR w g (m.n+1) m.q [m.x] q (ys.take (i+1))) : Tw w g q ys ms := by
-  subst e
-  refine ⟨hl, ?_, ?_⟩
-  · rw [List.pairwise_map]
-    exact (h0.sublist (List.drop_sublist _ _)).imp (fun h => by simp [Mark.up]; exact h)
-  · intro i m hm
-    rw [List.getElem?_map] at hm
-    cases e : (ms0.drop j)[i]? with
-    | none => rw [e] at hm; cases hm
-    | some m0 => rw [e] at hm; cases hm; exact h i m0 e
-
 def HI (w : Int → Int) (g : List (List Char)) (Mk : Md → Int → Prop) (h : Nat) (c : Cfg) : Prop :=
   ∃ ms ys rest, c.l = ys ++ rest ∧ rest.length ≤ h ∧ Tw w g c.q ys ms ∧ ∀ m ∈ ms, Mk m.q m.x
 

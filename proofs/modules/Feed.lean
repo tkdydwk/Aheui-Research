@@ -1,6 +1,5 @@
 import Pick
-import Trail
-import Double
+import Twin
 /-! # 입력 이어 붙이기 (다)
   `상` 을 만날 때까지 읽은 앞부분 p 뒤에 비워 둔 수 다섯 개를 이어 붙여 올바른 입력을 만든다(`feed_of`).
   p 가 어디서 끊겼든 이어 갈 글자는 세 가지로 시작한다: 새 줄이면 바로 숫자(`-` 까지 읽었으면 첫 수가 음수가 된다), 수를 읽다 말았으면 줄바꿈,
@@ -128,7 +127,7 @@ theorem feed_of {a} (ha : a < 6^444) (hR : ∀ v ∈ ba a, Rv v = false) {p w0} 
     | cons v t => rw [hb, text_cons'] at e; simp at e
   rw [← hyy] at h
   have nd : (ba a).Nodup := (bl_pw 450 0 a (by omega)).imp (fun h => by omega)
-  have hba := ba_app2 ha
+  have hba := ba_app ha
   have l6 : (bl 6 444 0).length = 12 := by rw [bl_len]
   have l444 : (bl 444 0 a).length = 888 := by rw [bl_len]
   have val : ∀ v ∈ ba a, -1000 < v ∧ v < 1000 ∧ Rv v = false := fun v hv => ⟨(ba_mem hv).1, (ba_mem hv).2.1, hR v hv⟩
@@ -333,11 +332,6 @@ theorem Jt.valid (J : Jt p c neg A C) (hL : libOk L = true) {ns} (hn : ns ∈ L)
       · have := (J.vals a (List.mem_append_left _ ha)).1; rw [List.mem_singleton.1 hb] at this; omega
       · have := (J.vals a (List.mem_append_right _ hb)).2.2; rw [hr a ha] at this; cases this
       · have := rv_range (hr a ha); rw [List.mem_singleton.1 hb] at this; omega
-
-theorem cod_inj {ns ms : List Int} (h1 : ∀ v ∈ ns, -1000 ≤ v ∧ v ≤ 1000) (h2 : ∀ v ∈ ms, -1000 ≤ v ∧ v ≤ 1000) (e : cod ns = cod ms) : ns = ms := by
-  have := congrArg txt e
-  rw [txt_cod, txt_cod] at this
-  exact text_all _ _ h1 h2 this
 
 theorem okc_text (xs : List Int) : Okc (text xs) := by
   intro c h

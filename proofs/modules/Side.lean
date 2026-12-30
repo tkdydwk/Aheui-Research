@@ -5,50 +5,6 @@ import Post
 namespace Aheui
 variable {g : List (List Char)}
 
-/-- p 를 f 쪽으로 떠나 처음 닿는 글자가 p' 의 칸이다 -/
-def Lnd (G : Tile g) (V : View2) (p : Ps) (f : Bool) (p' : Ps) : Prop := ∃ k', Land g (next g (G.k V p) f) k' ∧ nmAt g k'.r k'.c = some p'.c ∧ (G.wd V).mv p f = some p'
-/-- 칸 x 의, 축 v 에서 본 줄 위의 자리 -/
-def Tile.psn (G : Tile g) (v : Bool) (x : Nat) : Nat := if v then G.r x else G.c x
-
-theorem Tile.hit (G : Tile g) (V : View2) {p : Ps} (hp : p.c < 5) {f k'} (hl : Land g (next g (G.k V p) f) k') {v s d} (ho : ((G.wd V).ty p.c).out p.v p.s p.d f = (v, s, d)) :
-    k'.oth = G.off (v ^^ V.a) p.c ∧ k'.d = dirOf (v ^^ V.a) (d ^^ V.x v) ∧
-    Hit (lineOf g (v ^^ V.a) (G.off (v ^^ V.a) p.c)) (onLine g (v ^^ V.a) (G.off (v ^^ V.a) p.c)) (if s then 2 else 1) (d ^^ V.x v) (G.psn (v ^^ V.a) p.c) k'.pos := by
-  have hcell : cellAt g (G.k V p).r (G.k V p).c = some (G.ch p.c) := G.cell p.c hp
-  have e : next g (G.k V p) f = leave g (G.r p.c) (G.c p.c) (dirOf (v ^^ V.a) (d ^^ V.x v)) (if s then 2 else 1) := by
-    rw [next_leave hcell]
-    have flipd : ∀ (D : Dir) (b : Bool), (if f then D else D.rev) = dirOf D.vert (D.fw ^^ !f) := fun D _ => by cases D <;> cases f <;> rfl
-    rw [flipd _ true]
-    cases hm : G.fm p.c with
-    | true =>
-      have hf := G.firm p.c hp hm
-      simp only [Tile.wd, hm, if_true, Vw.out, Prod.mk.injEq] at ho
-      obtain ⟨rfl, rfl, rfl⟩ := ho
-      simp only [hf.2]
-      congr 1
-      · obtain ⟨a, r⟩ := V
-        cases (G.d p.c).vert <;> cases (G.d p.c).fw <;> cases f <;> cases a <;> cases r <;> rfl
-      · rcases hf.1 with e | e <;> rw [e] <;> rfl
-    | false =>
-      have hb := G.slide p.c hp hm
-      simp only [Tile.wd, hm, Bool.false_eq_true, if_false, Vw.out, Prod.mk.injEq] at ho
-      obtain ⟨rfl, rfl, rfl⟩ := ho
-      rw [hb]
-      simp only [Tile.k, dirOf_vert]
-      congr 1
-      generalize G.b p.c = b
-      obtain ⟨a, r⟩ := V
-      cases ht : b true <;> cases hf : b false <;> cases p.v <;> cases p.d <;> cases f <;> cases a <;> cases r <;> simp [dirOf, Dir.vert, Dir.fw, Dir.rev, View2.x, ht, hf]
-  rw [e] at hl
-  obtain ⟨h1, h2, h3, h4⟩ := land_hit hl
-  rw [dirOf_vert, dirOf_fw] at h4
-  have hoth : k'.oth = G.off (v ^^ V.a) p.c := by
-    rw [← h3]; unfold Ctl.oth Tile.off; simp only [dirOf_vert]
-  rw [hoth] at h4
-  refine ⟨hoth, h1, ?_⟩
-  have : (Ctl.mk (G.r p.c) (G.c p.c) (dirOf (v ^^ V.a) (d ^^ V.x v)) (if s then 2 else 1)).pos = G.psn (v ^^ V.a) p.c := by
-    unfold Ctl.pos Tile.psn; simp only [dirOf_vert]
-  rw [this] at h4; exact h4
-
 /-- 알고 있는 길: 두 칸 걸음으로 밯 ↔ 다, ㅃ → 다, ㅃ → ㅊ, 한 칸 걸음으로 ㅊ → ㅃ, ㅊ → 다 -/
 def eK (d : Bool) : List (Bool × Bool × Nat × Nat) := [(true, d, 1, 2), (true, !d, 2, 1), (true, !d, 3, 2), (true, d, 3, 0), (false, d, 0, 3), (false, !d, 0, 2)]
 /-- 그러면 한 칸 걸음으로 다 → 밯, 밯 → 다, 다 → ㅊ 사이에는 다른 글자가 없다 -/

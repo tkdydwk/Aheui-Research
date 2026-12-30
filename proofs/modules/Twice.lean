@@ -1,5 +1,4 @@
-import Trail
-import Double
+import Twin
 /-! # 되풀이되는 명령 순서
   배치 위의 길이 같은 자리로 돌아오면 그 뒤로는 같은 명령을 되풀이한다. 여기서는 그런 되풀이가 모순이 되는 까닭을 셋 적는다.
   1. `ㅊ` 이나 `다` 가 (큐가 모자라 튕기는 것 말고는) 없으면 끝나지 않는다 (`idle_false`).
@@ -126,96 +125,22 @@ theorem Tile.idle_false (G : Tile g) (V) {p v n Q I T} (hp : p.c < 5) (h0 : v �
 
 /-! ### 2. 두 배만 하는 되풀이 -/
 
-/-- 맨 앞 값의 사본 수 h 와, 그 값의 두 배를 이미 보냈는지 o. 두 배를 보내지 않은 값을 버리거나 이웃한 두 값을 더하면 `none`. -/
-def hs (c : Nat) (h : Nat) (o : Bool) : Option (Nat × Bool) :=
-  match c with
-  | 0 => if Nat.ble 2 h then some (h - 1, o) else if h == 1 && o then some (1, false) else none
-  | 2 => if Nat.ble 3 h then some (h - 2, true) else if h == 2 then some (1, false) else none
-  | 3 => some (h + 1, o)
-  | _ => some (h, o)
-def hsL : List Nat → Nat → Bool → Option (Nat × Bool)
-  | [], h, o => some (h, o)
-  | c :: l, h, o => match hs c h o with | none => none | some (h', o') => hsL l h' o'
-
-/-- 한 걸음 뒤: 두 큐가 같아졌거나 다시 나란하다 -/
-theorem twin_op {M c h h' : Nat} {o o' v L R I} (hM : M ≤ 60) (hi : Okc I) (h1 : 1 ≤ h) (hT : Twin M h o v L R) (hh : hs c h o = some (h', o')) :
-    1 ≤ h' ∧ ∃ Q I', one c ((twq h v L R).map Prod.fst) I = (Q.map Prod.fst, I', true) ∧ one c ((twq h v L R).map Prod.snd) I = (Q.map Prod.snd, I', true) ∧ Okc I' ∧
-      (Q.map Prod.fst = Q.map Prod.snd ∨ ∃ M' v' L' R', M' ≤ M ∧ Q = twq h' v' L' R' ∧ Twin M' h' o' v' L' R') := by
-  have ne := hT.hd.ne
-  match c, hh with
-  | 0, hh =>
-    obtain ⟨k, rfl⟩ : ∃ k, h = k + 1 := ⟨h - 1, by omega⟩
-    have x1 : one 0 ((twq (k+1) v L R).map Prod.fst) I = ((twq k v L R).map Prod.fst, I, true) := by simp [twq, one, List.replicate_succ, ne.1]
-    have x2 : one 0 ((twq (k+1) v L R).map Prod.snd) I = ((twq k v L R).map Prod.snd, I, true) := by simp [twq, one, List.replicate_succ, ne.2]
-    have hh : (if Nat.ble 2 (k+1) then some (k+1-1, o) else if k+1 == 1 && o then some (1, false) else none) = some (h', o') := hh
-    split at hh
-    · rename_i h2; have h2 := Nat.le_of_ble_eq_true h2
-      cases hh
-      exact ⟨by omega, _, I, x1, x2, hi, .inr ⟨M, v, L, R, Nat.le_refl _, rfl, hT.hd, hT.l, hT.r, hT.o⟩⟩
-    · split at hh
-      · rename_i h2; cases hh
-        simp only [Bool.and_eq_true, beq_iff_eq] at h2
-        have : k = 0 := by omega
-        subst this
-        exact ⟨Nat.le_refl _, _, I, x1, x2, hi, by simpa [twq] using Twin.next hT.l hT.r (hT.o h2.2)⟩
-      · cases hh
-  | 1, hh =>
-    cases hh
-    have rd : ∀ c : Int, wrap64 c = c → c % 32 ≠ 0 → Twin M h o v L (R ++ [(c, c)]) := fun c c1 c2 =>
-      ⟨hT.hd, hT.l, fun p hp => by
-        rcases List.mem_append.1 hp with h | h
-        · exact hT.r p h
-        · rw [List.mem_singleton.1 h]; exact Mt.same hM c1 c2, by simp⟩
-    cases I with
-    | nil => exact ⟨h1, twq h v L (R ++ [(-1, -1)]), [], by simp [twq, one], by simp [twq, one], hi, .inr ⟨M, v, L, _, Nat.le_refl _, rfl, rd _ (by decide) (by decide)⟩⟩
-    | cons ch I =>
-      have hch := hi ch (by simp)
-      exact ⟨h1, twq h v L (R ++ [((ch.toNat : Int), (ch.toNat : Int))]), I, by simp [twq, one], by simp [twq, one], fun c hc => hi c (List.mem_cons_of_mem _ hc),
-        .inr ⟨M, v, L, _, Nat.le_refl _, rfl, rd _ (by unfold wrap64; omega) (by omega)⟩⟩
-  | 2, hh =>
-    have hh : (if Nat.ble 3 h then some (h-2, true) else if h == 2 then some (1, false) else none) = some (h', o') := hh
-    have h2 : 2 ≤ h := by
-      split at hh
-      · rename_i h2; have := Nat.le_of_ble_eq_true h2; omega
-      · split at hh
-        · rename_i h2; simp only [beq_iff_eq] at h2; omega
-        · cases hh
-    obtain ⟨k, rfl⟩ : ∃ k, h = k + 2 := ⟨h - 2, by omega⟩
-    let u : Int × Int := (wrap64 (v.1 + v.1), wrap64 (v.2 + v.2))
-    have x1 : one 2 ((twq (k+2) v L R).map Prod.fst) I = ((twq k v L (R ++ [u])).map Prod.fst, I, true) := by simp [twq, one, List.replicate_succ, u]
-    have x2 : one 2 ((twq (k+2) v L R).map Prod.snd) I = ((twq k v L (R ++ [u])).map Prod.snd, I, true) := by simp [twq, one, List.replicate_succ, u]
-    have hR : ∀ p ∈ R ++ [u], Mt M p.1 p.2 := fun p hp => by
-      rcases List.mem_append.1 hp with h | h
-      · exact hT.r p h
-      · rw [List.mem_singleton.1 h]; exact hT.hd.dbl
-    split at hh
-    · rename_i h2; have h2 := Nat.le_of_ble_eq_true h2
-      cases hh
-      exact ⟨by omega, _, I, x1, x2, hi, .inr ⟨M, v, L, _, Nat.le_refl _, rfl, hT.hd, hT.l, hR, by simp⟩⟩
-    · split at hh
-      · rename_i h2; cases hh
-        simp only [beq_iff_eq] at h2
-        have : k = 0 := by omega
-        subst this
-        exact ⟨Nat.le_refl _, _, I, x1, x2, hi, by simpa [twq] using Twin.next hT.l hR (by simp)⟩
-      · cases hh
-  | 3, hh =>
-    cases hh
-    obtain ⟨k, rfl⟩ : ∃ k, h = k + 1 := ⟨h - 1, by omega⟩
-    exact ⟨by omega, twq (k+2) v L R, I, by simp [twq, one, List.replicate_succ], by simp [twq, one, List.replicate_succ], hi, .inr ⟨M, v, L, R, Nat.le_refl _, rfl, hT.hd, hT.l, hT.r, hT.o⟩⟩
-  | k+4, hh => cases hh; exact ⟨h1, twq h v L R, I, rfl, rfl, hi, .inr ⟨M, v, L, R, Nat.le_refl _, rfl, hT.hd, hT.l, hT.r, hT.o⟩⟩
+/-- 명령열을 따라 맨 앞 값의 사본 수. 이웃한 두 값을 더하면 `none`. -/
+def hsL : List Nat → Nat → Option Nat
+  | [], h => some h
+  | c :: l, h => match ab1 true c h false 0 with | some (true, ng, h', _) => hsL l (if ng then 1 else h') | _ => none
 
 /-- 명령열 l 을 앞으로만 지나는 동안: 어디선가 두 큐가 같아져 출력이 같거나, l 끝에서 다시 나란하다 -/
-theorem Tile.twin_run (G : Tile g) (V) : ∀ {l p q M h h' o o' v L R I n n' T T'}, G.CT V p (l.map fun c => (c, true)) q → p.c < 5 → M ≤ 60 → Okc I → 1 ≤ h → Twin M h o v L R → hsL l h o = some (h', o') →
+theorem Tile.twin_run (G : Tile g) (V) : ∀ {l p q M h h' v L R I n n' T T'}, G.CT V p (l.map fun c => (c, true)) q → p.c < 5 → M ≤ 60 → Okc I → 1 ≤ h → TwZ false M false v L R → hsL l h = some h' →
     G.Run V n p ((twq h v L R).map Prod.fst) I T → G.Run V n' p ((twq h v L R).map Prod.snd) I T' →
-    T = T' ∨ ∃ m m' M' v' L' R' I', m + l.length ≤ n ∧ M' ≤ 60 ∧ Okc I' ∧ 1 ≤ h' ∧ Twin M' h' o' v' L' R' ∧ G.Run V m q ((twq h' v' L' R').map Prod.fst) I' T ∧ G.Run V m' q ((twq h' v' L' R').map Prod.snd) I' T' := by
+    T = T' ∨ ∃ m m' M' v' L' R' I', m + l.length ≤ n ∧ M' ≤ 60 ∧ Okc I' ∧ 1 ≤ h' ∧ TwZ false M' false v' L' R' ∧ G.Run V m q ((twq h' v' L' R').map Prod.fst) I' T ∧ G.Run V m' q ((twq h' v' L' R').map Prod.snd) I' T' := by
   intro l; induction l with
   | nil =>
-    intro p q M h h' o o' v L R I n n' T T' hc _ hM hi h1 hT hh e e'
+    intro p q M h h' v L R I n n' T T' hc _ hM hi h1 hT hh e e'
     cases hc; cases hh
     exact .inr ⟨n, n', M, v, L, R, I, Nat.le_refl _, hM, hi, h1, hT, e, e'⟩
   | cons c l ih =>
-    intro p q M h h' o o' v L R I n n' T T' hc hp hM hi h1 hT hh e e'
+    intro p q M h h' v L R I n n' T T' hc hp hM hi h1 hT hh e e'
     generalize hl : (c :: l).map (fun c => (c, true)) = l0 at hc
     cases hc with
     | nil => cases hl
@@ -223,26 +148,32 @@ theorem Tile.twin_run (G : Tile g) (V) : ∀ {l p q M h h' o o' v L R I n n' T T
       simp only [List.map_cons, List.cons.injEq, Prod.mk.injEq] at hl
       obtain ⟨⟨rfl, rfl⟩, rfl⟩ := hl
       unfold hsL at hh
-      cases hx : hs p.c h o with
-      | none => rw [hx] at hh; cases hh
-      | some s =>
-        obtain ⟨h2, o2⟩ := s
-        rw [hx] at hh
-        obtain ⟨hh2, Q, I', x1, x2, hi', hQ⟩ := twin_op hM hi h1 hT hx
+      split at hh
+      · rename_i ng h2 l2 hx
+        obtain ⟨Q, I', x1, x2, hi', R1, r1, _, r3⟩ := twz_op (md := true) (l := 0) hM hi h1 (fun h => by cases h) hT hx
         obtain ⟨n1, a1, a2⟩ := G.run_one V hp e
         obtain ⟨n2, _, b2⟩ := G.run_one V hp e'
         rw [x1] at a2; rw [x2] at b2
-        obtain ⟨n3, a3, a4⟩ := a.2.2 _ _ _ _ a2
-        obtain ⟨n4, _, b4⟩ := a.2.2 _ _ _ _ b2
-        rcases hQ with hQ | ⟨M', v', L', R', c1, rfl, c2⟩
-        · left; simp only at a4 b4; rw [hQ] at a4; exact veval_det _ _ _ _ _ _ _ _ a4 b4
-        · rcases ih b a.2.1 (by omega) hi' hh2 c2 hh a4 b4 with r | ⟨m, m', M2, v2, L2, R2, I2, r1, r2⟩
-          · exact .inl r
-          · exact .inr ⟨m, m', M2, v2, L2, R2, I2, by simp only [List.length_cons]; omega, r2⟩
+        obtain ⟨n3, a3, a4⟩ := a.2.2.1 _ _ _ _ a2
+        obtain ⟨n4, _, b4⟩ := a.2.2.1 _ _ _ _ b2
+        have go : ∀ {M' h v L R}, M' ≤ 60 → 1 ≤ h → Q = twq h v L R → TwZ false M' false v L R → hsL l h = some h' →
+            (T = T' ∨ ∃ m m' M' v' L' R' I', m + (p.c :: l).length ≤ n ∧ M' ≤ 60 ∧ Okc I' ∧ 1 ≤ h' ∧ TwZ false M' false v' L' R' ∧ G.Run V m q ((twq h' v' L' R').map Prod.fst) I' T ∧ G.Run V m' q ((twq h' v' L' R').map Prod.snd) I' T') := fun k1 k2 k3 k4 k5 => by
+          subst k3
+          rcases ih b a.2.1 k1 hi' k2 k4 k5 a4 b4 with r | ⟨m, m', M2, v2, L2, R2, I2, r1, r2⟩
+          · exact Or.inl r
+          · exact Or.inr ⟨m, m', M2, v2, L2, R2, I2, by simp only [List.length_cons]; omega, r2⟩
+        rcases r3 with ⟨rfl, rfl⟩ | ⟨rfl, r4, rfl⟩
+        · rcases twz_next hT.l r1 with hq | ⟨M', z', v', L', R', c1, c2, c3, c4, _⟩
+          · left; simp only at a4 b4; rw [hq] at a4; exact veval_det _ _ _ _ _ _ _ _ a4 b4
+          · have : z' = false := by cases z' with | false => rfl | true => cases c4 rfl
+            subst this
+            exact go (by omega) (Nat.le_refl _) c2 c3 hh
+        · exact go hM r4 rfl ⟨hT.hd, hT.l, r1⟩ hh
+      · cases hh
 
 /-- **두 배만 하는 되풀이에서 나란히 가는 두 입력은 같은 것을 출력한다.** -/
-theorem Tile.twice (G : Tile g) (V) {l p h o} (h0 : l ≠ []) (hc : G.CT V p (l.map fun c => (c, true)) p) (hp : p.c < 5) (hh : hsL l h o = some (h, o)) :
-    ∀ n {n' M v L R I T T'}, M ≤ 60 → Okc I → 1 ≤ h → Twin M h o v L R → G.Run V n p ((twq h v L R).map Prod.fst) I T → G.Run V n' p ((twq h v L R).map Prod.snd) I T' → T = T' := by
+theorem Tile.twice (G : Tile g) (V) {l p h} (h0 : l ≠ []) (hc : G.CT V p (l.map fun c => (c, true)) p) (hp : p.c < 5) (hh : hsL l h = some h) :
+    ∀ n {n' M v L R I T T'}, M ≤ 60 → Okc I → 1 ≤ h → TwZ false M false v L R → G.Run V n p ((twq h v L R).map Prod.fst) I T → G.Run V n' p ((twq h v L R).map Prod.snd) I T' → T = T' := by
   intro n; induction n using Nat.strongRecOn with
   | ind n ih =>
     intro n' M v L R I T T' hM hi h1 hT e e'

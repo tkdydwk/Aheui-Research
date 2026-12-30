@@ -5,7 +5,6 @@ import View
 namespace Aheui
 variable {g : List (List Char)} {m : Nat} {w : Int → Int}
 
-
 /-- 큐와 입력이 무엇이든, k 에서 끝까지 가는 실행은 그대로 k' 를 지난다 -/
 def To (w : Int → Int) (g : List (List Char)) (k k' : Ctl) : Prop :=
   ∀ n l i T, veval w g n k 21 l i = some T → ∃ n', n' ≤ n ∧ veval w g n' k' 21 l i = some T
@@ -46,25 +45,6 @@ theorem land_hg {k k'} (h : Land g k k') : Hg g k'.r k'.c := by
   induction h with
   | here h => exact Classical.not_not.1 h
   | more _ _ ih => exact ih
-
-theorem hop_mono {S : Shape} {con b : Bool} {r} : ∀ {n d x}, S.hop con b n d x = some r → S.hop con b (n+1) d x = some r := by
-  intro n; induction n with
-  | zero => intro d x h; cases h
-  | succ n ih =>
-    intro d x h
-    unfold Shape.hop at h ⊢
-    cases e : S.nxt d x with
-    | none => rw [e] at h; cases h
-    | some t =>
-      rw [e] at h
-      simp only at h ⊢
-      cases c : con && Nat.beq t 4 with
-      | true => rw [c, cond_true] at h; rw [cond_true]; exact ih h
-      | false => rw [c, cond_false] at h; rw [cond_false]; exact h
-theorem hop_le {S : Shape} {con b : Bool} {r n d x} (k) (h : S.hop con b n d x = some r) : S.hop con b (n+k) d x = some r := by
-  induction k with
-  | zero => exact h
-  | succ k ih => exact hop_mono ih
 
 /-- 멈추거나, 큐의 맨 앞을 찍는다 -/
 def Ev (l : List Int) (T : List Char) : Prop := T = [] ∨ ∃ a t T', l = a :: t ∧ T = chr a :: T'

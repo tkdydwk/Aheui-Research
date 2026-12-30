@@ -116,9 +116,6 @@ theorem wrun_add : ∀ a b s, W.run m σ (a + b) s = (W.run m σ a s).bind (W.ru
     | none => rfl
     | some s' => exact ih b s'
 
-theorem run_mono {n k s} (h : W.run m σ (n + k) s ≠ none) : W.run m σ n s ≠ none := by
-  intro e; rw [wrun_add, e] at h; exact h rfl
-
 theorem run_one {s s'} (h : W.step m σ s = some s') : W.run m σ 1 s = some s' := by
   show (match W.step m σ s with | none => none | some s' => W.run m σ 0 s') = _
   rw [h]; rfl
