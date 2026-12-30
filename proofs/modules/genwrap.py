@@ -39,7 +39,7 @@ def tab(r, c):
         if k < 0: continue
         rows.append((cde(u + v), cde(u), k, ','.join(map(str, s[0])) or '-', ','.join(map(str, s[1])) or '-'))
     return sorted(rows)
-s = 'import Wrap\nimport InpTab\nimport RowTab\nimport TreeTab\nnamespace Aheui\nnoncomputable section\n'
+s = 'import PairW\nimport InpTab\nimport RowTab\nimport TreeTab\nnamespace Aheui\nnoncomputable section\n'
 for r, c in ((1, [10]), (0, [57, 10])):
     t = tab(r, c)
     s += f'set_option maxRecDepth 100000 in\ndef ztree{r} : Tz := tz_tab% "' + ';'.join(f'{u} {w_} {k} {q} {z}' for w_, u, k, q, z in t) + '"\n'
@@ -55,9 +55,15 @@ open Lean Elab Term Meta in
 elab "xt5%" : term => return toExpr ((List.map (fun x => x ++ tl3) pt5))
 def xt5 : List (List Nat) := xt5%
 theorem xt5_eq : xt5 = pt5.map fun x => x ++ tl3 := by decide +kernel
+/-- 읽으면서 자라는 되풀이 -/
+def prs : List (Nat × Nat) := PRS
 /-- 되풀이마다 보는 것 -/
-def tbW : TB := tbP tRow tN xt5 wtree ztree1 ztree0
+def tbW : TB := tbA (tbP tRow tN xt5 wtree ztree1 ztree0) (tbR tRow tN prs)
+theorem side_row : SideOk tRow := by unfold SideOk; decide +kernel
 end
 end Aheui
 '''
+pr = sorted({(cde(u + v), cde(u)) for r in (1, 0) for l in open(os.path.join(here, 'words', f'un_{r}.txt')) if '|' in l for u, v in [l.strip().split('|')] if 'R' in v})
+s = s.replace('PRS', '[' + ', '.join(f'({b}, {a})' for a, b in pr) + ']')
+print(len(pr), 'pairs')
 w('WrapTab', s)
