@@ -34,9 +34,26 @@ def brk (ih : S3) (T : List (List Nat)) (N : List Nat) (XA XB : List Nat) (F : N
 def emk (dig : Bool) (rs : List Run1) : Bool := Bool.rec true (lst2 rs) dig
 def chk1 (E : List (Nat × Nat)) (key : Nat) (dig : Bool) (rs : List Run1) (tr : List TE) : Bool :=
   bif' (ded dig rs) true (bif' (lps key (hdq rs) (hdq rs).length tr [] false false false) true (Bool.rec false (absc E key rs) dig))
+/-- 값을 2^m 배 한 큐 -/
+def scl (m : Nat) (q : List Nat) : List Nat := q.map fun a => a * 2^m % 18446744073709551616
+/-- 두 배만 하는 되풀이에서 넘치기 직전까지 남은 바퀴 수. 맞는지는 따로 확인한다. -/
+def mjp (q : List Nat) : Nat := 62 - q.foldl (fun e x => if Nat.beq x 0 then e else Nat.max e (Nat.log2 (Nat.gcd x 18446744073709551616))) 0
+/-- 한 바퀴 L 이 Q 를 정확히 두 배로 만들고, 2^m 배에서도 같은 길을 간다 -/
+def jok (L : List (Nat × Bool)) (Q : List Nat) (m : Nat) : Bool :=
+  (match runN L Q [] with | some (q, _) => eqL q (scl 1 Q) | none => false) && (runN L (scl m Q) []).isSome
+/-- 두 배만 하는 되풀이를 찾으면 넘치기 직전으로 건너뛴다 -/
+def jmp (key : Nat) (q : List Nat) (n : Bool) (k : List Nat → Bool) : List TE → List (Nat × Bool) → Bool
+  | [], _ => n
+  | (key', f, q') :: tr, L =>
+    let L := (key' / 8, f) :: L
+    if Nat.beq key' key && eqL q (scl 1 q') && jok L q' (mjp q') then k (scl (mjp q' + 1) q') else jmp key q n k tr L
+def jp1 (key : Nat) (rs : List Run1) (tr : List TE) (n : Bool) (k : List Run1 → Bool) : Bool := match rs with
+  | [(q, z)] => jmp key q n (fun q' => k [(q', z)]) tr []
+  | _ => n
 def laps (ih : S3) (T : List (List Nat)) (N : List Nat) (XT : List (List Nat)) (XA XB : List Nat) (F : Nat) (E : List (Nat × Nat)) (n : Nat) : Nat → Bool → List Run1 → Bool :=
   Nat.rec (motive := fun _ => Nat → Bool → List Run1 → Bool) (fun _ _ _ => false) (fun _ lih key dig rs =>
-    kn XT E (brk ih T N XA XB F E) emk (fun key dig rs tr => bif' (chk1 E key dig rs tr) true (kn XT E (brk ih T N XA XB F E) emk (fun key dig rs _ => lih key dig rs) (Bool.rec 1500 40 dig) key dig rs [])) 14 key dig rs []) n
+    kn XT E (brk ih T N XA XB F E) emk (fun key dig rs tr => bif' (chk1 E key dig rs tr) true
+      ((fun n : Bool => Bool.rec (jp1 key rs tr n fun rs => lih key false rs) n dig) (kn XT E (brk ih T N XA XB F E) emk (fun key dig rs _ => lih key dig rs) 40 key dig rs []))) 14 key dig rs []) n
 def srch (T : List (List Nat)) (N : List Nat) (XT : List (List Nat)) (n : Nat) : S3 :=
   Nat.rec (motive := fun _ => S3) (fun _ _ _ _ _ _ _ => false) (fun _ ih XA XB F E key dig rs => laps ih T N XT XA XB F E 12 key dig rs) n
 
@@ -231,6 +248,155 @@ theorem okhd_ok {G : Tile g} {V p f dig rs} (hB : Lb F X tl R') (hp : p.c < 5) (
     obtain ⟨b1, _, T, t1, t2⟩ := b x hx
     exact one b1 h1 t1 (F.sg _ _ (hB.z x hx) t2)
 
+theorem scl_op {c f Q Q' z' m t} (h : oneN c Q [] = some (Q', z', f)) (hm : (oneN c (scl m Q) []).map (fun x => x.2.2) = some f) (ht : t ≤ m) : oneN c (scl t Q) [] = some (scl t Q', [], f) := by
+  have z0 : ∀ a : Nat, a = 0 → a * 2^t % 18446744073709551616 = 0 := fun a h => by subst h; simp
+  match c with
+  | 0 => cases Q with
+    | nil => cases h; rfl
+    | cons a l =>
+      have h : some (l, [], !(Nat.beq a 0)) = some (Q', z', f) := h
+      have hm : some (!(Nat.beq (a * 2^m % 18446744073709551616) 0)) = some f := hm
+      cases h
+      have hm : (!(Nat.beq (a * 2^m % 18446744073709551616) 0)) = !(Nat.beq a 0) := Option.some.inj hm
+      show some (scl t _, [], !(Nat.beq (a * 2^t % 18446744073709551616) 0)) = _
+      cases e : Nat.beq a 0 with
+      | true => rw [Nat.eq_of_beq_eq_true e]; simp
+      | false =>
+        rw [e] at hm
+        cases e2 : Nat.beq (a * 2^t % 18446744073709551616) 0 with
+        | false => rfl
+        | true =>
+          have h2 := Nat.eq_of_beq_eq_true e2
+          have : a * 2^m % 18446744073709551616 = 0 := by
+            obtain ⟨d, rfl⟩ : ∃ d, m = t + d := ⟨m - t, by omega⟩
+            rw [Nat.pow_add, ← Nat.mul_assoc, Nat.mul_mod, h2, Nat.zero_mul]
+          rw [this] at hm; cases hm
+  | 1 => cases h
+  | 2 => rcases Q with _ | ⟨a, _ | ⟨b, l⟩⟩
+         · cases h; rfl
+         · cases h; rfl
+         · cases h
+           show some (scl t l ++ [(a * 2^t % 18446744073709551616 + b * 2^t % 18446744073709551616) % 18446744073709551616], [], true) = some (scl t (l ++ [(a + b) % 18446744073709551616]), [], true)
+           unfold scl
+           rw [List.map_append]; simp only [List.map_cons, List.map_nil]
+           congr 4
+           rw [← Nat.add_mod, ← Nat.add_mul, Nat.mod_mul_mod]
+  | 3 => cases Q with
+    | nil => cases h; rfl
+    | cons a l => cases h; rfl
+  | n+4 => cases h; rfl
+theorem oneN_z {c Q Q' z' f} (h : oneN c Q [] = some (Q', z', f)) : z' = [] := List.suffix_nil.1 (oneN_suf h)
+theorem scl_run : ∀ {L Q Q' z' m t}, runN L Q [] = some (Q', z') → (runN L (scl m Q) []).isSome = true → t ≤ m → runN L (scl t Q) [] = some (scl t Q', []) := by
+  intro L; induction L with
+  | nil => intro Q Q' z' m t h _ _; cases h; rfl
+  | cons a L ih =>
+    intro Q Q' z' m t h hm ht; obtain ⟨c, f⟩ := a
+    unfold runN at h hm ⊢
+    cases e : oneN c Q [] with
+    | none => rw [e] at h; cases h
+    | some s =>
+      obtain ⟨Q1, z1, f1⟩ := s
+      have := oneN_z e; subst this
+      rw [e] at h; simp only at h
+      split at h
+      · rename_i hf; subst hf
+        cases em : oneN c (scl m Q) [] with
+        | none => rw [em] at hm; cases hm
+        | some s2 =>
+          obtain ⟨Q2, z2, f2⟩ := s2
+          rw [em] at hm; simp only at hm
+          split at hm
+          · rename_i hf2; subst hf2
+            have e1 := scl_op e (m := m) (t := t) (by rw [em]; rfl) ht
+            have e2 := scl_op e (m := m) (t := m) (by rw [em]; rfl) (Nat.le_refl _)
+            rw [em] at e2; cases e2
+            rw [e1]; simp only [if_true]
+            exact ih h hm ht
+          · cases hm
+      · cases h
+theorem scl_scl (Q : List Nat) (t) : scl t (scl 1 Q) = scl (t+1) Q := by
+  unfold scl; rw [List.map_map]
+  refine List.map_congr_left fun a _ => ?_
+  show a * 2^1 % 18446744073709551616 * 2^t % 18446744073709551616 = _
+  rw [Nat.mod_mul_mod, Nat.mul_assoc, ← Nat.pow_add, Nat.add_comm 1 t]
+theorem scl_bd (m Q) : Bd (scl m Q) := fun a h => by
+  obtain ⟨b, _, rfl⟩ := List.mem_map.1 h; exact Nat.mod_lt _ (by decide)
+
+theorem runN_app {L L' : List (Nat × Bool)} : ∀ {q z q1 z1}, runN L q z = some (q1, z1) → runN (L ++ L') q z = runN L' q1 z1 := by
+  induction L with
+  | nil => intro q z q1 z1 h; cases h; rfl
+  | cons a L ih =>
+    intro q z q1 z1 h; obtain ⟨c, f⟩ := a
+    have un : ∀ l, runN ((c, f) :: l) q z = match oneN c q z with | none => none | some (q', z', f') => if f' = f then runN l q' z' else none := fun _ => rfl
+    rw [un] at h
+    rw [List.cons_append, un]
+    cases e : oneN c q z with
+    | none => rw [e] at h; cases h
+    | some s =>
+      obtain ⟨q2, z2, f2⟩ := s
+      rw [e] at h; simp only at h ⊢
+      split at h
+      · rename_i hf; rw [if_pos hf]; exact ih h
+      · cases h
+theorem runN_z : ∀ {L q q'} , runN L q [] = some (q', []) → ∀ z, runN L q z = some (q', z) := by
+  intro L; induction L with
+  | nil => intro q q' h z; cases h; rfl
+  | cons a L ih =>
+    intro q q' h z; obtain ⟨c, f⟩ := a
+    unfold runN at h ⊢
+    cases e : oneN c q [] with
+    | none => rw [e] at h; cases h
+    | some s =>
+      obtain ⟨q2, z2, f2⟩ := s
+      have := oneN_z e; subst this
+      have e2 := oneN_app e z
+      simp only [List.nil_append] at e2
+      rw [e] at h; rw [e2]; simp only at h ⊢
+      split at h
+      · rename_i hf; rw [if_pos hf]; exact ih h z
+      · cases h
+
+/-- m 바퀴를 한꺼번에 -/
+theorem jok_ok {L Q m} (h : jok L Q m = true) : runN (Rp m L) (scl 1 Q) [] = some (scl (m+1) Q, []) := by
+  unfold jok at h; rw [Bool.and_eq_true] at h
+  cases e : runN L Q [] with
+  | none => rw [e] at h; cases h.1
+  | some s =>
+    obtain ⟨q, z⟩ := s
+    rw [e] at h
+    have hq : q = scl 1 Q := eqL_ok h.1
+    subst hq
+    have key : ∀ t, t ≤ m → runN (Rp t L) (scl 1 Q) [] = some (scl (t+1) Q, []) := by
+      have snoc : ∀ (t : Nat) (l : List (Nat × Bool)), Rp (t+1) l = Rp t l ++ l := fun t l => by
+        induction t with
+        | zero => simp [Rp]
+        | succ t ih => rw [Rp_succ, ih, ← List.append_assoc, ← Rp_succ, ih]
+      intro t; induction t with
+      | zero => intro _; rfl
+      | succ t ih =>
+        intro ht
+        rw [snoc, runN_app (ih (by omega)), scl_run e h.2 ht, scl_scl]
+    exact key m (Nat.le_refl _)
+
+theorem jmp_ok {G : Tile g} {V p q n k} (hq : n = true → False) : ∀ {tr p' q' L}, Tc G V tr p' q' → G.CT V p' L p → jmp (ky p) q n k tr L = true → ∃ L' q2, G.CT V p L' p ∧ runN L' q [] = some (q2, []) ∧ Bd q2 ∧ k q2 = true := by
+  intro tr p' q' L ht
+  induction ht generalizing L with
+  | nil => intro _ h; exact (hq h).elim
+  | @cons tr p1 q1 f p' q' I0 I1 ht hp1 h1 hc0 ih =>
+    intro hc h
+    have hc1 : G.CT V p1 ((p1.c, f) :: L) p := .cons hc0 hc
+    unfold jmp at h
+    rw [show ky p1 / 8 = p1.c from ky8 p1] at h
+    simp only at h
+    split at h
+    · rename_i h2
+      simp only [Bool.and_eq_true] at h2
+      obtain ⟨⟨a1, a2⟩, a3⟩ := h2
+      have := ky_inj (Nat.eq_of_beq_eq_true a1); subst this
+      have := eqL_ok a2; subst this
+      exact ⟨_, _, hc1.rep _, jok_ok a3, scl_bd _ _, h⟩
+    · exact ih hc1 h
+
 /-- **배치를 살피는 탐색이 참이면, 그런 옳은 실행들은 없다.** -/
 theorem srch_ok (hT : TabOk T N H) (hl : ∀ r, r < 20 → (nth [] T r).length = 5) (hN : N.length = 5) {G : Tile g} {V} (hB : Lb F X tl R') (hemp : ∀ k z, z <:+ z0 → LiveE g F k z → False) :
     ∀ n {XA XB Fm E p dig rs}, Sv T N H (G.wd V) XA XB Fm → EOk G V E → p.c < 5 → Alv F X R' z0 (At G V p) dig rs → srch T N (X.map fun x => x ++ tl) n XA XB Fm E (ky p) dig rs = true → False := by
@@ -275,7 +441,18 @@ theorem srch_ok (hT : TabOk T N H) (hl : ∀ r, r < 20 → (nth [] T r).length =
         cases e : chk1 E (ky p) dig rs tr with
         | false =>
           rw [e] at h
-          exact kn_ok hB hE hbr hem (fun p dig rs tr hp ha _ h => im hp ha h) _ hp ha .nil h
+          have step : kn (X.map fun x => x ++ tl) E (brk (srch T N (X.map fun x => x ++ tl) n) T N XA XB Fm E) emk (fun key dig rs _ => laps (srch T N (X.map fun x => x ++ tl) n) T N (X.map fun x => x ++ tl) XA XB Fm E m key dig rs) 40 (ky p) dig rs [] = true → False :=
+            kn_ok hB hE hbr hem (fun p dig rs tr hp ha _ h => im hp ha h) _ hp ha .nil
+          cases dig with
+          | true => exact step h
+          | false =>
+            obtain ⟨q, z, rfl, b1, b2, b3⟩ := ha
+            have h : jmp (ky p) q _ (fun q' => laps (srch T N (X.map fun x => x ++ tl) n) T N (X.map fun x => x ++ tl) XA XB Fm E m (ky p) false [(q', z)]) tr [] = true := h
+            obtain ⟨L, q2, c1, c2, c3, c4⟩ := jmp_ok step ht .nil h
+            refine im (dig := false) hp ⟨q2, z, rfl, c3, b2, fun y hy => ?_⟩ c4
+            obtain ⟨T, ⟨n1, t1⟩, t2⟩ := b3 y hy
+            obtain ⟨n2, _, t3⟩ := c1.run hp (runN_ok (runN_z c2 (z ++ y)) b1 (b2.1.app (F.ch y hy)) F.R).1 t1
+            exact ⟨T, ⟨n2, t3⟩, t2⟩
         | true =>
           unfold chk1 at e
           cases e1 : ded dig rs with
