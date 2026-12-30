@@ -7,55 +7,6 @@ noncomputable section
 
 /-! ### 함수 -/
 
-/-- 줄 위의 칸 m 마다, 그 칸을 지나는 다른 축의 줄에는 m 의 다른 칸이 없다 -/
-def cutA (N : List Nat) (m : Nat) (l : List Nat) (k : List Nat → Bool) : Bool :=
-  List.rec (motive := fun _ => Nat → (List Nat → Bool) → Bool) (fun _ k => k []) (fun x _ ih y k => bif' (Nat.testBit m y) (frc (cut2 N m y x) fun x => bif' (emp x) true (ih (Nat.succ y) fun t => k (x :: t))) (ih (Nat.succ y) fun t => k (x :: t))) l 0 k
-/-- 지금 줄에 대해 아는 것을 적어 둔다 -/
-def svK (N : List Nat) (XA XB : List Nat) (Z m : Nat) (a : Bool) (k : List Nat → List Nat → Bool) : Bool :=
-  put2 m Z (Bool.rec XA XB a) fun l => cutA N m (Bool.rec XB XA a) fun l' => Bool.rec (k l l') (k l' l) a
-/-- 이미 아는 칸 c 에 (v, s, d) 로 왔을 때 떠나는 쪽 -/
-def outF (F c : Nat) (v s d : Bool) (k : Bool → Bool → Bool → Bool) : Bool :=
-  frc (fld F c) fun f => bif' (Nat.ble 16 f) (frc (Bool.rec (Nat.mod (Nat.div f 4) 4) (Nat.mod f 4) v) fun b => bif' (Nat.beq b 0) false (k v s (Bool.rec (!d) d (Nat.beq b 1))))
-    (bif' (Nat.beq f 0) false (frc (Nat.sub f 2) fun u => k (Nat.testBit u 0) (Nat.testBit u 1) (Nat.testBit u 2)))
-def brm (K : K2) (T : List (List Nat)) (XA XB : List Nat) (F c : Nat) (v s d : Bool) : Bool :=
-  mv2 K XA XB (Nat.shiftLeft 1 c) F v s d (nth 0 (Bool.rec XA XB v) c) (nth [] T (Nat.add (Nat.add (Bool.rec 0 10 s) (Bool.rec 0 5 d)) c)) (Bool.rec XA XB v)
-/-- 아는 칸(번호 key)에서 f 쪽으로 떠난다 -/
-def brn (K : K2) (T : List (List Nat)) (XA XB : List Nat) (F key : Nat) (f : Bool) : Bool :=
-  frc (Nat.div key 8) fun c => outF F c (Nat.testBit key 2) (Nat.testBit key 1) (Nat.testBit key 0) fun v s d => brm K T XA XB F c v s (Bool.rec (!d) d f)
-
-def okhd (rs : List Run1) : Bool := List.rec false (fun r _ ih => bif' (okH r.1) true ih) rs
-def ded (dig : Bool) (rs : List Run1) : Bool := Bool.rec false (lst2 rs) dig
-abbrev S3 := (XA XB : List Nat) → (F : Nat) → List (Nat × Nat) → Nat → Bool → List Run1 → Bool
-def arrK (ih : S3) (N : List Nat) (E : List (Nat × Nat)) (key : Nat) (f dig : Bool) (rs : List Run1) : K2 := fun XA XB Z m F y a v s d _ _ _ _ =>
-  svK N XA XB Z m a fun XA XB => frc (kyK y v s d) fun key' => frc (ekey key f) fun e => ih XA XB F ((e, key') :: E) key' dig rs
-def brk (ih : S3) (T : List (List Nat)) (N : List Nat) (XA XB : List Nat) (F : Nat) (E : List (Nat × Nat)) (key : Nat) (f dig : Bool) (rs : List Run1) : Bool :=
-  bif' (ded dig rs) true (bif' (okhd rs) (brn (arrK ih N E key f dig rs) T XA XB F key f) false)
-def emk (dig : Bool) (rs : List Run1) : Bool := Bool.rec true (lst2 rs) dig
-def chk1 (E : List (Nat × Nat)) (key : Nat) (dig : Bool) (rs : List Run1) (tr : List TE) : Bool :=
-  bif' (ded dig rs) true (bif' (lps key (hdq rs) (hdq rs).length tr [] false false false) true (Bool.rec false (absc E key rs) dig))
-/-- 값을 2^m 배 한 큐 -/
-def scl (m : Nat) (q : List Nat) : List Nat := q.map fun a => a * 2^m % 18446744073709551616
-/-- 두 배만 하는 되풀이에서 넘치기 직전까지 남은 바퀴 수. 맞는지는 따로 확인한다. -/
-def mjp (q : List Nat) : Nat := 62 - q.foldl (fun e x => if Nat.beq x 0 then e else Nat.max e (Nat.log2 (Nat.gcd x 18446744073709551616))) 0
-/-- 한 바퀴 L 이 Q 를 정확히 두 배로 만들고, 2^m 배에서도 같은 길을 간다 -/
-def jok (L : List (Nat × Bool)) (Q : List Nat) (m : Nat) : Bool :=
-  (match runN L Q [] with | some (q, _) => eqL q (scl 1 Q) | none => false) && (runN L (scl m Q) []).isSome
-/-- 두 배만 하는 되풀이를 찾으면 넘치기 직전으로 건너뛴다 -/
-def jmp (key : Nat) (q : List Nat) (n : Bool) (k : List Nat → Bool) : List TE → List (Nat × Bool) → Bool
-  | [], _ => n
-  | (key', f, q') :: tr, L =>
-    let L := (key' / 8, f) :: L
-    if Nat.beq key' key && eqL q (scl 1 q') && jok L q' (mjp q') then k (scl (mjp q' + 1) q') else jmp key q n k tr L
-def jp1 (key : Nat) (rs : List Run1) (tr : List TE) (n : Bool) (k : List Run1 → Bool) : Bool := match rs with
-  | [(q, z)] => jmp key q n (fun q' => k [(q', z)]) tr []
-  | _ => n
-def laps (ih : S3) (T : List (List Nat)) (N : List Nat) (XT : List (List Nat)) (XA XB : List Nat) (F : Nat) (E : List (Nat × Nat)) (n : Nat) : Nat → Bool → List Run1 → Bool :=
-  Nat.rec (motive := fun _ => Nat → Bool → List Run1 → Bool) (fun _ _ _ => false) (fun _ lih key dig rs =>
-    kn XT E (brk ih T N XA XB F E) emk (fun key dig rs tr => bif' (chk1 E key dig rs tr) true
-      ((fun n : Bool => Bool.rec (jp1 key rs tr n fun rs => lih key false rs) n dig) (kn XT E (brk ih T N XA XB F E) emk (fun key dig rs _ => lih key dig rs) 40 key dig rs []))) 14 key dig rs []) n
-def srch (T : List (List Nat)) (N : List Nat) (XT : List (List Nat)) (n : Nat) : S3 :=
-  Nat.rec (motive := fun _ => S3) (fun _ _ _ _ _ _ _ => false) (fun _ ih XA XB F E key dig rs => laps ih T N XT XA XB F E 12 key dig rs) n
-
 /-! ### 배치에 대해 아는 것 -/
 
 variable {T : List (List Nat)} {N H : List Nat} {W : Wd}

@@ -58,15 +58,6 @@ def Okc (i : List Char) : Prop := ∀ c ∈ i, c.toNat % 32 ≠ 0 ∧ c.toNat < 
 
 def twq (h : Nat) (v : Int × Int) (L R : List (Int × Int)) : List (Int × Int) := List.replicate h v ++ (L ++ R)
 
-/-- 명령 하나: 방향, 맨 앞 값의 사본을 다 썼는가, 사본의 수, 나머지의 길이. md 이면 길이를 세지 않는다. -/
-def ab1 (md : Bool) (c h : Nat) (z : Bool) (l : Nat) : Option (Bool × Bool × Nat × Nat) :=
-  match c with
-  | 0 => if Nat.ble 2 h then some (!z, false, h - 1, l) else some (!z, true, 0, l)
-  | 1 => some (true, false, h, l + 1)
-  | 2 => if Nat.ble 3 h then some (true, false, h - 2, l + 1) else if Nat.beq h 2 then some (true, true, 0, l + 1) else if !md && Nat.beq l 0 then some (false, false, h, l) else none
-  | 3 => some (true, false, h + 1, l)
-  | _ => some (true, false, h, l)
-
 /-! ### 나란한 두 큐 -/
 
 /-- 짝이 (hz 일 때) 둘 다 0 이거나 나란하다 -/

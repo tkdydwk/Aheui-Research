@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """모듈을 import 순서대로 확인한다. 쓰는 법: python3 build.py [-j 동시에돌릴수] [--lean 실행파일] 폴더 [모듈 ...]
 표를 만드는 스크립트를 먼저 돌려 폴더에 파일을 만들고, .olean 과 .log 도 폴더에 둔다. 바뀌지 않은 것은 다시 확인하지 않는다.
+큰 표는 정의만 있는 파일(`Bits`, `RailFn`, `CertFn`, `LayFn`)에만 기댄다. 그래서 `다` 의 증명을 고쳐도 표는 다시 확인하지 않는다.
 모듈을 적지 않으면 마지막 정리가 있는 Eight 를 확인한다. 표까지 모두 확인하는 데는 시간이 걸린다 (docs/lower_bound_64bit.md 8절).
 메모리는 프로세스 하나에 2-4GB, 큰 것은 8GB 까지 쓴다. 메모리가 모자라 멈춘 것은 -j 1 로 다시 돌리면 된다."""
 import argparse, glob, os, re, subprocess, sys, time

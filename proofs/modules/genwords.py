@@ -25,8 +25,8 @@ for r in (2, 1, 0):
     for l in open(os.path.join(src, f'un_{r}.txt')):
         if '|' in l: u, v = l.strip().split('|'); keys.add((cde(u + v), cde(u)))
     rows.sort(); parts[r] = [rows[i:i+CH] for i in range(0, len(rows), CH)]
-w('InpTab', 'import Words\nnamespace Aheui\n/-- 증명서에 쓰는 입력들 -/\ndef inps : List (List Nat) := ' + '[' + ', '.join(str(x) for x in inp) + ']\nend Aheui\n')
-w('TreeTab', 'import Tree\nnamespace Aheui\nset_option maxRecDepth 100000 in\nnoncomputable def wtree : Tr := tree_tab% "' + ';'.join(f'{a} {b}' for b, a in sorted(keys)) + '"\nend Aheui\n')
+w('InpTab', 'import CertFn\nnamespace Aheui\n/-- 증명서에 쓰는 입력들 -/\ndef inps : List (List Nat) := ' + '[' + ', '.join(str(x) for x in inp) + ']\nend Aheui\n')
+w('TreeTab', 'import CertFn\nnamespace Aheui\nset_option maxRecDepth 100000 in\nnoncomputable def wtree : Tr := tree_tab% "' + ';'.join(f'{a} {b}' for b, a in sorted(keys)) + '"\nend Aheui\n')
 pre = {2: '[]', 1: '[10]', 0: '[57, 10]'}
 for r in (2, 1, 0):
     for i, p in enumerate(parts[r]):

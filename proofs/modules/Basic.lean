@@ -5,7 +5,6 @@ namespace Aheui
 /-- 줄바꿈의 개수 -/
 def nl (l : List Char) : Nat := l.count '\n'
 
-theorem nl_nil : nl [] = 0 := rfl
 theorem nl_append (a b : List Char) : nl (a ++ b) = nl a + nl b := List.count_append
 theorem nl_le (l : List Char) : nl l ≤ l.length := List.count_le_length
 

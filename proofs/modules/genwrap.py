@@ -39,7 +39,7 @@ def tab(r, c):
         if k < 0: continue
         rows.append((cde(u + v), cde(u), k, ','.join(map(str, s[0])) or '-', ','.join(map(str, s[1])) or '-'))
     return sorted(rows)
-s = 'import PairW\nimport InpTab\nimport RowTab\nimport TreeTab\nnamespace Aheui\nnoncomputable section\n'
+s = 'import LayFn\nimport InpTab\nimport RowTab\nimport TreeTab\nnamespace Aheui\nnoncomputable section\n'
 for r, c in ((1, [10]), (0, [57, 10])):
     t = tab(r, c)
     s += f'set_option maxRecDepth 100000 in\ndef ztree{r} : Tz := tz_tab% "' + ';'.join(f'{u} {w_} {k} {q} {z}' for w_, u, k, q, z in t) + '"\n'
@@ -107,7 +107,7 @@ def rest(r, c):
         assert cr, (r, u, v)
         rows.append((key[1], key[0], cr))
     return sorted(rows)
-s = 'import WrapTab\nimport Rest\nnamespace Aheui\nnoncomputable section\n'
+s = 'import WrapTab\nnamespace Aheui\nnoncomputable section\n'
 for r, c in ((1, [10]), (0, [57, 10])):
     t = rest(r, c); print(r, len(t), 'rest')
     s += f'def rst{r} : List Row2 := [' + ', '.join(f'({u}, {w_}, {cr})' for w_, u, cr in t) + ']\n'

@@ -1,4 +1,5 @@
 import Twice
+import LayFn
 import Rails
 /-! # 배치를 훑는 함수
   빈 큐로 `밯` 에 온 순간부터, 가능한 모든 배치를 한꺼번에 따라간다. 상태는 다음과 같다.
@@ -65,46 +66,6 @@ theorem rix_of {T N H} (hT : TabOk T N H) {J : Rail} (h : J.Ok) (h0 : J.l ≠ []
   · rw [nth_getD]; exact (h4.1 x (by rw [h2]; exact hx)).2
 
 /-! ### 함수 -/
-
-/-- 축마다 다섯 칸의 줄 집합 -/
-abbrev K2 := (XA XB : List Nat) → (Z m F : Nat) → (y : Nat) → (a v s d : Bool) → (first : Bool) → (ov os od : Bool) → Bool
-/-- 칸 y 의 모음을 적은 바이트 -/
-def fld (F y : Nat) : Nat := Nat.mod (Nat.shiftRight F (Nat.mul 8 y)) 256
-def add8 (F y t : Nat) : Nat := Nat.add F (Nat.shiftLeft t (Nat.mul 8 y))
-/-- 정해진 모음의 칸 -/
-def firm2 (K : K2) (XA XB : List Nat) (Z m F y : Nat) (a first : Bool) (u : Nat) : Bool :=
-  K XA XB Z m F y a false false false first (Nat.testBit u 0) (Nat.testBit u 1) (Nat.testBit u 2)
-/-- 처음 온 칸의 모음이 정해져 있는 여덟 경우 -/
-def frs2 (K : K2) (XA XB : List Nat) (Z m F y : Nat) (a : Bool) : Bool :=
-  List.rec (motive := fun _ => Bool) true (fun u _ ih => bif' (frc (add8 F y (Nat.add u 2)) fun F => firm2 K XA XB Z m F y a true u) ih false) [0, 1, 2, 3, 4, 5, 6, 7]
-/-- 정해지지 않은 모음이 이 축에서 통과하는 경우와 되돌리는 경우 -/
-def sld2 (K : K2) (XA XB : List Nat) (Z m F y : Nat) (v s d first : Bool) (w : Nat) : Bool :=
-  bif' (frc (add8 F y w) fun F => K XA XB Z m F y v v s d first v s d) (frc (add8 F y (Nat.mul 2 w)) fun F => K XA XB Z m F y v v s d first v s (!d)) false
-def arr3 (K : K2) (XA XB : List Nat) (Z m F y : Nat) (v s d : Bool) (b : Nat) : Bool :=
-  bif' (Nat.beq b 0) (sld2 K XA XB Z m F y v s d false (Bool.rec 4 1 v)) (K XA XB Z m F y v v s d false v s (Bool.rec (!d) d (Nat.beq b 1)))
-/-- 칸 y 에 (v, s, d) 로 왔다 -/
-def arr2 (K : K2) (XA XB : List Nat) (F y : Nat) (v s d : Bool) (Z m : Nat) (f : Nat) : Bool :=
-  bif' (Nat.beq f 0) (bif' (frc (add8 F y 16) fun F => sld2 K XA XB Z m F y v s d true (Bool.rec 4 1 v)) (frs2 K XA XB Z m F y v) false)
-    (bif' (Nat.ble 16 f) (frc (Bool.rec (Nat.mod (Nat.div f 4) 4) (Nat.mod f 4) v) (arr3 K XA XB Z m F y v s d)) (firm2 K XA XB Z m F y v false (Nat.sub f 2)))
-def tgt2 (K : K2) (XA XB : List Nat) (m F : Nat) (v s d : Bool) (y Z : Nat) (ih : Bool) : Bool :=
-  bif' (emp Z) ih (bif' (frc (Nat.lor m (Nat.shiftLeft 1 y)) fun m => frc (fld F y) (arr2 K XA XB F y v s d (salt Z) m)) ih false)
-/-- 지금 줄 Z 위에서 갈 수 있는 칸마다 -/
-def mv2 (K : K2) (XA XB : List Nat) (m F : Nat) (v s d : Bool) (Z : Nat) (row xv : List Nat) : Bool :=
-  List.rec (motive := fun _ => List Nat → Nat → Bool) (fun _ _ => true) (fun t _ ih xs y => List.rec (motive := fun _ => Bool) true (fun x xs _ => tgt2 K XA XB m F v s d y (Nat.land (Nat.land Z t) x) (ih xs (Nat.succ y))) xs) row xv 0
-/-- 줄 위의 칸(m)마다 Z 를 겹쳐 둔다 -/
-def put2 (m Z : Nat) (l : List Nat) (k : List Nat → Bool) : Bool :=
-  List.rec (motive := fun _ => Nat → (List Nat → Bool) → Bool) (fun _ k => k []) (fun x _ ih y k => bif' (Nat.testBit m y) (frc (Nat.land x Z) fun x => ih (Nat.succ y) fun t => k (x :: t)) (ih (Nat.succ y) fun t => k (x :: t))) l 0 k
-/-- c 말고 m 의 칸들이 없는 모양만 -/
-def cut2 (N : List Nat) (m c W : Nat) : Nat :=
-  List.rec (motive := fun _ => Nat → Nat → Nat) (fun _ W => W) (fun n _ ih y W => Bool.rec (motive := fun _ => Nat) (ih (Nat.succ y) W) (ih (Nat.succ y) (Nat.land W n)) (bif' (Nat.testBit m y) (bif' (Nat.beq y c) false true) false)) N 0 W
-/-- 새 줄 W 로 바꾸어 떠난다 -/
-def trn2 (K : K2) (N : List Nat) (XA XB : List Nat) (F c : Nat) (v s d : Bool) (row : List Nat) (W : Nat) : Bool :=
-  bif' (emp W) true (frc (Nat.shiftLeft 1 c) fun m => mv2 K XA XB m F v s d (salt W) row (Bool.rec XA XB v))
-/-- 칸 c 에 축 a 로 와서 (v, s, d) 로 떠난다 -/
-def lv2 (K : K2) (T : List (List Nat)) (N : List Nat) (XA XB : List Nat) (Z m F c : Nat) (a v s d : Bool) : Bool :=
-  (fun row : List Nat => bif' (Bool.rec (Bool.rec true false v) v a) (mv2 K XA XB m F v s d Z row (Bool.rec XA XB v))
-    (put2 m Z (Bool.rec XA XB a) fun l => Bool.rec (trn2 K N l XB F c v s d row (cut2 N m c (nth 0 XB c))) (trn2 K N XA l F c v s d row (cut2 N m c (nth 0 XA c))) a))
-  (nth [] T (Nat.add (Nat.add (Bool.rec 0 10 s) (Bool.rec 0 5 d)) c))
 
 variable {T : List (List Nat)} {N H : List Nat} {W : Wd} {K : K2}
 

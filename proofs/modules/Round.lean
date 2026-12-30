@@ -6,10 +6,6 @@ import Split
 namespace Aheui
 noncomputable section
 
-/-- 지나온 자리: 자리 번호, 길이, 모자라 튕겼는가, `다` 를 했는가, `ㅊ` 을 했는가, 그때까지의 명령 -/
-inductive Ent where | mk (key len : Nat) (uf a b : Bool) (h : Nat)
-
-def kyK (c : Nat) (v s d : Bool) : Nat := Nat.add (Nat.mul 8 c) (Nat.add (Bool.rec 0 4 v) (Nat.add (Bool.rec 0 2 s) (Bool.rec 0 1 d)))
 def ky (p : Ps) : Nat := kyK p.c p.v p.s p.d
 theorem ky_inj {p q : Ps} (h : ky p = ky q) : p = q := by
   obtain ⟨c, v, s, d⟩ := p; obtain ⟨c', v', s', d'⟩ := q
@@ -18,13 +14,8 @@ theorem ky_inj {p q : Ps} (h : ky p = ky q) : p = q := by
   have hv : v = v' ∧ s = s' ∧ d = d' ∧ c = c' := by cases v <;> cases v' <;> cases s <;> cases s' <;> cases d <;> cases d' <;> simp at h ⊢ <;> omega
   obtain ⟨rfl, rfl, rfl, rfl⟩ := hv; rfl
 
-/-- 명령열을 수 하나로. `상` 은 적지 않는다. -/
-def hK (c h : Nat) : Nat := Bool.rec (motive := fun _ => Nat) (Nat.add (Nat.mul 8 h) (Nat.succ c)) h (Nat.ble 4 c)
-def cde (l : List Nat) : Nat := l.foldl (fun h c => hK c h) 0
 theorem cde_snoc (l c) : cde (l ++ [c]) = hK c (cde l) := by unfold cde; rw [List.foldl_append]; rfl
 
-def lnK (c n : Nat) : Nat := Bool.rec (motive := fun _ => Nat) n (Nat.rec (motive := fun _ => Nat) (Nat.pred n) (fun c _ => Nat.rec (motive := fun _ => Nat) (Nat.succ n)
-  (fun c _ => Nat.rec (motive := fun _ => Nat) (Nat.pred n) (fun c _ => Nat.rec (motive := fun _ => Nat) (Nat.succ n) (fun _ _ => n) c) c) c) c) (Nat.ble (nC c) n)
 theorem lnK_eq (c n) : lnK c n = lnC c n := by
   unfold lnK lnC
   rw [ble_dec']
@@ -33,38 +24,6 @@ theorem lnK_eq (c n) : lnK c n = lnC c n := by
     match c with
     | 0 => rfl | 1 => rfl | 2 => rfl | 3 => rfl | k+4 => rfl
   · rw [decide_eq_false h, if_neg h]
-
-/-- 지나온 자리를 새것부터 훑는다. 되풀이를 찾으면 거기서 답이 정해지고, 없으면 k 이다. -/
-def scanK (tb : Nat → Nat → Bool) (key len h : Nat) (k : Bool) (l : List Ent) : Bool → Bool → Bool → Bool :=
-  List.rec (motive := fun _ => Bool → Bool → Bool → Bool) (fun _ _ _ => k) (fun e _ ih uf a b => Ent.rec (motive := fun _ => Bool) (fun key' len' uf' a' b' h' =>
-    let uf := bif' uf true uf'
-    let a := bif' a true a'
-    let b := bif' b true b'
-    bif' (bif' (Nat.beq key' key) (bif' (Nat.beq len' len) true (bif' (Nat.ble len' len) (bif' uf false true) false)) false)
-      (bif' (bif' a b false) (tb h' h) true) (ih uf a b)) e) l
-
-/-- 같은 자리를 지난 적이 있는가 -/
-def seenK (key : Nat) (l : List Ent) : Bool := List.rec (motive := fun _ => Bool) false (fun e _ ih => Ent.rec (motive := fun _ => Bool) (fun key' _ _ _ _ _ => bif' (Nat.beq key' key) true ih) e) l
-/-- 되풀이를 찾았을 때 볼 것: 지나온 자리, 지금 자리의 번호, 배치에 대해 아는 것, 앞부분과 전체의 명령열 -/
-abbrev TB := List Ent → Nat → (XA XB : List Nat) → (Z m F : Nat) → Bool → Nat → Nat → Bool
-/-- 이어 갈 함수에 길이, 읽은 수, 명령열, 지나온 자리를 더한 것 -/
-abbrev G2 := (len rd h : Nat) → List Ent → K2
-def op4 (ih : G2) (T : List (List Nat)) (N : List Nat) (len rd h : Nat) (past : List Ent) (XA XB : List Nat) (Z m F c : Nat) (a ov os od : Bool) (key n : Nat) (f : Bool) : Bool :=
-  frc (hK c h) fun h' => lv2 (ih n rd h' (.mk key len (!f) (bif' (Nat.beq c 2) f false) (bif' (Nat.beq c 0) f false) h :: past)) T N XA XB Z m F c a ov os (Bool.rec (!od) od f)
-def op3 (ih : G2) (T : List (List Nat)) (N : List Nat) (len rd h : Nat) (past : List Ent) (XA XB : List Nat) (Z m F c : Nat) (a ov os od : Bool) (key : Nat) : Bool :=
-  frc (Nat.add rd (Bool.rec 0 1 (Nat.beq c 1))) fun rd => bif' (Nat.ble rd 17) (frc (lnK c len) fun n => bif' (Nat.beq n 0) true (op4 ih T N len rd h past XA XB Z m F c a ov os od key n (Nat.ble (nC c) len))) false
-/-- 한 자리. 처음 온 칸이면 되풀이를 찾지 않는다. -/
-def stpG (ih : G2) (T : List (List Nat)) (N : List Nat) (tb : TB) : G2 := fun len rd h past XA XB Z m F c a v s d first ov os od => frc (kyK c v s d) fun key =>
-      bif' first (op3 ih T N len rd h past XA XB Z m F c a ov os od key)
-       (bif' (seenK key past) (scanK (tb past key XA XB Z m F a) key len h (op3 ih T N len rd h past XA XB Z m F c a ov os od key) past false false false) (op3 ih T N len rd h past XA XB Z m F c a ov os od key))
-/-- 다음 칸과 떠나는 방향이 S 에 있을 때만 본다. 나머지는 다른 조각이 맡는다. -/
-def sel2 (S : Nat) (ih : G2) : G2 := fun len rd h past XA XB Z m F y a v s d first ov os od =>
-  bif' (Nat.testBit S (Nat.add (Nat.mul 8 y) (Nat.add (Bool.rec 0 4 ov) (Nat.add (Bool.rec 0 2 os) (Bool.rec 0 1 od))))) (ih len rd h past XA XB Z m F y a v s d first ov os od) true
-def go2 (T : List (List Nat)) (N : List Nat) (tb : TB) (fuel : Nat) : G2 :=
-  Nat.rec (motive := fun _ => G2) (fun _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ => false) (fun _ ih => stpG ih T N tb) fuel
-/-- 탐색의 한 조각: 처음 몇 걸음은 path 가 정한 쪽으로만 간다 -/
-def go2S (T : List (List Nat)) (N : List Nat) (tb : TB) (path : List Nat) : G2 :=
-  List.rec (motive := fun _ => G2) (go2 T N tb 40) (fun S _ ih => stpG (sel2 S ih) T N tb) path
 
 /-- 명령마다 큐가 비지 않았다 -/
 def Ful : List Nat → Nat → Prop
@@ -314,11 +273,6 @@ theorem cvr_mv (hW : W.Ok) {n ps p len} (hp : p.c < 5) (h : cvr 40 n ps = true) 
 
 /-! ### 시작 -/
 
-/-- `밯` 의 모음: 0 이면 정해져 있고(가로의 앞쪽으로 떠난다), 1 이면 통과, 2 이면 반사 -/
-def stF (s : Bool) (a : Nat) : Nat := Nat.mul 256 (Nat.rec (Bool.rec 6 8 s) (fun a _ => Nat.rec 20 (fun _ _ => 24) a) a)
-/-- 시작의 한 조각 -/
-def strt (T : List (List Nat)) (N H : List Nat) (tb : TB) (s : Bool) (a : Nat) (path : List Nat) : Bool :=
-  go2S T N tb path 0 0 0 [] H H (nth 0 H 1) 2 (stF s a) 1 false false (Nat.rec false (fun _ _ => s) a) (Nat.rec false (fun _ _ => true) a) true false s (Nat.rec true (fun a _ => Nat.rec true (fun _ _ => false) a) a)
 /-- 빈 큐로 `밯` 에 온 자리 -/
 def Stt (W : Wd) (p : Ps) (s : Bool) (a : Nat) : Prop := match a with
   | 0 => W.ty 1 = .firm false s true ∧ p = ⟨1, false, false, false⟩

@@ -1,4 +1,5 @@
 import Flight
+import Bits
 /-! # 비행의 표
   탐색은 가능한 비행의 집합을 비트로 들고 다닌다. 표는 비행마다 번호 i 를 주고, 어느 칸에서 어느 쪽으로 떠나면 어디로 가는지를 비트집합으로 적는다.
   여기서는 표가 **빠짐없다**는 말(`Covers`)의 뜻과, 그것을 확인하는 함수 `covers`, 그 함수가 옳다는 정리(`covers_ok`)를 적는다.
@@ -38,10 +39,6 @@ theorem pick_has {t δ i} : ∀ {r : Row}, (r.pick t δ).testBit i = true → r.
     cases e : Nat.beq t' t with
     | true => rw [e, cond_true, Nat.testBit_and, Bool.and_eq_true] at h; exact .inl ⟨Nat.eq_of_beq_eq_true e, h⟩
     | false => rw [e, cond_false] at h; exact .inr (ih h)
-
-/-- 목록의 i 번째 (없으면 d) -/
-noncomputable def nth {α : Type} (d : α) (l : List α) : Nat → α :=
-  List.rec (fun _ => d) (fun a _ ih i => Nat.rec a (fun j _ => ih j) i) l
 
 noncomputable def Tab.row (T : Tab) (x : Nat) (δ f : Bool) : Row := nth .n T.rows (Nat.add (Nat.mul 4 x) (Bool.rec (Bool.rec 2 3 f) (Bool.rec 0 1 f) δ))
 noncomputable def Tab.row0 (T : Tab) (f : Bool) : Row := nth .n T.rows (Bool.rec 20 21 f)
@@ -153,17 +150,7 @@ def Covers (T : Tab) (m c : Nat) : Prop := ∀ S : Shape, S.Ok → c ∈ S.E →
 
 /-! ### 확인하는 함수 -/
 
-/-- 자연수를 먼저 계산한 뒤 넘긴다 (커널이 같은 계산을 되풀이하지 않게) -/
-def frc {α : Type} (n : Nat) (f : Nat → α) : α := Nat.rec (f 0) (fun k _ => f (Nat.succ k)) n
 theorem frc_eq {α : Type} (n : Nat) (f : Nat → α) : frc n f = f n := by cases n <;> rfl
-
-/-! 커널은 큰 수의 해시를 아래 64비트만으로 만든다. 비트집합은 아래쪽이 거의 0 이라 해시가 겹쳐서 몹시 느려진다.
-  그래서 번호를 64 부터 쓰고, 아래 64비트에는 뜻 없는 값을 섞는다. -/
-
-/-- 아래 64비트에 전체의 나머지를 섞는다. 64번부터의 비트는 그대로다. -/
-def salt (X : Nat) : Nat := Nat.xor X (Nat.mod X 18446744073709551557)
-/-- 64번부터의 비트가 하나도 없다 -/
-def emp (X : Nat) : Bool := Nat.ble X 18446744073709551615
 
 theorem salt_bit {X i} (h : 64 ≤ i) : (salt X).testBit i = X.testBit i := by
   have : (X % 18446744073709551557).testBit i = false :=
@@ -192,9 +179,6 @@ theorem emp_bit {X} (h : emp X = false) : ∃ i, 64 ≤ i ∧ X.testBit i = true
 /-- 먼저 계산하고 소금을 친 뒤 넘긴다 -/
 noncomputable def frs {α : Type} (n : Nat) (f : Nat → α) : α := frc n fun n => frc (salt n) f
 theorem frs_eq {α : Type} (n : Nat) (f : Nat → α) : frs n f = f (salt n) := by unfold frs; rw [frc_eq, frc_eq]
-
-/-- 참이면 t, 아니면 f. 고른 쪽만 계산한다. -/
-macro "bif' " b:term:max t:term:max f:term:max : term => `(Bool.rec (motive := fun _ => Bool) $f $t $b)
 
 /-- 모양들의 이동 한 줄: 갈 곳(없으면 0, 아니면 칸 + 1)과 그리로 가는 모양의 집합 -/
 inductive Mv where

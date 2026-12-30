@@ -8,49 +8,6 @@ noncomputable section
 
 /-! ### 함수 -/
 
-def fnd (e : Nat) : List (Nat × Nat) → Option Nat
-  | [] => none
-  | (a, b) :: E => if Nat.beq a e then some b else fnd e E
-/-- 상태의 번호: 자리·256 + 사본의 수·16 + 0 인가·8 + 나머지의 길이 -/
-def acd (key h : Nat) (z : Bool) (l : Nat) : Nat := 256 * key + (16 * h + (8 * z.toNat + l))
-def suc (E : List (Nat × Nat)) (md hz : Bool) (s : Nat) : Option (List Nat) :=
-  match ab1 md (s / 256 / 8) (s / 16 % 16) (Nat.beq (s / 8 % 2) 1) (s % 8) with
-  | none => none
-  | some (f, ng, h, l) =>
-    let l := if md then 0 else l
-    if !(Nat.ble h 15 && Nat.ble l 7) then none else
-    match fnd (ekey (s / 256) f) E with
-    | none => none
-    | some k => some (if ng then (if !md && Nat.beq l 0 then [] else acd k 1 false (l - 1) :: (if hz then [acd k 1 true (l - 1)] else [])) else [acd k h (Nat.beq (s / 8 % 2) 1) l])
-def dfs (E : List (Nat × Nat)) (md hz : Bool) : Nat → List Nat → List Nat → Bool
-  | 0, _, _ => false
-  | _+1, [], _ => true
-  | n+1, s :: todo, seen => if seen.any (Nat.beq s) then dfs E md hz n todo seen else match suc E md hz s with | none => false | some ss => dfs E md hz n (ss ++ todo) (s :: seen)
-
-def zp (M x y : Nat) : Bool := (Nat.beq x 0 && Nat.beq y 0) || mtN M x y
-def zpL (M : Nat) : List Nat → List Nat → Bool
-  | [], [] => true
-  | x :: t, y :: t' => zp M x y && zpL M t t'
-  | _, _ => false
-def mOf : Nat → List Nat → List Nat → Nat
-  | g, x :: t, y :: t' => mOf (Nat.gcd g (x + 18446744073709551616 - y)) t t'
-  | g, _, _ => 64 - Nat.log2 g
-def cnt (a b : Nat) : Nat → List Nat → List Nat → Nat
-  | n+1, x :: t, y :: t' => if Nat.beq x a && Nat.beq y b then cnt a b n t t' + 1 else 0
-  | _, _, _ => 0
-/-- 두 실행이 나란하고, 유한한 그림이 아는 길 안에서 닫힌다 -/
-def abP (E : List (Nat × Nat)) (key : Nat) (r r' : Run1) : Bool :=
-  match r.1, r'.1 with
-  | a :: t, b :: t' =>
-    let M := mOf 18446744073709551616 (a :: t) (b :: t')
-    eqL r.2 r'.2 && Nat.ble M 60 && zp (M + 1) a b && zpL M t t' && (r.2.all fun c => !(Nat.beq (c % 32) 0)) &&
-      (let k := cnt a b 2 t t'; let l := t.length - k; let hz := (a :: t).any (Nat.beq 0); let z := Nat.beq a 0
-       (Nat.ble l 7 && dfs E false hz 60 [acd key (k + 1) z l] []) || dfs E true hz 60 [acd key (k + 1) z 0] [])
-  | _, _ => false
-def absc (E : List (Nat × Nat)) (key : Nat) : List Run1 → Bool
-  | r :: r' :: rs => abP E key r r' || absc E key (r' :: rs)
-  | _ => false
-
 /-! ### 유한한 그림 -/
 
 theorem fnd_mem {e} : ∀ {E b}, fnd e E = some b → (e, b) ∈ E := by

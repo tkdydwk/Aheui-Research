@@ -7,46 +7,7 @@ import Round
 namespace Aheui
 noncomputable section
 
-abbrev Run1 := List Nat × List Nat
-
 /-! ### 함수 -/
-
-def snc (q : List Nat) (a : Nat) (k : List Nat → Bool) : Bool :=
-  List.rec (motive := fun _ => (List Nat → Bool) → Bool) (fun k => k [a]) (fun x _ ih k => ih fun t => k (x :: t)) q k
-/-- 명령 하나를 한 실행에 -/
-def st1 (c : Nat) (r : Run1) (k : Bool → Run1 → Bool) : Bool :=
-  Prod.rec (fun q z => Nat.rec (List.rec (k false ([], z)) (fun a t _ => Nat.rec (k false (t, z)) (fun _ _ => k true (t, z)) a) q)
-    (fun c _ => Nat.rec (List.rec false (fun a z' _ => snc q a fun q' => k true (q', z')) z)
-      (fun c _ => Nat.rec (List.rec (k false (q, z)) (fun a t _ => List.rec (k false (q, z)) (fun b t' _ => frc (Nat.mod (Nat.add a b) 18446744073709551616) fun s => snc t' s fun q' => k true (q', z)) t) q)
-        (fun c _ => Nat.rec (List.rec (k false ([], z)) (fun a t _ => k true (a :: a :: t, z)) q) (fun _ _ => k true (q, z)) c) c) c) c) r
-def bxr (a b : Bool) : Bool := Bool.rec (Bool.rec true false b) b a
-/-- 첫 실행의 방향이 f 일 때 나머지도 모두 f 여야 한다 -/
-def stB (c : Nat) (f : Bool) (rs : List Run1) (k : List Run1 → Bool) : Bool :=
-  List.rec (motive := fun _ => (List Run1 → Bool) → Bool) (fun k => k []) (fun r _ ih k => st1 c r fun f' r' => bif' (bxr f' f) (ih fun t => k (r' :: t)) false) rs k
-def stA (c : Nat) (rs : List Run1) (k : Bool → List Run1 → Bool) : Bool :=
-  List.rec false (fun r t _ => st1 c r fun f r' => stB c f t fun t' => k f (r' :: t')) rs
-/-- 숫자를 처음 읽을 때 입력마다의 실행으로 나눈다 -/
-def stS (XT : List (List Nat)) (c : Nat) (dig : Bool) (rs : List Run1) (k : Bool → Bool → List Run1 → Bool) : Bool :=
-  Bool.rec (bif' (Nat.beq c 1) (List.rec false (fun r _ _ => Prod.rec (fun q z => List.rec (stA c (List.map (fun t => (q, t)) XT) fun f rs' => k f true rs') (fun _ _ _ => stA c rs fun f rs' => k f false rs') z) r) rs)
-    (stA c rs fun f rs' => k f false rs')) (stA c rs fun f rs' => k f true rs') dig
-
-/-- 길의 표에서 찾는다 -/
-def look (e : Nat) (E : List (Nat × Nat)) (n : Bool) (k : Nat → Bool) : Bool :=
-  List.rec n (fun p _ ih => Prod.rec (fun a b => bif' (Nat.beq a e) (k b) ih) p) E
-def ekey (key : Nat) (f : Bool) : Nat := Nat.add (Nat.mul 2 key) (Bool.rec 0 1 f)
-/-- 지나온 자리: 번호, 방향, 그때 첫 실행의 큐 -/
-abbrev TE := Nat × Bool × List Nat
-def kn1 (E : List (Nat × Nat)) (br : Nat → Bool → Bool → List Run1 → Bool) (em : Bool → List Run1 → Bool) (ih : Nat → Bool → List Run1 → List TE → Bool) (key : Nat) (rs : List Run1) (tr : List TE) (f dig' : Bool) (rs' : List Run1) : Bool :=
-  List.rec false (fun r _ _ => Prod.rec (fun q _ => List.rec (em dig' rs') (fun _ _ _ => look (ekey key f) E (br key f dig' rs') fun key' => ih key' dig' rs' ((key, f, (List.rec [] (fun r _ _ => r.1) rs : List Nat)) :: tr)) q) r) rs'
-/-- 아는 길을 n 걸음까지 따라간다. 모르는 데로 나가면 br, 큐가 비면 em, 다 가면 en 이다. -/
-def kn (XT : List (List Nat)) (E : List (Nat × Nat)) (br : Nat → Bool → Bool → List Run1 → Bool) (em : Bool → List Run1 → Bool) (en : Nat → Bool → List Run1 → List TE → Bool) (n : Nat) :
-    Nat → Bool → List Run1 → List TE → Bool :=
-  Nat.rec (motive := fun _ => Nat → Bool → List Run1 → List TE → Bool) en (fun _ ih key dig rs tr => stS XT (Nat.div key 8) dig rs (kn1 E br em ih key rs tr)) n
-
-def eqL (a b : List Nat) : Bool := List.rec (motive := fun _ => List Nat → Bool) (fun b => List.rec true (fun _ _ _ => false) b) (fun x _ ih b => List.rec false (fun y b _ => bif' (Nat.beq x y) (ih b) false) b) a b
-def eqR (r r' : Run1) : Bool := bif' (eqL r.1 r'.1) (eqL r.2 r'.2) false
-/-- 두 실행이 같아졌는가 -/
-def lst2 (rs : List Run1) : Bool := List.rec false (fun r t ih => bif' (List.rec false (fun r' _ ih => bif' (eqR r r') true ih) t) true ih) rs
 
 /-! ### 뜻 -/
 
@@ -154,8 +115,6 @@ theorem nx1_run {G : Tile .add g} {V p r f q z} {S : List Char} (hp : p.c < 5) (
   rw [g1] at h4
   exact ⟨by unfold nx1; rw [e], g2, g3, ⟨n', h4⟩, g1⟩
 
-/-- 첫 실행의 큐 -/
-def hdq (rs : List Run1) : List Nat := List.rec [] (fun r _ _ => r.1) rs
 theorem oneN_suf {c q z q' z' f} (h : oneN c q z = some (q', z', f)) : z' <:+ z := by
   match c with
   | 0 => cases q <;> (cases h; exact List.suffix_refl _)

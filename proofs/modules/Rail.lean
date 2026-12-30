@@ -6,22 +6,6 @@ import Seven
   실제 격자에서 산술 a 를 쓰는 7자 코드의 한 걸음은 이런 줄들로 만든 `Wd` 의 한 걸음이다(`Tile.step`). `타` 와 `다` 가 함께 쓴다. -/
 namespace Aheui
 
-/-- 줄 하나: 앞에서부터 글자의 번호와 홀짝, 앞으로 넘어 닿는 자리와 뒤로 넘어 닿는 자리의 홀짝 -/
-structure Rail where
-  l : List (Nat × Bool)
-  lo : Bool
-  hi : Bool
-
-/-- 글자 x 의 홀짝 -/
-def parOf (x : Nat) : List (Nat × Bool) → Bool
-  | [] => false
-  | a :: t => if a.1 = x then a.2 else parOf x t
-
-/-- x 에서 걸음 크기 s (참이면 두 칸) 로 떠날 때의 모양 -/
-def Rail.shape (J : Rail) (s : Bool) (x : Nat) : Shape :=
-  if s then ⟨(J.l.filter fun a => a.2 == parOf x J.l).map Prod.fst, (J.l.filter fun a => !(a.2 == parOf x J.l)).map Prod.fst, J.lo == parOf x J.l, J.hi == parOf x J.l⟩
-  else ⟨J.l.map Prod.fst, [], true, true⟩
-def Rail.nxt (J : Rail) (s f : Bool) (x : Nat) : Option Nat := (J.shape s x).nxt f x
 def Rail.rev (J : Rail) : Rail := ⟨J.l.reverse, J.hi, J.lo⟩
 /-- 번호가 겹치지 않고 5보다 작다 -/
 structure Rail.Ok (J : Rail) : Prop where

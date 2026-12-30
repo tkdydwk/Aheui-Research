@@ -1,17 +1,8 @@
+import LayFn
 /-! # 조각들이 모든 경우를 덮는가
   탐색을 여러 파일로 나눌 때, 조각 하나는 처음 몇 걸음에 갈 쪽의 집합들이다. 어떤 길로 가든 맞는 조각이 하나는 있다는 것을 확인한다.
   `타` 와 `다` 의 탐색이 함께 쓴다. 한 걸음 `step` 과 자리의 번호 `lab` 만 다르다. -/
 namespace Aheui
-
-/-- 다음 자리의 번호가 k 일 때 남는 조각들 -/
-def tls (k : Nat) : List (List Nat) → List (List Nat)
-  | [] => []
-  | [] :: ps => tls k ps
-  | (A :: t) :: ps => if A.testBit k then t :: tls k ps else tls k ps
-/-- 번호가 B 보다 작은 어떤 자리들로 가든 조각 하나는 맞는다 -/
-def cvr (B : Nat) : Nat → List (List Nat) → Bool
-  | 0, _ => false
-  | n+1, ps => ps.any List.isEmpty || (List.range B).all fun k => cvr B n (tls k ps)
 
 theorem tls_mem {k t} : ∀ {ps : List (List Nat)}, t ∈ tls k ps → ∃ A, A :: t ∈ ps ∧ A.testBit k = true := by
   intro ps; induction ps with

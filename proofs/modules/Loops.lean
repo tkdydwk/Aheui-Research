@@ -7,29 +7,6 @@ import Vals
 namespace Aheui
 noncomputable section
 
-/-- 맨 앞의 값들만으로 명령 하나를 한다. 뒤에 붙는 값은 버린다. -/
-def lop (c : Nat) (F : List Nat) : Option (List Nat) := match c, F with
-  | 0, _ :: t => some t
-  | 1, F => some F
-  | 2, _ :: _ :: t => some t
-  | 3, a :: t => some (a :: a :: t)
-  | _+4, F => some F
-  | _, _ => none
-def lopL : List Nat → List Nat → Option (List Nat)
-  | [], F => some F
-  | c :: l, F => match lop c F with | none => none | some F' => lopL l F'
-def loc (l q : List Nat) (m : Nat) : Bool := Nat.ble m q.length && (match lopL l (q.take m) with | none => false | some F => eqL (F.take m) (q.take m))
-
-def lps (key : Nat) (q : List Nat) (n : Nat) : List TE → List Nat → Bool → Bool → Bool → Bool
-  | [], _, _, _, _ => false
-  | (key', f, q') :: tr, l, uf, bb, rd =>
-    let c := key' / 8
-    let uf := uf || !f
-    let bb := bb || (Nat.beq c 0 && !q'.isEmpty)
-    let rd := rd || Nat.beq c 1
-    (Nat.beq key' key && ((!bb && (Nat.beq q'.length n || (Nat.ble q'.length n && !uf))) || (!rd && eqL q' q) || loc (c :: l) q' 1 || loc (c :: l) q' 2 || loc (c :: l) q' 3)) ||
-      lps key q n tr (c :: l) uf bb rd
-
 /-- 명령마다 입력은 아무것이나 될 수 있다고 보고 큐만 적은 것 -/
 inductive Sq : List (Nat × Bool) → List Int → List Int → Prop
   | nil {Q} : Sq [] Q Q

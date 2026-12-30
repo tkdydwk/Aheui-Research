@@ -255,9 +255,6 @@ theorem land_hit {g r c d s k'} (h : Land g (leave g r c d s) k') :
 
 /-! ### 모음은 두 가지뿐이다 -/
 
-theorem rev_vert (d : Dir) : d.rev.vert = d.vert := by cases d <;> rfl
-theorem rev_fw (d : Dir) : d.rev.fw = !d.fw := by cases d <;> rfl
-
 /-- 들어온 방향과 상관없이 나가는 방향과 걸음이 정해진 모음 (ㅏㅑㅓㅕㅗㅛㅜㅠ) -/
 def Firm (ch : Char) (d : Dir) (s : Nat) : Prop := (s = 1 ∨ s = 2) ∧ ∀ d' s', turn ch d' s' = (d, s)
 /-- 가로세로와 걸음을 바꾸지 않는 모음. `b v` 는 (세로이면 v = true) 그 축에서 되돌리는가. ㅡㅢㅣ 와 ㅐ 처럼 그대로 지나가는 모음이 모두 여기에 든다. -/
@@ -298,26 +295,7 @@ theorem next_leave {g k ch} (h : cellAt g k.r k.c = some ch) (f : Bool) :
   unfold next leave
   rw [h]
 
-/-- **비행.** 가로세로를 바꾸지 않는 모음 위에서 떠나 처음 만나는 글자는 같은 줄에 있다. -/
-theorem slide_hit {g k k' ch b f} (h : cellAt g k.r k.c = some ch) (hb : Slide ch b) (hl : Land g (next g k f) k') :
-    k'.s = k.s ∧ k'.d.vert = k.d.vert ∧ k'.d.fw = (k.d.fw ^^ (b k.d.vert ^^ !f)) ∧ k'.oth = k.oth ∧
-    Hit (lineOf g k.d.vert k.oth) (onLine g k.d.vert k.oth) k.s k'.d.fw k.pos k'.pos := by
-  rw [next_leave h, hb] at hl
-  obtain ⟨h1, h2, h3, h4⟩ := land_hit hl
-  have hv : (if f then (if b k.d.vert then k.d.rev else k.d) else (if b k.d.vert then k.d.rev else k.d).rev).vert = k.d.vert := by
-    cases f <;> cases b k.d.vert <;> simp [rev_vert]
-  have ho : (Ctl.mk k.r k.c (if f then (if b k.d.vert then k.d.rev else k.d) else (if b k.d.vert then k.d.rev else k.d).rev) k.s).oth = k.oth := by
-    unfold Ctl.oth; simp only [hv]
-  have hp : (Ctl.mk k.r k.c (if f then (if b k.d.vert then k.d.rev else k.d) else (if b k.d.vert then k.d.rev else k.d).rev) k.s).pos = k.pos := by
-    unfold Ctl.pos; simp only [hv]
-  rw [ho] at h3
-  rw [hv, hp, ← h3, ← h1] at h4
-  refine ⟨h2, by rw [h1, hv], ?_, h3.symm, h4⟩
-  rw [h1]
-  cases f <;> cases b k.d.vert <;> simp [rev_fw]
-
 end Aheui
 #print axioms Aheui.hit_fst
 #print axioms Aheui.hit_lst
 #print axioms Aheui.land_hit
-#print axioms Aheui.slide_hit

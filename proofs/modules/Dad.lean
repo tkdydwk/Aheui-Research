@@ -162,11 +162,6 @@ theorem swap_nxt {S : Shape} (hS : S.Ok) : SameWay S S.swap false := by
   | true => exact key S.E S.O S.pf dj
   | false => exact key S.E.reverse S.O.reverse S.pb fun h1 h2 => dj (List.mem_reverse.1 h1) (List.mem_reverse.1 h2)
 
-theorem Shape.Ok.swap {S : Shape} (h : S.Ok) : S.swap.Ok := by
-  refine ⟨?_, fun x hx => h.lt x (by have := List.mem_append.1 hx; exact List.mem_append.2 this.symm)⟩
-  have := List.nodup_append.1 h.nd
-  exact List.nodup_append.2 ⟨this.2.1, this.1, fun a ha b hb e => this.2.2 b hb a ha e.symm⟩
-
 theorem same_refl (S : Shape) : SameWay S S false := fun f x => by cases f <;> rfl
 
 /-- 모양에 있는 번호는 줄 위의 번호 그대로이다 -/

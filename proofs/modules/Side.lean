@@ -5,18 +5,6 @@ import Post
 namespace Aheui
 variable {g : List (List Char)}
 
-/-- 알고 있는 길: 두 칸 걸음으로 밯 ↔ 다, ㅃ → 다, ㅃ → ㅊ, 한 칸 걸음으로 ㅊ → ㅃ, ㅊ → 다 -/
-def eK (d : Bool) : List (Bool × Bool × Nat × Nat) := [(true, d, 1, 2), (true, !d, 2, 1), (true, !d, 3, 2), (true, d, 3, 0), (false, d, 0, 3), (false, !d, 0, 2)]
-/-- 그러면 한 칸 걸음으로 다 → 밯, 밯 → 다, 다 → ㅊ 사이에는 다른 글자가 없다 -/
-def eL (d : Bool) : List (Bool × Nat) := [(!d, 2), (d, 1), (d, 2)]
-/-- 표 T 에서 그 길이 모두 되는 줄의 집합 -/
-noncomputable def sdT (T : List (List Nat)) : List (Bool × Bool × Nat × Nat) → Nat
-  | [] => 0
-  | [a] => nth 0 (nth [] T (10 * a.1.toNat + 5 * a.2.1.toNat + a.2.2.1)) a.2.2.2
-  | a :: l => Nat.land (nth 0 (nth [] T (10 * a.1.toNat + 5 * a.2.1.toNat + a.2.2.1)) a.2.2.2) (sdT T l)
-/-- 그런 줄은 없다 -/
-def SideOk (T : List (List Nat)) : Prop := ∀ d : Bool, ∀ a ∈ eL d, emp (sdT T ((false, a.1, a.2, 4) :: eK d)) = true
-
 theorem sdT_bit {T N H J i} (hR : Rix T N H J i) : ∀ {l : List (Bool × Bool × Nat × Nat)}, l ≠ [] → (∀ a ∈ l, a.2.2.1 ∈ J.l.map Prod.fst ∧ J.nxt a.1 a.2.1 a.2.2.1 = some a.2.2.2) → (sdT T l).testBit i = true := by
   intro l; induction l with
   | nil => intro h; exact absurd rfl h

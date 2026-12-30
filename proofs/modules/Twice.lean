@@ -7,8 +7,6 @@ import Twin
 namespace Aheui
 variable {g : List (List Char)}
 
-/-- v 를 m 번 -/
-def Rp {α : Type} (m : Nat) (v : List α) : List α := (List.replicate m v).flatten
 theorem Rp_succ {α : Type} (m) (v : List α) : Rp (m+1) v = v ++ Rp m v := by unfold Rp; rw [List.replicate_succ]; rfl
 theorem Rp_len {α : Type} {v : List α} (h : v ≠ []) : ∀ m, m ≤ (Rp m v).length := by
   intro m; induction m with
@@ -124,11 +122,6 @@ theorem Tile.idle_false (G : Tile .add g) (V) {p v n Q I T} (hp : p.c < 5) (h0 :
   exact ⟨_, s, by rw [fl_len]; exact Rp_len h0 m, by rw [h1]; exact hc.rep m, h2⟩
 
 /-! ### 2. 두 배만 하는 되풀이 -/
-
-/-- 명령열을 따라 맨 앞 값의 사본 수. 이웃한 두 값을 더하면 `none`. -/
-def hsL : List Nat → Nat → Option Nat
-  | [], h => some h
-  | c :: l, h => match ab1 true c h false 0 with | some (true, ng, h', _) => hsL l (if ng then 1 else h') | _ => none
 
 /-- 명령열 l 을 앞으로만 지나는 동안: 어디선가 두 큐가 같아져 출력이 같거나, l 끝에서 다시 나란하다 -/
 theorem Tile.twin_run (G : Tile .add g) (V) : ∀ {l p q M h h' v L R I n n' T T'}, G.CT V p (l.map fun c => (c, true)) q → p.c < 5 → M ≤ 60 → Okc I → 1 ≤ h → TwZ false M false v L R → hsL l h = some h' →

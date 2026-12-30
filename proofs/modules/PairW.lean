@@ -4,15 +4,9 @@ import Wrap
 namespace Aheui
 noncomputable section
 
-/-- 순환이 `ㅃ` 으로 끝나면 돌아왔을 때 맨 앞의 두 값이 같다 -/
-def hd0 (h : Nat) : Nat := if (dcd h).getLast? = some 3 then 2 else 1
-/-- 표 ps 에 있는 되풀이이면, 거기서 벗어날 수 없는 자리들의 모임을 찾는다 -/
-def tbR (T : List (List Nat)) (N : List Nat) (ps : List (Nat × Nat)) : TB := fun past key XA XB Z m F a h' h =>
-  bif' (ps.any fun x => Nat.beq x.2 h && Nat.beq x.1 h') (svK N XA XB Z m a fun XA XB => clz T N 200 XA XB F (etab past key) [] [(key, hd0 h, false)] []) true
 def QR (T : List (List Nat)) (N H : List Nat) (ps : List (Nat × Nat)) (W : Wd) (p0 : Ps) (u v : List Nat) (p : Ps) : Prop :=
   (cde u, cde (u ++ v)) ∈ ps → ∃ past XA XB F, Bk W p0 past (u ++ v) p ∧ Sv T N H W XA XB F ∧ clz T N 200 XA XB F (etab past (ky p)) [] [(ky p, hd0 (cde (u ++ v)), false)] [] = true
 
-def tbA (a b : TB) : TB := fun past key XA XB Z m F x h' h => bif' (a past key XA XB Z m F x h' h) (b past key XA XB Z m F x h' h) false
 theorem tbA_ok {T N H W p0 a b} {Q Q' : List Nat → List Nat → Ps → Prop} (h1 : TbOk T N H W a Q p0) (h2 : TbOk T N H W b Q' p0) : TbOk T N H W (tbA a b) (fun u v p => Q u v p ∧ Q' u v p) p0 := by
   intro len rd h past XA XB Z m F a p o cs u v hn e h
   have h := bif_and h

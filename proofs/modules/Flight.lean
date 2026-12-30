@@ -1,27 +1,10 @@
 import Line
+import RailFn
 /-! # 줄의 모양은 유한하다
   한 줄 위에서 처음 만나는 글자는 다음 네 가지만으로 정해진다.
   떠난 칸과 홀짝이 같은 글자들의 순서 `E`, 다른 글자들의 순서 `O`, 앞으로 넘을 때 홀짝이 그대로인가 `pf`, 뒤로 넘을 때 그대로인가 `pb`.
   한 칸 걸음에서는 모든 글자가 `E` 에 있고 `pf = pb = true` 이다. -/
 namespace Aheui
-
-structure Shape where
-  E : List Nat
-  O : List Nat
-  pf : Bool
-  pb : Bool
-
-/-- 목록에서 x 바로 뒤의 것 -/
-def aft (x : Nat) : List Nat → Option Nat
-  | [] => none
-  | y :: t => if y = x then t.head? else aft x t
-
-/-- 다음에 만나는 글자. 넘은 뒤에는 `E` 나 `O` 의 처음부터 본다. -/
-def Shape.nxt (S : Shape) (f : Bool) (x : Nat) : Option Nat :=
-  let E := if f then S.E else S.E.reverse
-  let O := if f then S.O else S.O.reverse
-  let p := if f then S.pf else S.pb
-  if x ∈ E then (aft x E).or (if p then E.head? else O.head?) else (aft x O).or (if p then E.head? else O.head?)
 
 theorem aft_none {R : Nat → Nat → Prop} (x : Nat) : ∀ {l : List Nat}, l.Pairwise R → (∀ r ∈ l, ¬ R x r) → aft x l = none := by
   intro l; induction l with

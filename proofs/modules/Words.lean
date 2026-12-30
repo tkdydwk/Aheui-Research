@@ -1,16 +1,9 @@
 import Cert
 import Tree
-import Lean
 /-! # 증명서의 표
   탐색에서 나오는 되풀이마다 증명서를 하나씩 적은 표이다. 앞부분 u 와 u ++ v 를 수 하나씩으로 적는다(`cde`).
   표는 `genwords.py` 가 만들지만 믿지 않아도 된다. 증명서마다 커널이 확인한다. -/
 namespace Aheui
-
-/-- 수를 명령열로 -/
-def dcdF : Nat → Nat → List Nat → List Nat
-  | 0, _, acc => acc
-  | n+1, h, acc => bif Nat.beq h 0 then acc else dcdF n (h / 8) ((h % 8 - 1) :: acc)
-def dcd (h : Nat) : List Nat := dcdF 60 h []
 
 theorem hK_big {c h} (hc : 4 ≤ c) : hK c h = h := by unfold hK; rw [Nat.ble_eq_true_of_le hc]
 theorem hK_small {c h} (hc : c < 4) : hK c h = 8 * h + (c + 1) := by
@@ -39,32 +32,5 @@ theorem dcdF_cde : ∀ (r : List Nat) (n : Nat) (acc : List Nat), r.length ≤ n
 theorem dcd_cde {l : List Nat} (h : l.length ≤ 60) : dcd (cde l) = str l := by
   have := dcdF_cde l.reverse 60 [] (by simpa using h)
   simpa [dcd] using this
-
-/-- 표의 한 줄: u, u ++ v, 증명서 -/
-abbrev Row1 := Nat × Nat × Crt
-def Row1.ok (L : List (List Nat)) (c : List Nat) (r : Row1) : Bool :=
-  let u := dcd r.1; r.2.2.chk L c u ((dcd r.2.1).drop u.length)
-
-section
-open Lean Elab Term Meta
-/-- 글로 적은 표를 읽는다: 줄마다 `u w l a b m k`, `u w d a b j h M r`, `u w o a j` -/
-elab "row_tab% " s:str : term => do
-  let lit := mkRawNatLit
-  let ty ← elabType (← `(Nat × Nat × Crt))
-  let nat := Lean.mkConst ``Nat; let crt := Lean.mkConst ``Crt
-  let pr := mkApp2 (Lean.mkConst ``Prod [levelZero, levelZero]) nat crt
-  let mut l := mkApp (Lean.mkConst ``List.nil [levelZero]) ty
-  for ln in (s.getString.splitOn ";").reverse do
-    let w := (ln.splitOn " ").toArray
-    if w.size < 4 then continue
-    let a := w.map fun x => x.toNat!
-    let cr := match w[2]! with
-      | "0" => mkApp4 (Lean.mkConst ``Crt.lose) (lit a[3]!) (lit a[4]!) (lit a[5]!) (lit a[6]!)
-      | "1" => mkAppN (Lean.mkConst ``Crt.dbl) #[lit a[3]!, lit a[4]!, lit a[5]!, lit a[6]!, lit a[7]!, lit a[8]!]
-      | _ => mkApp2 (Lean.mkConst ``Crt.odd) (lit a[3]!) (lit a[4]!)
-    let e := mkApp4 (Lean.mkConst ``Prod.mk [levelZero, levelZero]) nat pr (lit a[0]!) (mkApp4 (Lean.mkConst ``Prod.mk [levelZero, levelZero]) nat crt (lit a[1]!) cr)
-    l := mkApp3 (Lean.mkConst ``List.cons [levelZero]) ty e l
-  return l
-end
 
 end Aheui

@@ -9,13 +9,6 @@ variable {g : List (List Char)}
 
 /-! ### 옆 칸 규칙 -/
 
-/-- 길의 표 E 에 x 에서 (v, s, d) 로 떠나 y 로 가는 길이 있는가 -/
-def hasE (F : Nat) (E : List (Nat × Nat)) (v : Bool) (a : Bool × Bool × Nat × Nat) : Bool := E.any fun e =>
-  Nat.beq (e.1 / 2 / 8) a.2.2.1 && Nat.beq (e.2 / 8) a.2.2.2 && outF F (Nat.div (e.1 / 2) 8) (Nat.testBit (e.1 / 2) 2) (Nat.testBit (e.1 / 2) 1) (Nat.testBit (e.1 / 2) 0) fun v1 s1 d1 =>
-    v1 == v && s1 == a.1 && (d1 ^^ !(Nat.beq (e.1 % 2) 1)) == a.2.1
-def adjB (F : Nat) (E : List (Nat × Nat)) (key : Nat) (f : Bool) : Bool := outF F (Nat.div key 8) (Nat.testBit key 2) (Nat.testBit key 1) (Nat.testBit key 0) fun v s d1 =>
-  !s && [true, false].any fun δ => (eK δ).all (hasE F E v) && (eL δ).contains (d1 ^^ !f, Nat.div key 8)
-
 theorem ekey_dec (k : Nat) (f : Bool) : ekey k f / 2 = k ∧ Nat.beq (ekey k f % 2) 1 = f := by
   have e : ekey k f = 2 * k + f.toNat := by cases f <;> rfl
   rw [e]; cases f
@@ -105,27 +98,6 @@ theorem adjB_ok (hT : TabOk T N H) (hS : SideOk T) {G : Tile .add g} {V XA XB Fm
     revert this; cases V.x o.1 <;> cases δ <;> cases (o.2.2 ^^ !f) <;> simp [eL]
 
 /-! ### 자리들의 모임 -/
-
-/-- 맨 앞의 값이 h 개 이어지고(z 이면 0 이다) 큐에 값이 둘 이상일 때, 명령 c 가 보내는 쪽과 그 뒤의 맨 앞 -/
-def nx3 (c h : Nat) (z : Bool) : List (Bool × Nat × Bool) := match c with
-  | 0 => let r := fun z => if Nat.ble 2 h then (h - 1, z) else (1, false)
-         if z then [(false, r true)] else [(true, r false), (false, r true)]
-  | 2 => [(true, if Nat.ble 3 h then (h - 2, z) else (1, false))]
-  | 3 => [(true, if Nat.ble 5 h then h else h + 1, z)]
-  | _ => [(true, h, z)]
-abbrev Z3 := Nat × Nat × Bool
-/-- 갈 수 없는 길의 목록에 있는가. 둘째 항이 거짓이면 맨 앞이 0 일 때만이다. -/
-def ddB (D : List (Nat × Bool)) (e : Nat) (z : Bool) : Bool := D.any fun a => Nat.beq a.1 e && (a.2 || z)
-/-- 모르는 길을 만나면 배치를 살핀다. D 는 갈 수 없는 길이다. -/
-def clz (T : List (List Nat)) (N : List Nat) : Nat → (XA XB : List Nat) → (F : Nat) → List (Nat × Nat) → List (Nat × Bool) → List Z3 → List Z3 → Bool
-  | 0, _, _, _, _, _, _, _ => false
-  | _+1, _, _, _, _, _, [], _ => true
-  | n+1, XA, XB, F, E, D, (key, h, z) :: t, seen =>
-    if seen.contains (key, h, z) then clz T N n XA XB F E D t seen else
-    match (nx3 (key / 8) h z).find? fun o => (fnd (ekey key o.1) E).isNone && !(ddB D (ekey key o.1) o.2.2) with
-    | some o => brn (fun XA XB Z m F y a v s d _ _ _ _ => svK N XA XB Z m a fun XA XB => clz T N n XA XB F ((ekey key o.1, kyK y v s d) :: E) D ((key, h, z) :: t) seen) T XA XB F key o.1 &&
-        (o.2.2 || adjB F E key o.1) && clz T N n XA XB F E ((ekey key o.1, !o.2.2) :: D) ((key, h, z) :: t) seen
-    | none => clz T N n XA XB F E D (((nx3 (key / 8) h z).filterMap fun o => (fnd (ekey key o.1) E).map fun k => (k, o.2)) ++ t) ((key, h, z) :: seen)
 
 /-- 옳은 실행은 p 를 f 쪽으로 (z 이면 맨 앞에 0 을 두고) 떠나지 않는다 -/
 def Nev (G : Tile .add g) (V : View2) (p : Ps) (f z : Bool) : Prop := ∀ n l i T, veval wrap64 g n (next g (G.k V p) f) 21 l i = some T → Sg T → (z = true → ∃ t, l = 0 :: t) → False
@@ -241,7 +213,6 @@ theorem clz_ok (hT : TabOk T N H) (hl : ∀ r, r < 20 → (nth [] T r).length = 
             rcases List.mem_cons.1 h' with rfl | h'
             · exact h3 _ (List.mem_cons_self ..)
             · exact h2 _ (List.mem_append_right _ h'), fun s1 h' => h3 _ (List.mem_cons_of_mem _ h')⟩
-
 
 /-! ### 큐가 값 하나로 줄 때까지 -/
 

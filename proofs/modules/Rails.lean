@@ -1,24 +1,10 @@
 import Rail
 import Table
-import Lean
 /-! # 줄의 모양을 모두 늘어놓기
   다섯 칸 가운데 몇 개가 놓인 줄은 순서, 홀짝, 넘을 때의 홀짝으로 12,660가지뿐이다(홀짝을 한꺼번에 뒤집은 것은 같은 것으로 본다).
   탐색은 줄마다 가능한 모양의 집합을 비트로 들고 다닌다. 모양 i 는 64 + i 번째 비트이다.
   표(`tT`, `tN`, `tH`)는 프로그램이 만들지만 믿지 않아도 된다. 빠진 비트가 없다는 것을 커널이 확인한다(`rails_ok`). -/
 namespace Aheui
-
-/-- av 에서 겹치지 않게 n 개까지 늘어놓는 모든 방법 -/
-def arrs : Nat → List Nat → List (List Nat)
-  | 0, _ => [[]]
-  | n+1, av => [] :: av.flatMap fun x => (arrs n (av.erase x)).map (x :: ·)
-def pars : Nat → List (List Bool)
-  | 0 => [[]]
-  | n+1 => (pars n).flatMap fun p => [false :: p, true :: p]
-/-- 첫 글자의 홀짝을 거짓으로 맞춘 모든 줄 -/
-def railsOf (a : List Nat) : List Rail := match a with
-  | [] => []
-  | _ :: t => (pars t.length).flatMap fun p => [⟨a.zip (false :: p), false, false⟩, ⟨a.zip (false :: p), false, true⟩, ⟨a.zip (false :: p), true, false⟩, ⟨a.zip (false :: p), true, true⟩]
-def rails : List Rail := (arrs 5 [0, 1, 2, 3, 4]).flatMap railsOf
 
 theorem arrs_mem : ∀ (n : Nat) (av m : List Nat), m.Nodup → (∀ x ∈ m, x ∈ av) → av.length ≤ n → m ∈ arrs n av := by
   intro n; induction n with
@@ -97,41 +83,6 @@ theorem rails_mem {J : Rail} (h : J.Ok) (h0 : J.l ≠ []) : ∃ J' ∈ rails, J'
       refine ⟨Rail.neg ⟨(x, true) :: t, lo, hi⟩, key _ ⟨by rw [neg_names]; exact h.nd, by rw [neg_names]; exact h.lt⟩ ⟨x, _, rfl⟩, neg_names _, fun s f y hy => neg_nxt _ s f y hy⟩
 
 /-! ### 표 -/
-
-/-- 줄에 놓인 칸 x 의 다음 칸들이 표에 있는가 -/
-def nxtOk (T : List Nat) (J : Rail) (i : Nat) (x : Nat) : Bool :=
-  [(false, false, 0), (false, true, 1), (true, false, 2), (true, true, 3)].all fun a => match J.nxt a.1 a.2.1 x with
-    | none => true
-    | some y => (T.getD (25 * a.2.2 + 5 * x + y) 0).testBit i
-def railOk (T N H : List Nat) (J : Rail) (i : Nat) : Bool :=
-  let ns := J.l.map Prod.fst
-  ns.all (fun x => nxtOk T J i x && (H.getD x 0).testBit i) && [0, 1, 2, 3, 4].all fun y => ns.contains y || (N.getD y 0).testBit i
-def allOk (T N H : List Nat) : List Rail → Nat → Bool
-  | [], _ => true
-  | J :: l, i => railOk T N H J i && allOk T N H l (i+1)
-
-open Lean Elab Term Meta in
-/-- 표를 만들어 수로 적어 넣는다 -/
-elab "rail_tab% " k:num : term => do
-  let rs := rails.toArray
-  let bits := fun (p : Rail → Bool) => Id.run do
-    let mut a : Nat := 0
-    let mut chunk : Nat := 0
-    let mut parts : Array Nat := #[]
-    for h : i in [0 : rs.size] do
-      if p rs[i] then chunk := chunk ||| (1 <<< (i % 512))
-      if i % 512 == 511 then parts := parts.push chunk; chunk := 0
-    parts := parts.push chunk
-    for c in parts.reverse do a := (a <<< 512) ||| c
-    return salt (a <<< 64)
-  let mut r : List Nat := []
-  if k.getNat == 0 then
-    for s in [false, true] do for f in [false, true] do for x in [0:5] do for y in [0:5] do
-      r := bits (fun J => J.nxt s f x == some y && (J.l.map Prod.fst).contains x) :: r
-  else if k.getNat == 1 then
-    for y in [0:5] do r := bits (fun J => !(J.l.map Prod.fst).contains y) :: r
-  else for y in [0:5] do r := bits (fun J => (J.l.map Prod.fst).contains y) :: r
-  return toExpr r.reverse
 
 end Aheui
 #print axioms Aheui.rails_mem

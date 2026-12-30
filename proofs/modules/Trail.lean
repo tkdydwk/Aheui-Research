@@ -1,4 +1,5 @@
 import Rail
+import CertFn
 import Feed
 /-! # 명령 순서를 따라가기
   `상` 을 지난 뒤의 실행을 배치 위의 길(`Wd.Path`)과 큐의 값(`runL`)으로 나누어 본다.
@@ -136,18 +137,6 @@ theorem Tile.loop (G : Tile .add g) (V) {p : Ps} (hp : p.c < 5) {n Q I T} (h : �
 
 /-! ### 0 을 보지 않는 동안의 길: 방향은 큐의 길이만으로 정해진다 -/
 
-/-- 명령 c 가 앞으로 가려면 있어야 하는 원소 수 -/
-def nC : Nat → Nat | 0 => 1 | 2 => 2 | 3 => 1 | _ => 0
-/-- 길이 n 에서 명령 c 를 마친 뒤의 길이 -/
-def lnC (c n : Nat) : Nat := if nC c ≤ n then (match c with | 0 => n - 1 | 1 => n + 1 | 2 => n - 1 | 3 => n + 1 | _ => n) else n
-def lnL : List Nat → Nat → Nat
-  | [], n => n
-  | c :: l, n => lnL l (lnC c n)
-/-- 방향을 붙인 명령열 -/
-def fl : List Nat → Nat → List (Nat × Bool)
-  | [], _ => []
-  | c :: l, n => (c, decide (nC c ≤ n)) :: fl l (lnC c n)
-
 theorem fl_app : ∀ {l l' n}, fl (l ++ l') n = fl l n ++ fl l' (lnL l n) := by
   intro l; induction l with | nil => intros; rfl | cons c l ih => intro l' n; simp only [List.cons_append, fl, lnL, ih]
 theorem lnL_app : ∀ {l l' n}, lnL (l ++ l') n = lnL l' (lnL l n) := by
@@ -174,15 +163,6 @@ def val (a : Nat) : Int := wrap64 a
 theorem val_zero {a : Nat} (h : a < 2^64) : val a = 0 ↔ a = 0 := by unfold val wrap64; omega
 theorem val_add (a b : Nat) : wrap64 (val b + val a) = val ((a + b) % 2^64) := by unfold val wrap64; omega
 theorem val_small {a : Nat} (h : a < 2^63) : val a = a := by unfold val wrap64; omega
-
-/-- `one` 을 자연수로. 정해 둔 글자 z 를 다 읽었으면 `none`. -/
-def oneN (c : Nat) (q z : List Nat) : Option (List Nat × List Nat × Bool) :=
-  match c with
-  | 0 => (match q with | [] => some ([], z, false) | a :: t => some (t, z, !(Nat.beq a 0)))
-  | 1 => (match z with | [] => none | c :: z => some (q ++ [c], z, true))
-  | 2 => (match q with | a :: b :: t => some (t ++ [(a + b) % 18446744073709551616], z, true) | _ => some (q, z, false))
-  | 3 => (match q with | [] => some ([], z, false) | a :: t => some (a :: a :: t, z, true))
-  | _ => some (q, z, true)
 
 def Bd (l : List Nat) : Prop := ∀ a ∈ l, a < 2^64
 def Ch (l : List Nat) : Prop := ∀ a ∈ l, a < 1000
@@ -234,13 +214,6 @@ theorem oneN_ok {c q z q' z' f} (h : oneN c q z = some (q', z', f)) (hq : Bd q) 
     | nil => cases h; exact ⟨rfl, hq, hz⟩
     | cons a t => cases h; exact ⟨rfl, fun x hx => hq x (by simpa using hx), hz⟩
   | n+4 => cases h; exact ⟨rfl, hq, hz⟩
-
-/-- 방향까지 맞는지 보며 자연수로 돌린다 -/
-def runN : List (Nat × Bool) → List Nat → List Nat → Option (List Nat × List Nat)
-  | [], q, z => some (q, z)
-  | (c, f) :: l, q, z => match oneN c q z with
-    | none => none
-    | some (q', z', f') => if f' = f then runN l q' z' else none
 
 theorem runN_ok : ∀ {l q z q' z'}, runN l q z = some (q', z') → Bd q → Ch z → ∀ R, runL l (q.map val) (txt z ++ R) = some (q'.map val, txt z' ++ R) ∧ Bd q' ∧ Ch z' := by
   intro l; induction l with

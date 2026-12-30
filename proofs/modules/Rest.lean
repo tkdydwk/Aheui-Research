@@ -23,19 +23,6 @@ theorem Lp.shift {G : Tile .add g} {V p0 p u' v'} (h : Lp G V p0 p u' v') : Lp G
     · obtain ⟨s1, s2⟩ := fl_shift e2 e1
       exact .inr ⟨by omega, by rw [s1]; exact e2⟩
 
-inductive Crx where
-  | grow (a j m : Nat)
-  | odd (a j : Nat)
-
-/-- 증명서 확인. L 은 입력들의 목록, c 는 앞에 정해진 글자. -/
-noncomputable def Crx.chk (L : List (List Nat)) (c u v : List Nat) : Crx → Bool
-  | .grow a j m =>
-    let x := L.getD a []
-    Nat.blt a L.length && rnH (u ++ v) [] (c ++ x) && (match rn (u ++ Rp j v) [] (c ++ x) with
-      | some (q, z) => (rn v q z).isSome && loc v q m
-      | none => false)
-  | .odd a j => (Crt.odd a j).chk L c (u ++ v) v
-
 theorem lopL_str : ∀ {l F}, lopL (str l) F = lopL l F := by
   intro l; induction l with
   | nil => intro F; rfl
@@ -95,11 +82,6 @@ theorem crx_false {G : Tile .add g} {V p0 p u' v'} (hp : Lp G V p0 p u' v') {F :
         refine loc_ok (c1.lt hp.h0) (fun e => ?_) c2 (runL_sq w2.1) (m := m) ?_ t2
         · have := congrArg List.length e; rw [fl_len] at this; exact hp.ne (List.length_eq_zero_iff.1 this)
         · rw [fl_fst]; unfold loc at g2 ⊢; rwa [lopL_str] at g2
-
-/-- 표의 한 줄: u, u ++ v, 증명서 -/
-abbrev Row2 := Nat × Nat × Crx
-noncomputable def Row2.ok (L : List (List Nat)) (c : List Nat) (r : Row2) : Bool :=
-  let u := dcd r.1; r.2.2.chk L c u ((dcd r.2.1).drop u.length)
 
 end Aheui
 #print axioms Aheui.crx_false

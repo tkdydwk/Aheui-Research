@@ -6,7 +6,7 @@ out = sys.argv[1]
 def w(n, s):
     p = os.path.join(out, n + '.lean')
     if not os.path.exists(p) or open(p, encoding='utf8').read() != s: open(p, 'w', encoding='utf8').write(s)
-w('RailTab', '''import Rails
+w('RailTab', '''import RailFn
 namespace Aheui
 def tT : List Nat := rail_tab% 0
 def tN : List Nat := rail_tab% 1

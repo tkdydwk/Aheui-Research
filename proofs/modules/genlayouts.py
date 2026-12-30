@@ -16,7 +16,7 @@ for i, p in sorted(enumerate(ps), key=lambda x: -int(x[1][2])):
     else: bins.append([[i], n])
 where = {}
 for k, (ids, _) in enumerate(bins):
-    s = 'import Round\nimport WrapTab\nnamespace Aheui\n'
+    s = 'import WrapTab\nnamespace Aheui\n'
     for i in sorted(ids):
         where[i] = k; p = ps[i]
         s += f'set_option maxRecDepth 100000 in\ntheorem lay{i} : strt tRow tN tH tbW {B[int(p[0])]} {p[1]} [{", ".join(p[3:])}] = true := by decide +kernel\n'

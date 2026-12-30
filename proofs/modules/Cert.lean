@@ -9,23 +9,6 @@ variable {g : List (List Char)}
 
 /-! ### 방향을 스스로 정하며 돌리기 -/
 
-/-- 명령 하나. `ㅊ` 이 0 을 보거나 읽을 글자가 없으면 `none`. -/
-def stp (c : Nat) (q z : List Nat) : Option (List Nat × List Nat) :=
-  match c with
-  | 0 => (match q with | [] => some ([], z) | a :: t => bif Nat.beq a 0 then none else some (t, z))
-  | 1 => (match z with | [] => none | c :: z => some (q ++ [c], z))
-  | 2 => (match q with | a :: b :: t => some (t ++ [(a + b) % 18446744073709551616], z) | _ => some (q, z))
-  | 3 => (match q with | [] => some ([], z) | a :: t => some (a :: a :: t, z))
-  | _ => some (q, z)
-def rn : List Nat → List Nat → List Nat → Option (List Nat × List Nat)
-  | [], q, z => some (q, z)
-  | c :: l, q, z => match stp c q z with | none => none | some (q', z') => rn l q' z'
-/-- 맨 앞이 `-` 나 `1` 이 아니다 -/
-def okH : List Nat → Bool | [] => false | a :: _ => !(Nat.beq a 45) && !(Nat.beq a 49)
-def rnH : List Nat → List Nat → List Nat → Bool
-  | [], _, _ => true
-  | c :: l, q, z => match stp c q z with | none => false | some (q', z') => okH q' && rnH l q' z'
-
 theorem stp_one {c q z q' z'} (h : stp c q z = some (q', z')) : oneN c q z = some (q', z', decide (nC c ≤ q.length)) ∧ q'.length = lnC c q.length := by
   match c with
   | 0 =>
@@ -115,50 +98,6 @@ theorem rnH_fine (R : List Char) : ∀ {l q z}, rnH (str l) q z = true → Bd q 
         rw [← e2]; exact ih h.2 e4 e5 (.inl hd)
 
 /-! ### 증명서 -/
-
-inductive Crt where
-  | lose (a b : Nat) (m k : Nat)
-  | dbl (a b : Nat) (j h M r : Nat)
-  | odd (a : Nat) (j : Nat)
-
-/-- 2^M 배가 같고 2^(M-1) 배가 0 이 아니다 -/
-def mtN (M x y : Nat) : Bool := Nat.beq (2^M * x % 18446744073709551616) (2^M * y % 18446744073709551616) &&
-  (Nat.beq M 0 || (!(Nat.beq (2^(M-1) * x % 18446744073709551616) 0) && !(Nat.beq (2^(M-1) * y % 18446744073709551616) 0)))
-/-- 앞의 것은 M+1, 끝의 r 개는 M -/
-def mtL (M : Nat) : Nat → List Nat → List Nat → Bool
-  | _, [], [] => true
-  | n, x :: l, y :: l' => mtN (bif Nat.ble 1 n then M+1 else M) x y && mtL M (n-1) l l'
-  | _, _, _ => false
-
-/-- 32로 나눈 나머지로 돌린다. `ㅊ` 이 0 을 보면 `none`. -/
-def st32 (c : Nat) (q : List Nat) : Option (List Nat) :=
-  match c with
-  | 0 => (match q with | [] => some [] | a :: t => bif Nat.beq a 0 then none else some t)
-  | 1 => none
-  | 2 => (match q with | a :: b :: t => some (t ++ [(a + b) % 32]) | _ => some q)
-  | 3 => (match q with | [] => some [] | a :: t => some (a :: a :: t))
-  | _ => some q
-def rn32 : List Nat → List Nat → Option (List Nat)
-  | [], q => some q
-  | c :: l, q => match st32 c q with | none => none | some q' => rn32 l q'
-
-/-- 증명서 확인. L 은 입력들의 목록, c 는 앞에 정해진 글자. -/
-def Crt.chk (L : List (List Nat)) (c u v : List Nat) : Crt → Bool
-  | .lose a b m k =>
-    let x := L.getD a []; let y := L.getD b []; let w := (u ++ Rp m v).take k
-    Nat.blt a L.length && Nat.blt b L.length && rnH (u ++ v) [] (c ++ x) && (match rn w [] (c ++ x), rn w [] (c ++ y) with | some s, some t => !(x == y) && s == t | _, _ => false)
-  | .dbl a b j h M r =>
-    let x := L.getD a []; let y := L.getD b []; let w := u ++ Rp j v
-    Nat.blt a L.length && Nat.blt b L.length && rnH (u ++ v) [] (c ++ x) && Nat.ble M 60 && Nat.ble 1 h && (hsL v h == some h) && !(x == y) &&
-    (match rn w [] (c ++ x), rn w [] (c ++ y) with
-      | some (q, z), some (q', z') => z == z' && (z.all fun a => !(Nat.beq (a % 32) 0)) && Nat.ble (h + r) q.length && q.take h == List.replicate h (q.getD 0 0) && q'.take h == List.replicate h (q'.getD 0 0) && mtL M (q.length - r) q q' &&
-          (fl v q.length).all fun x => x.2
-      | _, _ => false)
-  | .odd a j =>
-    let x := L.getD a []
-    Nat.blt a L.length && rnH (u ++ v) [] (c ++ x) && Nat.ble 1 j && (match rn u [] (c ++ x) with
-      | some (q, _) => Nat.beq (lnL v q.length) q.length && (rn32 (Rp j v) (q.map (· % 32)) == some (q.map (· % 32)))
-      | none => false)
 
 /-- 목록 L 의 입력은 모두 F 에 있다 -/
 structure Lib (F : Fz) (L : List (List Nat)) : Prop where

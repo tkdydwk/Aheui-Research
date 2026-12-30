@@ -6,23 +6,6 @@ import Words
 namespace Aheui
 noncomputable section
 
-inductive Tz where
-  | n
-  | c (u w k : Nat) (q z : List Nat) (a b : Tz)
-def Tz.look (t : Tz) (u w : Nat) (f : List Nat → List Nat → Bool) : Bool :=
-  Tz.rec (motive := fun _ => Bool) true (fun u' w' _ q z _ _ a b => bif' (Nat.beq w w') (bif' (Nat.beq u u') (f q z) (bif' (Nat.ble u u') a b)) (bif' (Nat.ble w w') a b)) t
-def Tz.list : Tz → List (Nat × Nat × Nat × List Nat × List Nat)
-  | .n => []
-  | .c u w k q z a b => a.list ++ (u, w, k, q, z) :: b.list
-
-/-- 지나온 자리들의 길: 떠난 자리와 방향에서 다음 자리로 -/
-def etab (past : List Ent) (nxt : Nat) : List (Nat × Nat) :=
-  List.rec (motive := fun _ => Nat → List (Nat × Nat)) (fun _ => []) (fun e _ ih nxt => Ent.rec (fun key _ uf _ _ _ => (ekey key (Bool.rec true false uf), nxt) :: ih key) e) past nxt
-def pst (T : List (List Nat)) (N : List Nat) (XT : List (List Nat)) (past : List Ent) (key : Nat) (XA XB : List Nat) (Z m F : Nat) (a : Bool) (q z : List Nat) : Bool :=
-  svK N XA XB Z m a fun XA XB => srch T N XT 13 XA XB F (etab past key) key false [(q, z)]
-def tbP (T : List (List Nat)) (N : List Nat) (XT : List (List Nat)) (t : Tr) (t1 t0 : Tz) : TB := fun past key XA XB Z m F a h' h =>
-  bif' (t.has h' h) (bif' (t1.look h' h (pst T N XT past key XA XB Z m F a)) (t0.look h' h (pst T N XT past key XA XB Z m F a)) false) false
-
 /-- 되풀이가 표에 있고, 0 이 나오는 되풀이이면 그 뒤의 탐색이 참이다 -/
 def QP (T : List (List Nat)) (N H : List Nat) (XT : List (List Nat)) (t : Tr) (ts : List Tz) (W : Wd) (p0 : Ps) (u v : List Nat) (p : Ps) : Prop :=
   (cde u, cde (u ++ v)) ∈ t.list ∧ ∀ t1 ∈ ts, (∃ k q z, (cde u, cde (u ++ v), k, q, z) ∈ t1.list ∧ ∃ past XA XB F, Bk W p0 past (u ++ v) p ∧ Sv T N H W XA XB F ∧ srch T N XT 13 XA XB F (etab past (ky p)) (ky p) false [(q, z)] = true) ∨
@@ -50,23 +33,6 @@ theorem Tz.look_ok {u w f} : ∀ {t : Tz}, t.look u w f = true → (∃ k q z, (
       cases e2 : Nat.beq u u' with
       | false => rw [e2] at h; exact go _ h
       | true => rw [e2] at h; rw [Nat.eq_of_beq_eq_true e1, Nat.eq_of_beq_eq_true e2]; exact .inl ⟨k, q, z, List.mem_append_right _ (List.mem_cons_self ..), h⟩
-
-section
-open Lean Elab Term Meta
-/-- 정렬된 `u w k q z` 목록에서 나무를 만든다. q 와 z 는 쉼표로 잇는다(비었으면 `-`). -/
-partial def mkTz (a : Array (Nat × Nat × Nat × List Nat × List Nat)) (i j : Nat) : Expr :=
-  if i ≥ j then Lean.mkConst ``Tz.n else
-    let m := (i + j) / 2
-    let r := a[m]!
-    let ls (l : List Nat) : Expr := l.foldr (fun x e => mkApp3 (Lean.mkConst ``List.cons [levelZero]) (Lean.mkConst ``Nat) (mkRawNatLit x) e) (mkApp (Lean.mkConst ``List.nil [levelZero]) (Lean.mkConst ``Nat))
-    mkAppN (Lean.mkConst ``Tz.c) #[mkRawNatLit r.1, mkRawNatLit r.2.1, mkRawNatLit r.2.2.1, ls r.2.2.2.1, ls r.2.2.2.2, mkTz a i m, mkTz a (m+1) j]
-elab "tz_tab% " s:str : term => do
-  let ls (x : String) : List Nat := (x.splitOn ",").filterMap String.toNat?
-  let rows := (s.getString.splitOn ";").filterMap fun ln => match ln.splitOn " " with
-    | [u, w, k, q, z] => some (u.toNat!, w.toNat!, k.toNat!, ls q, ls z)
-    | _ => none
-  return mkTz rows.toArray 0 rows.length
-end
 
 theorem tbP_ok {T : List (List Nat)} {N H : List Nat} {XT t t1 t0 W p0} (hT : TabOk T N H) (hN : N.length = 5) : TbOk T N H W (tbP T N XT t t1 t0) (QP T N H XT t [t1, t0] W p0) p0 := by
   intro len rd h past XA XB Z m F a p o cs u v hn e h
@@ -109,11 +75,6 @@ theorem etab_ok {G : Tile .add g} {V p0} (hp : p0.c < 5) {past cs p} (h : Bk (G.
     · cases h2 with
       | cons a b => cases b; exact ⟨p, f, _, hpc, by cases f <;> rfl, a⟩
     · exact ih h1 x hx
-
-/-- 표의 한 줄이 옳다: 앞부분 u 뒤에 순환을 k 번 돌면 큐가 q 이고 c 가운데 z 가 남는다. x 는 길에 ㅎ 과 맣 이 없음을 아는 데 쓰는 입력이다. -/
-def zok (c x : List Nat) (r : Nat × Nat × Nat × List Nat × List Nat) : Bool :=
-  let u := dcd r.1; let v := (dcd r.2.1).drop u.length
-  rnH (u ++ v) [] (c ++ x) && (rn (u ++ Rp r.2.2.1 v) [] c == some (r.2.2.2.1, r.2.2.2.2)) && Nat.ble (r.2.2.2.2.length + 1) c.length && (c.drop (c.length - r.2.2.2.2.length) == r.2.2.2.2)
 
 /-- 읽지 않은 글자는 상관없다 -/
 theorem rn_cut : ∀ {l q z q' z'}, rn l q z = some (q', z') → ∃ w, z = w ++ z' ∧ rn l q w = some (q', []) := by
