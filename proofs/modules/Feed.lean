@@ -65,32 +65,59 @@ theorem feed_nil : Jt [] [57, 10] false [] (fill 3) := by
 
 theorem inp901b {xs : List Int} (h : xs.length = 901) : inputText xs = '9' :: '0' :: '1' :: '\n' :: text xs := inp901 h
 
+theorem show_c : ∀ f n, ∀ c ∈ showNatAux f n, c.toNat % 32 ≠ 0 ∧ c.toNat < 1000 := by
+  have hd : ∀ k, (digit k).toNat % 32 ≠ 0 ∧ (digit k).toNat < 1000 := by intro k; unfold digit; split <;> decide
+  intro f; induction f with
+  | zero => intro n c h; simp [showNatAux] at h; subst h; exact hd _
+  | succ f ih =>
+    intro n c h; simp only [showNatAux] at h; split at h
+    · simp at h; subst h; exact hd _
+    · rcases List.mem_append.1 h with h | h
+      · exact ih _ c h
+      · simp at h; subst h; exact hd _
+
+/-- 수 901개짜리 입력으로도 이어 갈 수 있다: 글자 c2 다음에는 새 줄이고, 앞의 수들 A2 는 작거나 두 자리이다. -/
+def Fm9 (p : List Char) : Prop := ∃ (c2 : List Nat) (A2 : List Int), c2 ∈ [[10], [49, 10], [48, 49, 10], [57, 48, 49, 10]] ∧ A2.Nodup ∧ (∀ v ∈ A2, -1000 < v ∧ (v < -700 ∨ (-99 ≤ v ∧ v ≤ 99))) ∧ A2.length ≤ 132 ∧
+  ∀ ys, A2.length + ys.length = 901 → p ++ (txt c2 ++ text ys) = inputText (A2 ++ ys)
+
 /-- **어디까지 읽었든 이어 붙일 수 있다.** -/
-theorem feed_of {a} (ha : a < 6^444) (hR : ∀ v ∈ ba a, Rv v = false) {p y} (hy : y ≠ []) (h : p ++ y = hd9 ++ text (bl 444 0 a)) : ∃ c neg A C, Jt p c neg A C := by
+theorem feed_of {a} (ha : a < 6^444) (hR : ∀ v ∈ ba a, Rv v = false) {p w0} (h : p ++ (w0 ++ text (bl 378 66 (a / 6^66))) = hd9 ++ text (bl 444 0 a)) : ∃ c neg A C, Jt p c neg A C ∧ (c = [] ∨ Fm9 p) := by
+  have l378 : (bl 378 66 (a / 6^66)).length = 756 := by rw [bl_len]
+  obtain ⟨y, hyy⟩ : ∃ y, y = w0 ++ text (bl 378 66 (a / 6^66)) := ⟨_, rfl⟩
+  have hy : y ≠ [] := by
+    rw [hyy]; intro e
+    have e := (List.append_eq_nil_iff.1 e).2
+    cases hb : bl 378 66 (a / 6^66) with
+    | nil => rw [hb] at l378; cases l378
+    | cons v t => rw [hb, text_cons'] at e; simp at e
+  rw [← hyy] at h
+  have fam0 : ∀ (p : List Char) (c2 : List Nat), c2 ∈ [[10], [49, 10], [48, 49, 10], [57, 48, 49, 10]] → p ++ txt c2 = hd9 → Fm9 p := fun p c2 h1 h2 =>
+    ⟨c2, [], h1, List.nodup_nil, fun _ h => (nomatch h), by decide, fun ys hl => by rw [List.nil_append, inp901b (by simpa using hl), ← List.append_assoc, h2]; rfl⟩
   have nd : (ba a).Nodup := (bl_pw 450 0 a (by omega)).imp (fun h => by omega)
   have hba := ba_app2 ha
   have l6 : (bl 6 444 0).length = 12 := by rw [bl_len]
   have l444 : (bl 444 0 a).length = 888 := by rw [bl_len]
   have val : ∀ v ∈ ba a, -1000 < v ∧ v < 1000 ∧ Rv v = false := fun v hv => ⟨(ba_mem hv).1, (ba_mem hv).2.1, hR v hv⟩
   rcases p with _ | ⟨c1, _ | ⟨c2, _ | ⟨c3, _ | ⟨c4, q⟩⟩⟩⟩
-  · exact ⟨_, _, _, _, feed_nil⟩
+  · exact ⟨_, _, _, _, feed_nil, .inr (fam0 [] [57, 48, 49, 10] (by simp) (by decide))⟩
   · obtain ⟨h1, h2, h3⟩ := fill_ok2 3 (by decide)
     cases h
-    exact ⟨_, _, _, _, feed_head (N := 9) (C := fill 3) (by rw [h3]) (by decide) (by decide) h1 h2⟩
+    exact ⟨_, _, _, _, feed_head (N := 9) (C := fill 3) (by rw [h3]) (by decide) (by decide) h1 h2, .inr (fam0 ['9'] [48, 49, 10] (by simp) (by decide))⟩
   · obtain ⟨h1, h2, h3⟩ := fill_ok2 84 (by decide)
     cases h
-    exact ⟨_, _, _, _, feed_head (N := 90) (C := fill 84) (by rw [h3]) (by decide) (by decide) h1 h2⟩
+    exact ⟨_, _, _, _, feed_head (N := 90) (C := fill 84) (by rw [h3]) (by decide) (by decide) h1 h2, .inr (fam0 ['9', '0'] [49, 10] (by simp) (by decide))⟩
   · have e : c1 = '9' ∧ c2 = '0' ∧ c3 = '1' := by
       have : c1 :: c2 :: c3 :: y = '9' :: '0' :: '1' :: '\n' :: text (bl 444 0 a) := h
       simp only [List.cons.injEq] at this; exact ⟨this.1, this.2.1, this.2.2.1⟩
     obtain ⟨rfl, rfl, rfl⟩ := e
     exact ⟨_, _, _, _, feed_head (N := 901) (C := (ba a).drop 5) (by rw [List.length_drop, bl_len]) (by decide) (by decide)
-      (nd.sublist (List.drop_sublist _ _)) (fun v hv => val v (List.mem_of_mem_drop hv))⟩
+      (nd.sublist (List.drop_sublist _ _)) (fun v hv => val v (List.mem_of_mem_drop hv)), .inr (fam0 ['9', '0', '1'] [10] (by simp) (by decide))⟩
   · have e : c1 = '9' ∧ c2 = '0' ∧ c3 = '1' ∧ c4 = '\n' ∧ q ++ y = text (bl 444 0 a) := by
       have : c1 :: c2 :: c3 :: c4 :: (q ++ y) = '9' :: '0' :: '1' :: '\n' :: text (bl 444 0 a) := h
       simp only [List.cons.injEq] at this; exact this
     obtain ⟨rfl, rfl, rfl, rfl, h5⟩ := e
     obtain ⟨L1, v, L2, u, w, e1, rfl, e3⟩ := text_cut _ _ _ hy h5
+    have h50 := h5
     have hba2 : ba a = L1 ++ v :: (L2 ++ bl 6 444 0) := by rw [hba, e1]; simp
     have lens : L1.length + L2.length = 887 := by have := congrArg List.length e1; rw [l444] at this; simp at this; omega
     have hv : D2 v := (ba_mem (a := a) (by rw [hba2]; simp)).2.2
@@ -100,13 +127,13 @@ theorem feed_of {a} (ha : a < 6^444) (hR : ∀ v ∈ ba a, Rv v = false) {p y} (
     · -- 줄이 끝난 곳
       have sub : (L1 ++ (v :: (L2 ++ bl 6 444 0)).drop 5).Sublist (L1 ++ v :: (L2 ++ bl 6 444 0)) := (List.Sublist.refl _).append (List.drop_sublist _ _)
       have ld : ((v :: (L2 ++ bl 6 444 0)).drop 5).length + L1.length = 895 := by rw [List.length_drop, List.length_cons, List.length_append, l6]; omega
-      refine ⟨[], false, L1, (v :: (L2 ++ bl 6 444 0)).drop 5, by simp, nd.sublist sub, fun t ht => val t (sub.subset ht), by omega, fun n t _ ht => ?_⟩
+      refine ⟨[], false, L1, (v :: (L2 ++ bl 6 444 0)).drop 5, ⟨by simp, nd.sublist sub, fun t ht => val t (sub.subset ht), by omega, fun n t _ ht => ?_⟩, .inl rfl⟩
       rw [inp901b (by simp only [List.length_append]; simp [sgn, ht]; simp at ld; omega), text_app (L1 ++ _), text_app L1, List.nil_append, txt_cod]
       simp [sgn]
     · -- `-` 만 읽은 곳
       have sub : (L1 ++ (L2 ++ bl 6 444 0).drop 4).Sublist (L1 ++ v :: (L2 ++ bl 6 444 0)) := (List.Sublist.refl _).append ((List.drop_sublist _ _).cons _)
       have ld : ((L2 ++ bl 6 444 0).drop 4).length + L1.length = 895 := by rw [List.length_drop, List.length_append, l6]; omega
-      refine ⟨[], true, L1, (L2 ++ bl 6 444 0).drop 4, by simp, nd.sublist sub, fun t ht => val t (sub.subset ht), by omega, fun n t hn ht => ?_⟩
+      refine ⟨[], true, L1, (L2 ++ bl 6 444 0).drop 4, ⟨by simp, nd.sublist sub, fun t ht => val t (sub.subset ht), by omega, fun n t hn ht => ?_⟩, .inl rfl⟩
       rw [inp901b (by simp only [List.length_append]; simp [sgn, ht]; simp at ld; omega), text_app (L1 ++ _), text_app L1, List.nil_append, txt_cod]
       show _ = '9' :: '0' :: '1' :: '\n' :: (text L1 ++ text (-n :: t) ++ _)
       rw [text_cons' (-n), text_cons' n, neg_show hn]; simp
@@ -115,7 +142,71 @@ theorem feed_of {a} (ha : a < 6^444) (hR : ∀ v ∈ ba a, Rv v = false) {p y} (
       have sub2 : (L1 ++ (L2 ++ bl 6 444 0).drop 5).Sublist (L1 ++ v :: (L2 ++ bl 6 444 0).drop 5) := (List.Sublist.refl _).append (List.sublist_cons_self _ _)
       have ld : ((L2 ++ bl 6 444 0).drop 5).length + L1.length = 894 := by rw [List.length_drop, List.length_append, l6]; omega
       have nd1 := nd.sublist sub
-      refine ⟨[10], false, L1 ++ [v'], (L2 ++ bl 6 444 0).drop 5, by simp, ?_, fun t ht => ?_, by simp at ld ⊢; omega, fun n t _ ht => ?_⟩
+      -- 여기까지의 수는 모두 처음 66묶음 안에 있다
+      have hneg : L1.length < 132 ∧ ∀ t ∈ L1 ++ [v], -1000 < t ∧ t < -700 := by
+        have eL : bl 444 0 a = bl 66 0 a ++ bl 378 66 (a / 6^66) := bl_app 66 378 0 a
+        have l66 : (bl 66 0 a).length = 132 := by rw [bl_len]
+        have hu : showInt v' ≠ [] := by
+          have aux : ∀ f n, showNatAux f n ≠ [] := fun f n => by
+            cases f with
+            | zero => simp [showNatAux]
+            | succ f => simp only [showNatAux]; split <;> simp
+          cases v' with
+          | ofNat n => exact aux _ n
+          | negSucc n => simp [showInt]
+        have hy2 : y = w ++ '\n' :: text L2 := by
+          have : (text L1 ++ showInt v') ++ y = (text L1 ++ showInt v') ++ (w ++ '\n' :: text L2) := by
+            rw [h50, e1, text_app, text_cons', e3]; simp
+          exact List.append_cancel_left this
+        have hlt : L1.length < 132 := by
+          apply Nat.lt_of_not_le; intro hge
+          have : ∃ M, L1 = bl 66 0 a ++ M ∧ bl 378 66 (a / 6^66) = M ++ v :: L2 := by
+            have hh := eL.symm.trans e1
+            have h1 : (bl 66 0 a ++ bl 378 66 (a / 6^66)).take 132 = bl 66 0 a := by rw [List.take_append_of_le_length (by omega), List.take_of_length_le (by omega)]
+            have h2 : (L1 ++ v :: L2).take 132 = L1.take 132 := by rw [List.take_append_of_le_length hge]
+            have h3 : L1.take 132 = bl 66 0 a := by rw [← h2, ← hh, h1]
+            refine ⟨L1.drop 132, by rw [← h3, List.take_append_drop], ?_⟩
+            have h4 : (bl 66 0 a ++ bl 378 66 (a / 6^66)).drop 132 = bl 378 66 (a / 6^66) := List.drop_left' l66
+            rw [← h4, hh, List.drop_append_of_le_length hge]
+          obtain ⟨M, _, hM⟩ := this
+          have h1 := congrArg List.length (hyy.symm.trans hy2)
+          rw [hM, text_app, text_cons', e3] at h1
+          have := List.length_pos_iff.2 hu
+          simp only [List.length_append, List.length_cons] at h1; omega
+        refine ⟨hlt, fun t ht => ?_⟩
+        have hmem : t ∈ bl 66 0 a := by
+          have hh := e1.symm.trans eL
+          have h1 : (L1 ++ v :: L2).take (L1.length + 1) = L1 ++ [v] := by
+            rw [List.take_append]; simp [List.take_of_length_le]
+          have h2 : t ∈ (bl 66 0 a ++ bl 378 66 (a / 6^66)).take (L1.length + 1) := by rw [← hh, h1]; exact ht
+          rw [List.take_append_of_le_length (by omega)] at h2
+          exact List.mem_of_mem_take h2
+        have hpw := bl_pw 444 0 a (by omega)
+        rw [eL] at hpw
+        have hx0 : bs 66 + (pq (a / 6^66 % 6)).1 ∈ bl 378 66 (a / 6^66) := List.mem_cons_self ..
+        have h1 := (List.pairwise_append.1 hpw).2.2 t hmem _ hx0
+        have h2 := pq_r (a / 6^66 % 6)
+        generalize pq (a / 6^66 % 6) = pp at h1 h2
+        have h3 := (bl_mem 66 0 a (by omega) t hmem).1
+        unfold bs at h1 h3; simp at h1 h3; omega
+      have famv : Fm9 (hd9 ++ (text L1 ++ showInt v')) := by
+        refine ⟨[10], L1 ++ [v'], by simp, ?_, fun t ht => ?_, by simp; omega, fun ys hl => ?_⟩
+        · have nd0 : (L1 ++ [v]).Nodup := nd.sublist ((List.Sublist.refl _).append (List.singleton_sublist.2 (List.mem_cons_self ..)))
+          rcases hv' with rfl | hv'
+          · exact nd0
+          · rw [List.nodup_append] at nd0 ⊢
+            refine ⟨nd0.1, by simp, fun s hs t ht e => ?_⟩
+            rw [List.mem_singleton.1 ht] at e; subst e
+            have := (hneg.2 s (List.mem_append_left _ hs)).2; omega
+        · rcases List.mem_append.1 ht with h | h
+          · have := hneg.2 t (List.mem_append_left _ h); exact ⟨this.1, .inl this.2⟩
+          · rw [List.mem_singleton.1 h]
+            rcases hv' with rfl | hv'
+            · have := hneg.2 v' (List.mem_append_right _ (List.mem_singleton.2 rfl)); exact ⟨this.1, .inl this.2⟩
+            · exact ⟨by omega, .inr hv'⟩
+        · rw [inp901b (by simp at hl ⊢; omega), text_app (L1 ++ [v']), text_app L1]
+          simp [hd9, text, txt]
+      refine ⟨[10], false, L1 ++ [v'], (L2 ++ bl 6 444 0).drop 5, ⟨by simp, ?_, fun t ht => ?_, by simp at ld ⊢; omega, fun n t _ ht => ?_⟩, .inr famv⟩
       · rcases hv' with rfl | hv'
         · simpa using nd1
         · have nd2 := nd1.sublist sub2
@@ -223,16 +314,6 @@ theorem cod_inj {ns ms : List Int} (h1 : ∀ v ∈ ns, -1000 ≤ v ∧ v ≤ 100
   rw [txt_cod, txt_cod] at this
   exact text_all _ _ h1 h2 this
 
-theorem show_c : ∀ f n, ∀ c ∈ showNatAux f n, c.toNat % 32 ≠ 0 ∧ c.toNat < 1000 := by
-  have hd : ∀ k, (digit k).toNat % 32 ≠ 0 ∧ (digit k).toNat < 1000 := by intro k; unfold digit; split <;> decide
-  intro f; induction f with
-  | zero => intro n c h; simp [showNatAux] at h; subst h; exact hd _
-  | succ f ih =>
-    intro n c h; simp only [showNatAux] at h; split at h
-    · simp at h; subst h; exact hd _
-    · rcases List.mem_append.1 h with h | h
-      · exact ih _ c h
-      · simp at h; subst h; exact hd _
 theorem okc_text (xs : List Int) : Okc (text xs) := by
   intro c h
   obtain ⟨y, _, h⟩ := List.mem_flatMap.1 h

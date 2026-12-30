@@ -67,3 +67,49 @@ pr = sorted({(cde(u + v), cde(u)) for r in (1, 0) for l in open(os.path.join(her
 s = s.replace('PRS', '[' + ', '.join(f'({b}, {a})' for a, b in pr) + ']')
 print(len(pr), 'pairs')
 w('WrapTab', s)
+# 0 이 나오지 않고 읽지도 않는 되풀이: 자라거나(grow) 세 배씩 커진다(odd)
+inp = [[ord(c) for n in l.split() for c in n + '\n'] for l in open(os.path.join(here, 'words', 'inputs.txt'))]
+def loc(v, q, m):
+    F = q[:m]
+    if len(F) < m: return False
+    for c in v:
+        if c == 'R': continue
+        if c == 'A':
+            if len(F) < 2: return False
+            F = F[2:]
+        elif not F: return False
+        else: F = F[1:] if c == 'B' else F[:1] + F
+    return F[:m] == q[:m]
+def rest(r, c):
+    done = {(a, b) for b, a, *_ in tab(r, c)}
+    rows = []
+    for l in open(os.path.join(here, 'words', f'un_{r}.txt')):
+        if '|' not in l: continue
+        u, v = l.strip().split('|'); key = (cde(u), cde(u + v))
+        if 'R' in v or key in done: continue
+        cr = None
+        for j in range(4):
+            s = run(u + v * j, [], c + inp[0])
+            if s and run(v, *s):
+                for m in (1, 2, 3):
+                    if cr is None and loc(v, s[0], m): cr = f'.grow 0 {j} {m}'
+        if cr is None:
+            s = run(u + v, [], c + inp[0]); q = [x % 32 for x in s[0]]; t = q
+            for j in range(1, 33):
+                for ch in v:
+                    if ch == 'B':
+                        if t[0] == 0: t = None; break
+                        t = t[1:]
+                    elif ch == 'A': t = t[2:] + [(t[0] + t[1]) % 32] if len(t) > 1 else t
+                    elif ch == 'D': t = t[:1] + t
+                if t is None or len(t) > 40: break
+                if t == q: cr = f'.odd 0 {j}'; break
+        assert cr, (r, u, v)
+        rows.append((key[1], key[0], cr))
+    return sorted(rows)
+s = 'import WrapTab\nimport Rest\nnamespace Aheui\nnoncomputable section\n'
+for r, c in ((1, [10]), (0, [57, 10])):
+    t = rest(r, c); print(r, len(t), 'rest')
+    s += f'def rst{r} : List Row2 := [' + ', '.join(f'({u}, {w_}, {cr})' for w_, u, cr in t) + ']\n'
+    s += f'set_option maxRecDepth 100000 in\ntheorem rst{r}_ok : rst{r}.all (Row2.ok inps {c}) = true := by decide +kernel\n'
+w('RestTab', s + 'end\nend Aheui\n')
