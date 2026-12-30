@@ -1,0 +1,63 @@
+#!/usr/bin/env python3
+"""0 이 나오는 되풀이의 표를 만든다. 쓰는 법: genwrap.py 폴더
+`words/un_1.txt`, `un_0.txt` 는 증명서를 찾지 못한 되풀이의 목록이다. 순환이 글자를 읽지 않고 언젠가 0 을 보는 것만 `WrapTab.lean` 에 적는다."""
+import sys, os
+here = os.path.dirname(os.path.abspath(__file__)); out = sys.argv[1]
+def w(n, s):
+    p = os.path.join(out, n + '.lean')
+    if not os.path.exists(p) or open(p, encoding='utf8').read() != s: open(p, 'w', encoding='utf8').write(s)
+C = {'B': 1, 'R': 2, 'A': 3, 'D': 4}; M = 1 << 64
+def cde(s):
+    h = 0
+    for c in s: h = 8 * h + C[c]
+    return h
+def step(c, q, z):
+    if c == 'B': return (None if q and q[0] == 0 else (q[1:], z))
+    if c == 'R': return (None if not z else (q + z[:1], z[1:]))
+    if c == 'A': return ((q[2:] + [(q[0] + q[1]) % M], z) if len(q) > 1 else (q, z))
+    return (q[:1] + q, z)
+def run(s, q, z):
+    for c in s:
+        r = step(c, q, z)
+        if r is None: return None
+        q, z = r
+    return q, z
+def tab(r, c):
+    rows = []
+    for l in open(os.path.join(here, 'words', f'un_{r}.txt')):
+        if '|' not in l: continue
+        u, v = l.strip().split('|')
+        if 'R' in v: continue
+        s = run(u, [], c)
+        if s is None: continue
+        for k in range(400):
+            t = run(v, *s)
+            if t is None: break
+            if len(t[0]) > 200: k = -1; break
+            s = t
+        else: k = -1
+        if k < 0: continue
+        rows.append((cde(u + v), cde(u), k, ','.join(map(str, s[0])) or '-', ','.join(map(str, s[1])) or '-'))
+    return sorted(rows)
+s = 'import Wrap\nimport InpTab\nimport RowTab\nimport TreeTab\nnamespace Aheui\nnoncomputable section\n'
+for r, c in ((1, [10]), (0, [57, 10])):
+    t = tab(r, c)
+    s += f'set_option maxRecDepth 100000 in\ndef ztree{r} : Tz := tz_tab% "' + ';'.join(f'{u} {w_} {k} {q} {z}' for w_, u, k, q, z in t) + '"\n'
+    n = 0
+    for i in range(0, len(t), 100):
+        s += f'set_option maxRecDepth 100000 in\ntheorem zok{r}_{n} : ((ztree{r}.list.drop {i}).take 100).all (zok {c} (inps.getD 0 [])) = true := by decide +kernel\n'; n += 1
+    print(r, len(t), n)
+s += '''/-- 숫자를 읽은 뒤에 나란히 돌릴 다섯 입력과, 그 뒤에 오는 글자 `200⏎202⏎204⏎` -/
+def pt5 : List (List Nat) := [0, 14, 2, 13, 12].map fun i => inps.getD i []
+def tl3 : List Nat := [50, 48, 48, 10, 50, 48, 50, 10, 50, 48, 52, 10]
+set_option hygiene false in
+open Lean Elab Term Meta in
+elab "xt5%" : term => return toExpr ((List.map (fun x => x ++ tl3) pt5))
+def xt5 : List (List Nat) := xt5%
+theorem xt5_eq : xt5 = pt5.map fun x => x ++ tl3 := by decide +kernel
+/-- 되풀이마다 보는 것 -/
+def tbW : TB := tbP tRow tN xt5 wtree ztree1 ztree0
+end
+end Aheui
+'''
+w('WrapTab', s)

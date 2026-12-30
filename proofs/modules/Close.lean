@@ -118,8 +118,8 @@ theorem Fine2.app {l l' : List (Nat × Bool)} : ∀ {Q I s}, Fine2 (l ++ l') Q I
     exact ⟨⟨h1, h2, a⟩, b⟩
 
 /-- **표에서 다루는 되풀이 말고는 모두 모순이거나, 앞에 정해진 글자가 줄어든 새 시작이다.** -/
-theorem out_false (G : Tile g) (V) {F : Fz} {c b : List Nat} (hS : Src F c b) {p0 : Ps} (h1 : p0.c = 1) (hlive : G.Live V F p0 c) {tb} (hO : Out (G.wd V) tb p0)
-    (htab : ∀ u v p, Lp G V p0 p u v → (u ++ v).length ≤ 60 → tb (cde u) (cde (u ++ v)) = true → False) (hemp : ∀ c' k, c'.length < c.length → c' <:+ c → LiveE g F k c' → False) : False := by
+theorem out_false (G : Tile g) (V) {F : Fz} {c b : List Nat} (hS : Src F c b) {p0 : Ps} (h1 : p0.c = 1) (hlive : G.Live V F p0 c) {Q} (hO : Out (G.wd V) Q p0)
+    (htab : ∀ u v p, Lp G V p0 p u v → (u ++ v).length ≤ 60 → Q u v p → False) (hemp : ∀ c' k, c'.length < c.length → c' <:+ c → LiveE g F k c' → False) : False := by
   have hp0 : p0.c < 5 := by rw [h1]; decide
   have len17 : ∀ z, F.Z z → 17 ≤ (c ++ z).length := fun z hz => by rw [List.length_append]; have := (hS.all z hz).2; omega
   have nil0 : ∀ w k, ∀ a ∈ ([] : List Nat), Vk w k a := fun _ _ a h => by cases h

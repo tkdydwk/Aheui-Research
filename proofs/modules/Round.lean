@@ -44,6 +44,8 @@ def scanK (tb : Nat → Nat → Bool) (key len h : Nat) (k : Bool) (l : List Ent
 
 /-- 같은 자리를 지난 적이 있는가 -/
 def seenK (key : Nat) (l : List Ent) : Bool := List.rec (motive := fun _ => Bool) false (fun e _ ih => Ent.rec (motive := fun _ => Bool) (fun key' _ _ _ _ _ => bif' (Nat.beq key' key) true ih) e) l
+/-- 되풀이를 찾았을 때 볼 것: 지나온 자리, 지금 자리의 번호, 배치에 대해 아는 것, 앞부분과 전체의 명령열 -/
+abbrev TB := List Ent → Nat → (XA XB : List Nat) → (Z m F : Nat) → Bool → Nat → Nat → Bool
 /-- 이어 갈 함수에 길이, 읽은 수, 명령열, 지나온 자리를 더한 것 -/
 abbrev G2 := (len rd h : Nat) → List Ent → K2
 def op4 (ih : G2) (T : List (List Nat)) (N : List Nat) (len rd h : Nat) (past : List Ent) (XA XB : List Nat) (Z m F c : Nat) (a ov os od : Bool) (key n : Nat) (f : Bool) : Bool :=
@@ -51,16 +53,16 @@ def op4 (ih : G2) (T : List (List Nat)) (N : List Nat) (len rd h : Nat) (past : 
 def op3 (ih : G2) (T : List (List Nat)) (N : List Nat) (len rd h : Nat) (past : List Ent) (XA XB : List Nat) (Z m F c : Nat) (a ov os od : Bool) (key : Nat) : Bool :=
   frc (Nat.add rd (Bool.rec 0 1 (Nat.beq c 1))) fun rd => bif' (Nat.ble rd 17) (frc (lnK c len) fun n => bif' (Nat.beq n 0) true (op4 ih T N len rd h past XA XB Z m F c a ov os od key n (Nat.ble (nC c) len))) false
 /-- 한 자리. 처음 온 칸이면 되풀이를 찾지 않는다. -/
-def stpG (ih : G2) (T : List (List Nat)) (N : List Nat) (tb : Nat → Nat → Bool) : G2 := fun len rd h past XA XB Z m F c a v s d first ov os od => frc (kyK c v s d) fun key =>
+def stpG (ih : G2) (T : List (List Nat)) (N : List Nat) (tb : TB) : G2 := fun len rd h past XA XB Z m F c a v s d first ov os od => frc (kyK c v s d) fun key =>
       bif' first (op3 ih T N len rd h past XA XB Z m F c a ov os od key)
-       (bif' (seenK key past) (scanK tb key len h (op3 ih T N len rd h past XA XB Z m F c a ov os od key) past false false false) (op3 ih T N len rd h past XA XB Z m F c a ov os od key))
+       (bif' (seenK key past) (scanK (tb past key XA XB Z m F a) key len h (op3 ih T N len rd h past XA XB Z m F c a ov os od key) past false false false) (op3 ih T N len rd h past XA XB Z m F c a ov os od key))
 /-- 다음 칸과 떠나는 방향이 S 에 있을 때만 본다. 나머지는 다른 조각이 맡는다. -/
 def sel2 (S : Nat) (ih : G2) : G2 := fun len rd h past XA XB Z m F y a v s d first ov os od =>
   bif' (Nat.testBit S (Nat.add (Nat.mul 8 y) (Nat.add (Bool.rec 0 4 ov) (Nat.add (Bool.rec 0 2 os) (Bool.rec 0 1 od))))) (ih len rd h past XA XB Z m F y a v s d first ov os od) true
-def go2 (T : List (List Nat)) (N : List Nat) (tb : Nat → Nat → Bool) (fuel : Nat) : G2 :=
+def go2 (T : List (List Nat)) (N : List Nat) (tb : TB) (fuel : Nat) : G2 :=
   Nat.rec (motive := fun _ => G2) (fun _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ => false) (fun _ ih => stpG ih T N tb) fuel
 /-- 탐색의 한 조각: 처음 몇 걸음은 path 가 정한 쪽으로만 간다 -/
-def go2S (T : List (List Nat)) (N : List Nat) (tb : Nat → Nat → Bool) (path : List Nat) : G2 :=
+def go2S (T : List (List Nat)) (N : List Nat) (tb : TB) (path : List Nat) : G2 :=
   List.rec (motive := fun _ => G2) (go2 T N tb 40) (fun S _ ih => stpG (sel2 S ih) T N tb) path
 
 /-- 명령마다 큐가 비지 않았다 -/
@@ -76,13 +78,13 @@ theorem Ful_app : ∀ {l l' n}, Ful (l ++ l') n ↔ Ful l n ∧ Ful l' (lnL l n)
 def Idle (l : List (Nat × Bool)) : Prop := (∀ x ∈ l, x.1 = 0 → x.2 = false) ∨ (∀ x ∈ l, x.1 = 2 → x.2 = false)
 
 /-- 따라간 결과: 갈 칸이 없거나, 큐가 비거나, 되풀이한다 -/
-inductive Out (W : Wd) (tb : Nat → Nat → Bool) (p0 : Ps) : Prop where
-  | dead {cs p} : W.Path p0 (fl cs 0) p → Ful (cs ++ [p.c]) 0 → (cs ++ [p.c]).length ≤ 60 → (cs ++ [p.c]).count 1 ≤ 17 → W.mv p (decide (nC p.c ≤ lnL cs 0)) = none → Out W tb p0
-  | empty {cs p} : W.Path p0 (fl cs 0) p → Ful cs 0 → (cs ++ [p.c]).length ≤ 60 → (cs ++ [p.c]).count 1 ≤ 17 → lnC p.c (lnL cs 0) = 0 → Out W tb p0
+inductive Out (W : Wd) (Q : List Nat → List Nat → Ps → Prop) (p0 : Ps) : Prop where
+  | dead {cs p} : W.Path p0 (fl cs 0) p → Ful (cs ++ [p.c]) 0 → (cs ++ [p.c]).length ≤ 60 → (cs ++ [p.c]).count 1 ≤ 17 → W.mv p (decide (nC p.c ≤ lnL cs 0)) = none → Out W Q p0
+  | empty {cs p} : W.Path p0 (fl cs 0) p → Ful cs 0 → (cs ++ [p.c]).length ≤ 60 → (cs ++ [p.c]).count 1 ≤ 17 → lnC p.c (lnL cs 0) = 0 → Out W Q p0
   | lasso {u v p} : W.Path p0 (fl u 0) p → W.Path p (fl v (lnL u 0)) p → v ≠ [] → Ful (u ++ v) 0 → (u ++ v).length ≤ 60 → (u ++ v).count 1 ≤ 17 → Steady v (lnL u 0) →
-      Idle (fl v (lnL u 0)) ∨ tb (cde u) (cde (u ++ v)) = true → Out W tb p0
+      Idle (fl v (lnL u 0)) ∨ Q u v p → Out W Q p0
 
-variable {T : List (List Nat)} {N H : List Nat} {W : Wd} {tb : Nat → Nat → Bool} {p0 : Ps}
+variable {T : List (List Nat)} {N H : List Nat} {W : Wd} {tb : TB} {Q : List Nat → List Nat → Ps → Prop} {p0 : Ps}
 
 /-- 지나온 자리의 목록이 실제로 지나온 길을 적은 것이다 -/
 inductive Bk (W : Wd) (p0 : Ps) : List Ent → List Nat → Ps → Prop where
@@ -95,7 +97,7 @@ theorem Bk.path {l cs p} (h : Bk W p0 l cs p) : W.Path p0 (fl cs 0) p := by
   | nil => exact .nil
   | cons _ hf hm ih => rw [fl_app]; exact ih.app (by subst hf; exact .cons hm .nil)
 
-theorem scan_ok {l cs p} (hB : Bk W p0 l cs p) : ∀ {w q k uf a b}, W.Path p (fl w (lnL cs 0)) q → (uf = false → ∀ x ∈ fl w (lnL cs 0), x.2 = true) → (a = false → ∀ x ∈ fl w (lnL cs 0), x.1 = 2 → x.2 = false) →
+theorem scan_ok {tb : Nat → Nat → Bool} {l cs p} (hB : Bk W p0 l cs p) : ∀ {w q k uf a b}, W.Path p (fl w (lnL cs 0)) q → (uf = false → ∀ x ∈ fl w (lnL cs 0), x.2 = true) → (a = false → ∀ x ∈ fl w (lnL cs 0), x.1 = 2 → x.2 = false) →
     (b = false → ∀ x ∈ fl w (lnL cs 0), x.1 = 0 → x.2 = false) → scanK tb (ky q) (lnL (cs ++ w) 0) (cde (cs ++ w)) k l uf a b = true →
     k = true ∨ ∃ u v, cs ++ w = u ++ v ∧ v ≠ [] ∧ W.Path p0 (fl u 0) q ∧ W.Path q (fl v (lnL u 0)) q ∧ Steady v (lnL u 0) ∧ (Idle (fl v (lnL u 0)) ∨ tb (cde u) (cde (u ++ v)) = true) := by
   induction hB with
@@ -175,20 +177,25 @@ structure Now (T : List (List Nat)) (N H : List Nat) (W : Wd) (p0 : Ps) (len rd 
   ful : Ful cs 0
   r17 : cs.count 1 ≤ 17
 
+/-- `tb` 가 참이면 그 되풀이에서 Q 가 성립한다 -/
+def TbOk (T : List (List Nat)) (N H : List Nat) (W : Wd) (tb : TB) (Q : List Nat → List Nat → Ps → Prop) (p0 : Ps) : Prop := ∀ {len rd h past XA XB Z m F a p o cs u v},
+  Now T N H W p0 len rd h past XA XB Z m F a p o cs → cs = u ++ v → tb past (ky p) XA XB Z m F a (cde u) (cde (u ++ v)) = true → Q u v p
+
 /-- 한 자리: 이어 가는 함수 ih 가 다음 자리마다 옳으면 여기서도 옳다 -/
-theorem stp_ok (hT : TabOk T N H) (hl : ∀ r, r < 20 → (nth [] T r).length = 5) (hN : N.length = 5) {ih : G2} {len rd h past XA XB Z m F a first p o cs}
+theorem stp_ok (hT : TabOk T N H) (hQ : TbOk T N H W tb Q p0) (hl : ∀ r, r < 20 → (nth [] T r).length = 5) (hN : N.length = 5) {ih : G2} {len rd h past XA XB Z m F a first p o cs}
     (hn : Now T N H W p0 len rd h past XA XB Z m F a p o cs) (h60 : cs.length < 60)
     (IH : ∀ {len' rd' h' past' XA' XB' Z' m' F' a' first' p' o'}, W.mv p (decide (nC p.c ≤ lnL cs 0)) = some p' → ih len' rd' h' past' XA' XB' Z' m' F' p'.c a' p'.v p'.s p'.d first' o'.1 o'.2.1 o'.2.2 = true →
-      Now T N H W p0 len' rd' h' past' XA' XB' Z' m' F' a' p' o' (cs ++ [p.c]) → Out W tb p0)
-    (hg : stpG ih T N tb len rd h past XA XB Z m F p.c a p.v p.s p.d first o.1 o.2.1 o.2.2 = true) : Out W tb p0 := by
+      Now T N H W p0 len' rd' h' past' XA' XB' Z' m' F' a' p' o' (cs ++ [p.c]) → Out W Q p0)
+    (hg : stpG ih T N tb len rd h past XA XB Z m F p.c a p.v p.s p.d first o.1 o.2.1 o.2.2 = true) : Out W Q p0 := by
+  have hnow := hn
   obtain ⟨hC, hB, hax, ho, hlen, hrd, hh, hpos, h17⟩ := hn
   have hp := hC.hc
   have hg : (frc (kyK p.c p.v p.s p.d) fun key => bif' first (op3 ih T N len rd h past XA XB Z m F p.c a o.1 o.2.1 o.2.2 key)
-       (bif' (seenK key past) (scanK tb key len h (op3 ih T N len rd h past XA XB Z m F p.c a o.1 o.2.1 o.2.2 key) past false false false) (op3 ih T N len rd h past XA XB Z m F p.c a o.1 o.2.1 o.2.2 key))) = true := hg
+       (bif' (seenK key past) (scanK (tb past key XA XB Z m F a) key len h (op3 ih T N len rd h past XA XB Z m F p.c a o.1 o.2.1 o.2.2 key) past false false false) (op3 ih T N len rd h past XA XB Z m F p.c a o.1 o.2.1 o.2.2 key))) = true := hg
   rw [frc_eq] at hg
   subst hlen; subst hh; subst hrd
   -- 되풀이를 찾았거나, 명령을 하고 이어 간다
-  have h0 : op3 ih T N (lnL cs 0) (cs.count 1) (cde cs) past XA XB Z m F p.c a o.1 o.2.1 o.2.2 (kyK p.c p.v p.s p.d) = true ∨ Out W tb p0 := by
+  have h0 : op3 ih T N (lnL cs 0) (cs.count 1) (cde cs) past XA XB Z m F p.c a o.1 o.2.1 o.2.2 (kyK p.c p.v p.s p.d) = true ∨ Out W Q p0 := by
     cases first with
     | true => exact .inl hg
     | false =>
@@ -201,7 +208,7 @@ theorem stp_ok (hT : TabOk T N H) (hl : ∀ r, r < 20 → (nth [] T r).length = 
         rcases h0 with hk | ⟨u, v, e, h1, h2, h3, h4, h5⟩
         · exact .inl hk
         · rw [List.append_nil] at e; subst e
-          exact .inr (.lasso h2 h3 h1 hpos (by omega) h17 h4 h5)
+          exact .inr (.lasso h2 h3 h1 hpos (by omega) h17 h4 (h5.imp id fun h => hQ hnow rfl h))
   rcases h0 with hk | h0
   · unfold op3 at hk
     rw [frc_eq] at hk
@@ -256,13 +263,13 @@ theorem stp_ok (hT : TabOk T N H) (hl : ∀ r, r < 20 → (nth [] T r).length = 
   · exact h0
 
 /-- **되풀이할 때까지 따라가기가 참이면, 그 상태와 맞는 배치는 모두 `Out` 이다.** -/
-theorem go_ok (hT : TabOk T N H) (hl : ∀ r, r < 20 → (nth [] T r).length = 5) (hN : N.length = 5) : ∀ fuel {len rd h past XA XB Z m F a first p o cs},
-    Now T N H W p0 len rd h past XA XB Z m F a p o cs → cs.length + fuel ≤ 60 → go2 T N tb fuel len rd h past XA XB Z m F p.c a p.v p.s p.d first o.1 o.2.1 o.2.2 = true → Out W tb p0 := by
+theorem go_ok (hT : TabOk T N H) (hQ : TbOk T N H W tb Q p0) (hl : ∀ r, r < 20 → (nth [] T r).length = 5) (hN : N.length = 5) : ∀ fuel {len rd h past XA XB Z m F a first p o cs},
+    Now T N H W p0 len rd h past XA XB Z m F a p o cs → cs.length + fuel ≤ 60 → go2 T N tb fuel len rd h past XA XB Z m F p.c a p.v p.s p.d first o.1 o.2.1 o.2.2 = true → Out W Q p0 := by
   intro fuel; induction fuel with
   | zero => intro len rd h past XA XB Z m F a first p o cs _ _ hg; cases hg
   | succ fuel ih =>
     intro len rd h past XA XB Z m F a first p o cs hn hf hg
-    exact stp_ok hT hl hN hn (by omega) (fun _ h1 h2 => ih h2 (by simp; omega) h1) hg
+    exact stp_ok hT hQ hl hN hn (by omega) (fun _ h1 h2 => ih h2 (by simp; omega) h1) hg
 
 /-- 다음 자리의 번호: 칸과 떠나는 방향 -/
 def Wd.cd (W : Wd) (p : Ps) : Nat := let o := (W.ty p.c).out p.v p.s p.d true; Nat.add (Nat.mul 8 p.c) (Nat.add (Bool.rec 0 4 o.1) (Nat.add (Bool.rec 0 2 o.2.1) (Bool.rec 0 1 o.2.2)))
@@ -271,14 +278,14 @@ def Hits (W : Wd) : List Nat → Ps → Nat → Prop
   | [], _, _ => True
   | S :: t, p, n => ∀ p', W.mv p (decide (nC p.c ≤ n)) = some p' → S.testBit (W.cd p') = true ∧ Hits W t p' (lnC p.c n)
 
-theorem goS_ok (hT : TabOk T N H) (hl : ∀ r, r < 20 → (nth [] T r).length = 5) (hN : N.length = 5) : ∀ path {len rd h past XA XB Z m F a first p o cs},
-    Now T N H W p0 len rd h past XA XB Z m F a p o cs → Hits W path p (lnL cs 0) → cs.length + path.length + 40 ≤ 60 → go2S T N tb path len rd h past XA XB Z m F p.c a p.v p.s p.d first o.1 o.2.1 o.2.2 = true → Out W tb p0 := by
+theorem goS_ok (hT : TabOk T N H) (hQ : TbOk T N H W tb Q p0) (hl : ∀ r, r < 20 → (nth [] T r).length = 5) (hN : N.length = 5) : ∀ path {len rd h past XA XB Z m F a first p o cs},
+    Now T N H W p0 len rd h past XA XB Z m F a p o cs → Hits W path p (lnL cs 0) → cs.length + path.length + 40 ≤ 60 → go2S T N tb path len rd h past XA XB Z m F p.c a p.v p.s p.d first o.1 o.2.1 o.2.2 = true → Out W Q p0 := by
   intro path; induction path with
-  | nil => intro len rd h past XA XB Z m F a first p o cs hn _ hf hg; exact go_ok hT hl hN 40 hn (by simpa using hf) hg
+  | nil => intro len rd h past XA XB Z m F a first p o cs hn _ hf hg; exact go_ok hT hQ hl hN 40 hn (by simpa using hf) hg
   | cons S t ih =>
     intro len rd h past XA XB Z m F a first p o cs hn hh hf hg
     simp only [List.length_cons] at hf
-    refine stp_ok (ih := sel2 S (go2S T N tb t)) hT hl hN hn (by omega) (fun {len' rd' h' past' XA' XB' Z' m' F' a' first' p' o'} hm h1 h2 => ?_) hg
+    refine stp_ok (ih := sel2 S (go2S T N tb t)) hT hQ hl hN hn (by omega) (fun {len' rd' h' past' XA' XB' Z' m' F' a' first' p' o'} hm h1 h2 => ?_) hg
     obtain ⟨h3, h4⟩ := hh p' hm
     have h1 : (bif' (Nat.testBit S (Nat.add (Nat.mul 8 p'.c) (Nat.add (Bool.rec 0 4 o'.1) (Nat.add (Bool.rec 0 2 o'.2.1) (Bool.rec 0 1 o'.2.2))))) (go2S T N tb t len' rd' h' past' XA' XB' Z' m' F' p'.c a' p'.v p'.s p'.d first' o'.1 o'.2.1 o'.2.2) true) = true := h1
     have e : Nat.testBit S (Nat.add (Nat.mul 8 p'.c) (Nat.add (Bool.rec 0 4 o'.1) (Nat.add (Bool.rec 0 2 o'.2.1) (Bool.rec 0 1 o'.2.2)))) = true := by rw [h2.o]; exact h3
@@ -360,7 +367,7 @@ theorem cvr_ok (hW : W.Ok) : ∀ {n ps p len}, p.c < 5 → cvr n ps = true → �
 /-- `밯` 의 모음: 0 이면 정해져 있고(가로의 앞쪽으로 떠난다), 1 이면 통과, 2 이면 반사 -/
 def stF (s : Bool) (a : Nat) : Nat := Nat.mul 256 (Nat.rec (Bool.rec 6 8 s) (fun a _ => Nat.rec 20 (fun _ _ => 24) a) a)
 /-- 시작의 한 조각 -/
-def strt (T : List (List Nat)) (N H : List Nat) (tb : Nat → Nat → Bool) (s : Bool) (a : Nat) (path : List Nat) : Bool :=
+def strt (T : List (List Nat)) (N H : List Nat) (tb : TB) (s : Bool) (a : Nat) (path : List Nat) : Bool :=
   go2S T N tb path 0 0 0 [] H H (nth 0 H 1) 2 (stF s a) 1 false false (Nat.rec false (fun _ _ => s) a) (Nat.rec false (fun _ _ => true) a) true false s (Nat.rec true (fun a _ => Nat.rec true (fun _ _ => false) a) a)
 /-- 빈 큐로 `밯` 에 온 자리 -/
 def Stt (W : Wd) (p : Ps) (s : Bool) (a : Nat) : Prop := match a with
@@ -368,8 +375,8 @@ def Stt (W : Wd) (p : Ps) (s : Bool) (a : Nat) : Prop := match a with
   | 1 => (∃ b, W.ty 1 = .slide false b) ∧ p = ⟨1, false, s, true⟩
   | _ => (∃ b, W.ty 1 = .slide true b) ∧ p = ⟨1, false, s, true⟩
 
-theorem strt_ok (hT : TabOk T N H) (hl : ∀ r, r < 20 → (nth [] T r).length = 5) (hN : N.length = 5) (hH : H.length = 5) (hW : W.Ok) {s a} (ha : a < 3) (hs : Stt W p0 s a) {ps n}
-    (hc : cvr n ps = true) (hall : ∀ q ∈ ps, q.length ≤ 20 ∧ strt T N H tb s a q = true) : Out W tb p0 := by
+theorem strt_ok (hT : TabOk T N H) (hQ : TbOk T N H W tb Q p0) (hl : ∀ r, r < 20 → (nth [] T r).length = 5) (hN : N.length = 5) (hH : H.length = 5) (hW : W.Ok) {s a} (ha : a < 3) (hs : Stt W p0 s a) {ps n}
+    (hc : cvr n ps = true) (hall : ∀ q ∈ ps, q.length ≤ 20 ∧ strt T N H tb s a q = true) : Out W Q p0 := by
   have hc1 : p0.c = 1 := by match a, ha, hs with | 0, _, h => rw [h.2] | 1, _, h => rw [h.2] | 2, _, h => rw [h.2]
   obtain ⟨q, h1, h2⟩ := cvr_ok (len := 0) hW (by rw [hc1]; decide) hc
   obtain ⟨h3, h4⟩ := hall q h1
@@ -401,15 +408,15 @@ theorem strt_ok (hT : TabOk T N H) (hl : ∀ r, r < 20 → (nth [] T r).length =
       m1, m2⟩, .nil, .inl hv, ho, rfl, rfl, rfl, trivial, by simp⟩
   match a, ha, hs with
   | 0, _, ⟨e1, e2⟩ =>
-    refine goS_ok hT hl hN q (p := p0) (first := true) (o := (false, s, true)) (mk (stF s 0) _ ?_ ?_ (by rw [e2]) (by rw [hc1, e1]; rfl)) h2 (by simp; omega) (by rw [e2]; exact h4)
+    refine goS_ok hT hQ hl hN q (p := p0) (first := true) (o := (false, s, true)) (mk (stF s 0) _ ?_ ?_ (by rw [e2]) (by rw [hc1, e1]; rfl)) h2 (by simp; omega) (by rw [e2]; exact h4)
     · rw [e1]; refine .inr ?_; cases s <;> rfl
     · intro z hz hne; cases s <;> (show fld (Nat.mul 256 _) z = 0; rw [small _ z (by decide) hz, if_neg hne])
   | 1, _, ⟨⟨b, e1⟩, e2⟩ =>
-    refine goS_ok hT hl hN q (p := p0) (first := true) (o := (false, s, true)) (mk (stF s 1) _ ?_ ?_ (by rw [e2]) (by rw [hc1, e1, e2]; rfl)) h2 (by simp; omega) (by rw [e2]; exact h4)
+    refine goS_ok hT hQ hl hN q (p := p0) (first := true) (o := (false, s, true)) (mk (stF s 1) _ ?_ ?_ (by rw [e2]) (by rw [hc1, e1, e2]; rfl)) h2 (by simp; omega) (by rw [e2]; exact h4)
     · rw [e1]; exact .inr ⟨1, 0, by show fld (Nat.mul 256 20) 1 = 20; rw [small 20 1 (by decide) (by decide), if_pos rfl], .inr rfl, .inl rfl⟩
     · intro z hz hne; show fld (Nat.mul 256 20) z = 0; rw [small 20 z (by decide) hz, if_neg hne]
   | 2, _, ⟨⟨b, e1⟩, e2⟩ =>
-    refine goS_ok hT hl hN q (p := p0) (first := true) (o := (false, s, false)) (mk (stF s 2) _ ?_ ?_ (by rw [e2]) (by rw [hc1, e1, e2]; rfl)) h2 (by simp; omega) (by rw [e2]; exact h4)
+    refine goS_ok hT hQ hl hN q (p := p0) (first := true) (o := (false, s, false)) (mk (stF s 2) _ ?_ ?_ (by rw [e2]) (by rw [hc1, e1, e2]; rfl)) h2 (by simp; omega) (by rw [e2]; exact h4)
     · rw [e1]; exact .inr ⟨2, 0, by show fld (Nat.mul 256 24) 1 = 24; rw [small 24 1 (by decide) (by decide), if_pos rfl], .inr rfl, .inl rfl⟩
     · intro z hz hne; show fld (Nat.mul 256 24) z = 0; rw [small 24 z (by decide) hz, if_neg hne]
 
