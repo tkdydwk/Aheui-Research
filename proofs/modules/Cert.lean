@@ -47,7 +47,7 @@ theorem stp_one {c q z q' z'} (h : stp c q z = some (q', z')) : oneN c q z = som
 def str (l : List Nat) : List Nat := l.filter fun c => !(Nat.ble 4 c)
 theorem str_app (a b) : str (a ++ b) = str a ++ str b := List.filter_append ..
 theorem str_cons (c l) : str (c :: l) = if 4 ≤ c then str l else c :: str l := by
-  unfold str; rw [List.filter_cons, ble_dec]
+  unfold str; rw [List.filter_cons, ble_dec']
   by_cases h : 4 ≤ c <;> simp [h]
 theorem stp4 {c q z} (h : 4 ≤ c) : stp c q z = some (q, z) := by
   match c, h with | n+4, _ => rfl

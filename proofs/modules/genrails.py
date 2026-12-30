@@ -13,6 +13,12 @@ def tN : List Nat := rail_tab% 1
 def tH : List Nat := rail_tab% 2
 end Aheui
 ''')
+w('RowTab', '''import RailTab
+open Lean Elab Term Meta in
+elab "rows_tab%" : term => return toExpr ((List.range 20).map fun i => (Aheui.tT.drop (5*i)).take 5)
+/-- `tT` 를 다섯 칸씩 끊은 것 -/
+def Aheui.tRow : List (List Nat) := rows_tab%
+''')
 for k in range(32):
     w(f'RailOk{k}', f'''import RailTab
 namespace Aheui
