@@ -1,20 +1,27 @@
 import Late
-import NoSub
+import Spare
+import Same
 import Real
-/-! # 입력 고르기 (다)
+import Seven
+/-! # 입력 고르기
   `상` 을 일찍 만나는 입력을 고른다. `early_sel` 보다 두 가지를 더 바란다.
-  - 증명서에 쓰는 수(`resv`)와 그 음수는 하나도 쓰지 않는다.
+  - 이어 붙일 입력에 쓸 수들(P)은 하나도 쓰지 않는다.
   - `상` 을 처음 66묶음(132줄) 안에서 만난다. `상` 을 만나면 그때까지 읽은 글자를 모두 버리므로, 그보다 늦게 만나는 입력은 앞부분만 다른 것들이
     같은 상태가 되어 몇 가지 안 된다. -/
 namespace Aheui
 
-/-- 증명서의 입력에 쓰는 수 -/
-def resv : List Nat := [153, 155, 353, 377, 513, 515, 533, 551, 553, 555, 557, 559, 571, 573, 575, 593, 595, 715, 735, 737, 751, 753, 755, 797, 935, 953, 955]
-def Rv (v : Int) : Bool := resv.contains v.natAbs
+/-- 나머지 자리를 채우는 수들 -/
+def rst : List Int := (List.range 1177).map fun i : Nat => if i < 601 then (i : Int) - 700 else (i : Int) - 177
+/-- 비워 둘 수의 모임 P 가 갖추어야 할 것 -/
+structure Rsv (P : Int → Bool) : Prop where
+  fre : Fre P
+  left : 390 ≤ leftR P 444 0
+  even : ∀ v : Int, v % 2 = 0 → P v = false
+  small : ∀ v : Int, -99 ≤ v → v ≤ 99 → P v = false
+  rng : ∀ v : Int, P v = true → -1000 < v ∧ v < 1000
+  rst : 892 ≤ (rst.filter fun v => !(P v)).length
 
-theorem fre_rv : Fre Rv := ⟨by decide +kernel, by decide +kernel⟩
-theorem left_rv : 390 ≤ leftR Rv 444 0 := by decide +kernel
-
+variable {P : Int → Bool}
 variable {src : List Char}
 
 /-- 66번째 묶음부터의 글자를 모두 남긴 채 `상` 을 만난다 -/
@@ -102,12 +109,12 @@ theorem numPick : (nS + (nX * 6^219 + 6^225 * nK nW)) + 2 * (7 * (4 * 3) * (4060
 
 set_option exponentiation.threshold 2000 in
 /-- **비워 둔 수를 쓰지 않고 `상` 을 처음 66묶음 안에서 만나는 입력이 있다.** -/
-theorem soon_pick {A} (h : Solves wrap64 src) (hc : hangulCount src ≤ 7) (hnn : ∀ r c ch, cellAt (rows src) r c = some ch → isHangul ch = true → opOf ch ≠ .nop) (hok : ∀ k, Okay A (fetch (rows src) k)) :
-    ∃ a, a < 6^444 ∧ Soon src a ∧ ∀ v ∈ ba a, Rv v = false := by
+theorem soon_pick {A} (hP : Rsv P) (h : Solves wrap64 src) (hc : hangulCount src ≤ 7) (hnn : ∀ r c ch, cellAt (rows src) r c = some ch → isHangul ch = true → opOf ch ≠ .nop) (hok : ∀ k, Okay A (fetch (rows src) k)) :
+    ∃ a, a < 6^444 ∧ Soon src a ∧ ∀ v ∈ ba a, P v = false := by
   have cd : Card (fun a : Nat => a < 6^444 ∧ ¬ Soon src a) ((nS + (nX * NB + NA * nK nW)) + 2 * (7 * (4 * 3) * (4060 * 6^378))) :=
     Card.union (A := fun a => ¬ Early src a) (B := Early src) ((late_card h (Nat.le_trans hc (by decide)) hok).sub fun a ha => ⟨ha.1.1, ha.2⟩) ((card_late h hc hnn hok).sub fun a ha => ⟨ha.1.1, ha.2, ha.1.2⟩)
       (fun a _ => (Classical.em (Early src a)).symm)
-  exact free_pick fre_rv cd (Nat.lt_of_lt_of_le numPick (Nat.pow_le_pow_right (by decide) left_rv))
+  exact free_pick hP.fre cd (Nat.lt_of_lt_of_le numPick (Nat.pow_le_pow_right (by decide) hP.left))
 
 end Aheui
 #print axioms Aheui.soon_pick

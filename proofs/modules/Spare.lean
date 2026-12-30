@@ -1,8 +1,7 @@
 import Early
 import Blocked
 /-! # 쓰지 않은 수가 남는 입력
-  이어 붙일 입력에 쓸 수들(P)을 비워 두고 입력을 고른다. P 의 수가 든 묶음은 선택을 정해 두고 나머지 묶음만 고르게 해도, 세기에 여유가 있다.
-  `타` 는 자릿수가 모두 1 3 5 7 가운데 하나인 세 자리 수(`Res`)를, `다` 는 증명서에 쓰는 수(`Rv`, `Pick`)를 비워 둔다. -/
+  이어 붙일 입력에 쓸 수들(P)을 비워 두고 입력을 고른다. P 의 수가 든 묶음은 선택을 정해 두고 나머지 묶음만 고르게 해도, 세기에 여유가 있다. -/
 namespace Aheui
 
 /-- 묶음 i 에서 j 번째 선택의 두 수가 모두 P 가 아니다 -/
@@ -94,22 +93,6 @@ theorem free_pick (hP : Fre P) {Q : Nat → Prop} {N} (cd : Card (fun a : Nat =>
   rw [List.length_range] at this
   exact absurd hN (Nat.not_lt.2 this)
 
-/-! ### `타` 에서 비워 둘 수 -/
-
-def odig (d : Int) : Bool := d == 1 || d == 3 || d == 5 || d == 7
-/-- 남겨 둘 수: 세 자리이고 자릿수가 모두 1 3 5 7 가운데 하나 -/
-def Res (v : Int) : Bool := odig (v / 100) && odig (v / 10 % 10) && odig (v % 10)
-theorem fre_res : Fre Res := ⟨by decide +kernel, by decide +kernel⟩
-theorem left_res : 396 ≤ leftR Res 444 0 := by decide +kernel
-set_option exponentiation.threshold 2000 in
-theorem numSpare : nS + (nX * 6^219 + 6^225 * nK nW) < 6^396 := by decide +kernel
-
-variable {src : List Char}
-/-- **쓰지 않은 수를 남기면서도 `상` 을 일찍 만나는 입력이 있다.** -/
-theorem early_spare {A} (h : Solves wrap64 src) (hc : hangulCount src ≤ 2^20) (hok : ∀ k, Okay A (fetch (rows src) k)) :
-    ∃ a, a < 6^444 ∧ Early src a ∧ ∀ v ∈ ba a, Res v = false :=
-  free_pick fre_res (late_card h hc hok) (Nat.lt_of_lt_of_le numSpare (Nat.pow_le_pow_right (by decide) left_res))
-
 /-- 다다른 자리는 그때까지 읽은 앞부분 p 만으로 정해진다. 뒤에 무엇이 오든 같은 자리를 지나고, 그때까지의 출력도 같다. -/
 theorem rch_prefix {A} {g : List (List Char)} (hok : ∀ k, Okay A (fetch g k)) {I k s l i} (h : Rch g I k s l i) :
     ∃ p o, I = p ++ i ∧ ∀ y n T, veval wrap64 g n start 0 [] (p ++ y) = some T → ∃ m T', veval wrap64 g m k s l y = some T' ∧ T = o ++ T' := by
@@ -135,5 +118,5 @@ theorem rch_prefix {A} {g : List (List Char)} (hok : ∀ k, Okay A (fetch g k)) 
       exact ⟨m', T2, a', by rw [b, b']; simp⟩
 
 end Aheui
-#print axioms Aheui.early_spare
+#print axioms Aheui.free_pick
 #print axioms Aheui.rch_prefix

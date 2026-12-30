@@ -1,10 +1,92 @@
 import Pick
-import Twin
-/-! # 입력 이어 붙이기 (다)
+import Frame
+/-! # 입력 이어 붙이기
   `상` 을 만날 때까지 읽은 앞부분 p 뒤에 비워 둔 수 다섯 개를 이어 붙여 올바른 입력을 만든다(`feed_of`).
   p 가 어디서 끊겼든 이어 갈 글자는 세 가지로 시작한다: 새 줄이면 바로 숫자(`-` 까지 읽었으면 첫 수가 음수가 된다), 수를 읽다 말았으면 줄바꿈,
-  아무것도 읽지 않았으면 `9⏎`. 맨 끝의 수는 −1000 이라 정답은 늘 `-1` 로 시작한다. -/
+  아무것도 읽지 않았으면 `9⏎`. 맨 끝의 수는 −1000 이라 정답은 늘 `-1` 로 시작한다. `타` 와 `다` 는 비워 둔 수의 모임 P 만 다르다. -/
 namespace Aheui
+variable {P : Int → Bool}
+
+/-- 글자 번호의 목록을 입력으로 -/
+def txt (z : List Nat) : List Char := z.map Char.ofNat
+theorem inp901 {xs : List Int} (h : xs.length = 901) : inputText xs = hd9 ++ text xs := by
+  unfold inputText; rw [h]; have s : showNat 901 = ['9', '0', '1'] := by decide
+  rw [s]; rfl
+
+/-- 줄들을 아무 데서나 자르면 온전한 줄 몇 개와 한 수의 앞부분이다 -/
+theorem text_cut : ∀ (L : List Int) (q y : List Char), y ≠ [] → q ++ y = text L → ∃ L1 v L2 u w, L = L1 ++ v :: L2 ∧ q = text L1 ++ u ∧ showInt v = u ++ w := by
+  intro L; induction L with
+  | nil => intro q y hy h; exact absurd (List.append_eq_nil_iff.1 h).2 hy
+  | cons v L ih =>
+    intro q y hy h
+    rw [text_cons'] at h
+    have h : q ++ y = (showInt v ++ ['\n']) ++ text L := by rw [h]; simp
+    rcases List.append_eq_append_iff.1 h with ⟨t, h1, h2⟩ | ⟨t, h1, h2⟩
+    · by_cases ht : t = []
+      · subst ht
+        cases L with
+        | nil => exact absurd h2 hy
+        | cons v2 L =>
+          refine ⟨[v], v2, L, [], showInt v2, rfl, ?_, rfl⟩
+          rw [text_cons']; simp at h1 ⊢; rw [← h1]; rfl
+      · refine ⟨[], v, L, q, t.dropLast, rfl, rfl, ?_⟩
+        have e := congrArg List.dropLast h1
+        rw [List.dropLast_concat, List.dropLast_append_of_ne_nil ht] at e; exact e
+    · obtain ⟨L1, v', L2, u, w, e1, e2, e3⟩ := ih t y hy h2.symm
+      refine ⟨v :: L1, v', L2, u, w, by rw [e1]; rfl, ?_, e3⟩
+      rw [h1, e2, text_cons']; simp
+
+theorem showNat1 : ∀ k < 100, 1 ≤ k → showNat k = if k < 10 then [digit k] else [digit (k / 10), digit (k % 10)] := by decide +kernel
+/-- 세 자리 수의 앞부분은 비었거나, `-` 이거나, 그 자체로 수이다 -/
+theorem cut_num {v u w} (hv : D2 v) (h : showInt v = u ++ w) : u = [] ∨ u = ['-'] ∨ ∃ v', u = showInt v' ∧ (v' = v ∨ (-99 ≤ v' ∧ v' ≤ 99)) := by
+  have core : ∀ m, 100 ≤ m → m < 1000 → ∀ {u w}, showNat m = u ++ w → u = [] ∨ ∃ k, 1 ≤ k ∧ u = showNat k ∧ (k = m ∨ k < 100) := by
+    intro m h1 h2 u w h
+    have a1 := showNat1 (m / 100) (by omega) (by omega)
+    have a2 := showNat1 (m / 10) (by omega) (by omega)
+    rw [if_pos (by omega)] at a1
+    rw [if_neg (by omega), show m / 10 / 10 = m / 100 by omega] at a2
+    rw [show3 h1 h2] at h
+    rcases u with _ | ⟨a, _ | ⟨b, _ | ⟨c, u⟩⟩⟩
+    · exact .inl rfl
+    · cases h; exact .inr ⟨_, by omega, a1.symm, .inr (by omega)⟩
+    · cases h; exact .inr ⟨_, by omega, a2.symm, .inr (by omega)⟩
+    · right
+      refine ⟨m, by omega, ?_, .inl rfl⟩
+      simp only [List.cons_append, List.cons.injEq] at h
+      obtain ⟨e1, e2, e3, e4⟩ := h
+      obtain ⟨e4, _⟩ := List.append_eq_nil_iff.1 e4.symm
+      rw [show3 h1 h2, e1, e2, e3, e4]
+  rcases hv with hv | hv
+  · obtain ⟨m, e0, h1, h2, e⟩ := showA hv
+    rw [e] at h
+    cases u with
+    | nil => exact .inl rfl
+    | cons c u =>
+      obtain ⟨rfl, h7⟩ := List.cons.inj h
+      rcases core m h1 h2 h7 with rfl | ⟨k, k1, rfl, hk⟩
+      · exact .inr (.inl rfl)
+      · refine .inr (.inr ⟨-(k : Int), ?_, by omega⟩)
+        obtain ⟨j, rfl⟩ : ∃ j, k = j + 1 := ⟨k - 1, by omega⟩
+        rfl
+  · obtain ⟨m, e0, h1, h2, e⟩ := showB hv
+    rw [e] at h
+    rcases core m h1 h2 h with rfl | ⟨k, k1, rfl, hk⟩
+    · exact .inl rfl
+    · exact .inr (.inr ⟨(k : Int), rfl, by omega⟩)
+
+/-- 채우는 수: 짝수라서 비워 둔 수가 아니다 -/
+def fill (n : Nat) : List Int := (List.range n).map fun i : Nat => 200 + 2 * (i : Int)
+theorem fill_ok (n) (h : n ≤ 90) : (fill n).Nodup ∧ (∀ v ∈ fill n, v % 2 = 0 ∧ 200 ≤ v ∧ v < 1000) ∧ (fill n).length = n := by
+  refine ⟨?_, fun v hv => ?_, by simp [fill]⟩
+  · unfold fill
+    rw [List.nodup_iff_pairwise_ne, List.pairwise_map]
+    exact (List.nodup_iff_pairwise_ne.1 List.nodup_range).imp fun {a b} h e => h (by omega)
+  · obtain ⟨i, hi, rfl⟩ := List.mem_map.1 hv
+    have hi := List.mem_range.1 hi
+    exact ⟨by omega, by omega, by omega⟩
+theorem fill_ok2 (hP : Rsv P) (n) (h : n ≤ 90) : (fill n).Nodup ∧ (∀ v ∈ fill n, -1000 < v ∧ v < 1000 ∧ P v = false) ∧ (fill n).length = n := by
+  obtain ⟨h1, h2, h3⟩ := fill_ok n h
+  exact ⟨h1, fun v hv => by have := h2 v hv; exact ⟨by omega, by omega, hP.even v this.1⟩, h3⟩
 
 /-- 줄들을 글자 번호로 -/
 def cod (ns : List Int) : List Nat := (text ns).map Char.toNat
@@ -18,65 +100,33 @@ theorem txt_app (a b) : txt (a ++ b) = txt a ++ txt b := List.map_append ..
 def sgn (neg : Bool) (ns : List Int) : List Int := if neg then (match ns with | [] => [] | n :: t => -n :: t) else ns
 
 /-- p 뒤에 c 와 비워 둔 수 다섯 개를 이어 붙이면 언제나 올바른 입력이 된다. A 는 앞의 수들, C 는 뒤의 수들이다. -/
-structure Jt (p : List Char) (c : List Nat) (neg : Bool) (A C : List Int) : Prop where
-  c3 : c = [] ∨ c = [10] ∨ (c = [57, 10] ∧ p = [])
+structure Jt (P : Int → Bool) (p : List Char) (c : List Nat) (neg : Bool) (A C : List Int) : Prop where
   nd : (A ++ C).Nodup
-  vals : ∀ v ∈ A ++ C, -1000 < v ∧ v < 1000 ∧ Rv v = false
+  vals : ∀ v ∈ A ++ C, -1000 < v ∧ v < 1000 ∧ P v = false
   len : A.length + C.length + 6 ≤ 1000
   eq : ∀ n t, 0 < n → t.length = 4 → p ++ (txt (c ++ cod (n :: t)) ++ text (C ++ [-1000])) = inputText (A ++ sgn neg (n :: t) ++ (C ++ [-1000]))
-
-theorem rv_even (i : Int) (h : i % 2 = 0) : Rv i = false := by
-  have key : ∀ n ∈ resv, n % 2 = 1 := by decide
-  cases e : Rv i with
-  | false => rfl
-  | true =>
-    have : i.natAbs ∈ resv := by simpa [Rv] using e
-    have := key _ this; omega
-theorem rv_small {v : Int} (h1 : -99 ≤ v) (h2 : v ≤ 99) : Rv v = false := by
-  have key : ∀ n ∈ resv, 100 ≤ n := by decide
-  cases e : Rv v with
-  | false => rfl
-  | true =>
-    have : v.natAbs ∈ resv := by simpa [Rv] using e
-    have := key _ this; omega
-theorem fill_ok2 (n) (h : n ≤ 90) : (fill n).Nodup ∧ (∀ v ∈ fill n, -1000 < v ∧ v < 1000 ∧ Rv v = false) ∧ (fill n).length = n := by
-  obtain ⟨h1, h2, h3⟩ := fill_ok n h
-  refine ⟨h1, fun v hv => ⟨(h2 v hv).1, (h2 v hv).2.1, rv_even v ?_⟩, h3⟩
-  obtain ⟨i, _, rfl⟩ := List.mem_map.1 hv
-  omega
 
 theorem neg_show {n : Int} (h : 0 < n) : showInt (-n) = '-' :: showInt n := by
   obtain ⟨m, rfl⟩ : ∃ m : Nat, n = m + 1 := ⟨n.toNat - 1, by omega⟩
   rfl
 
 /-- 수의 개수를 다 읽기 전 -/
-theorem feed_head {p N C} (h1 : N = C.length + 6) (hN : N ≤ 1000) (hp : p = showNat N) (hC : C.Nodup) (hv : ∀ v ∈ C, -1000 < v ∧ v < 1000 ∧ Rv v = false) : Jt p [10] false [] C := by
-  refine ⟨by simp, hC, hv, by simp; omega, fun n t _ ht => ?_⟩
+theorem feed_head {p N C} (h1 : N = C.length + 6) (hN : N ≤ 1000) (hp : p = showNat N) (hC : C.Nodup) (hv : ∀ v ∈ C, -1000 < v ∧ v < 1000 ∧ P v = false) : Jt P p [10] false [] C := by
+  refine ⟨hC, hv, by simp; omega, fun n t _ ht => ?_⟩
   have e : ([] ++ sgn false (n :: t) ++ (C ++ [-1000]) : List Int).length = N := by simp [sgn, ht]; omega
   unfold inputText
   rw [e, ← hp, txt_app, txt_cod, List.nil_append, show text (sgn false (n :: t) ++ (C ++ [-1000])) = text (n :: t) ++ text (C ++ [-1000]) from text_app _ _, List.append_assoc (txt [10])]; rfl
-theorem feed_nil : Jt [] [57, 10] false [] (fill 3) := by
-  obtain ⟨h1, h2, h3⟩ := fill_ok2 3 (by decide)
-  refine ⟨by simp, h1, h2, by decide, fun n t _ ht => ?_⟩
-  have e : ([] ++ sgn false (n :: t) ++ (fill 3 ++ [-1000]) : List Int).length = 9 := by simp [sgn, ht, h3]
+/-- 아무것도 읽지 않았으면 수의 개수도 고른다: `8` 이나 `9` -/
+theorem feed_nil (hP : Rsv P) {n} (h : n = 56 ∨ n = 57) : Jt P [] [n, 10] false [] (fill (n - 54)) := by
+  obtain ⟨h1, h2, h3⟩ := fill_ok2 hP (n - 54) (by omega)
+  refine ⟨h1, h2, by rw [h3]; simp; omega, fun v t _ ht => ?_⟩
+  have e : ([] ++ sgn false (v :: t) ++ (fill (n - 54) ++ [-1000]) : List Int).length = n - 48 := by simp [sgn, ht, h3]; omega
   unfold inputText
-  rw [e, txt_app, txt_cod, List.nil_append, List.nil_append, show text (sgn false (n :: t) ++ (fill 3 ++ [-1000])) = text (n :: t) ++ text (fill 3 ++ [-1000]) from text_app _ _, List.append_assoc (txt [57, 10])]; rfl
+  rw [e, txt_app, txt_cod, List.nil_append, List.nil_append, show text (sgn false (v :: t) ++ (fill (n - 54) ++ [-1000])) = text (v :: t) ++ text (fill (n - 54) ++ [-1000]) from text_app _ _, List.append_assoc (txt [n, 10])]
+  rcases h with rfl | rfl <;> rfl
 
 theorem inp901b {xs : List Int} (h : xs.length = 901) : inputText xs = '9' :: '0' :: '1' :: '\n' :: text xs := inp901 h
 
-theorem show_c : ∀ f n, ∀ c ∈ showNatAux f n, c.toNat % 32 ≠ 0 ∧ c.toNat < 1000 := by
-  have hd : ∀ k, (digit k).toNat % 32 ≠ 0 ∧ (digit k).toNat < 1000 := by intro k; unfold digit; split <;> decide
-  intro f; induction f with
-  | zero => intro n c h; simp [showNatAux] at h; subst h; exact hd _
-  | succ f ih =>
-    intro n c h; simp only [showNatAux] at h; split at h
-    · simp at h; subst h; exact hd _
-    · rcases List.mem_append.1 h with h | h
-      · exact ih _ c h
-      · simp at h; subst h; exact hd _
-
-/-- 나머지 자리를 채우는 수들 -/
-def rst : List Int := (List.range 1177).map fun i : Nat => if i < 601 then (i : Int) - 700 else (i : Int) - 177
 theorem rst_mem {v} (h : v ∈ rst) : (-700 ≤ v ∧ v ≤ -100) ∨ (424 ≤ v ∧ v < 1000) := by
   obtain ⟨i, hi, rfl⟩ := List.mem_map.1 h
   have := List.mem_range.1 hi; split <;> omega
@@ -88,16 +138,17 @@ theorem rst_nd : rst.Nodup := by
 theorem rst_len : rst.length = 1177 := by simp [rst]
 
 /-- 증명서의 입력과 겹치지 않는 나머지 수들 -/
-def rsc : List Int := rst.filter fun v => !(Rv v)
-theorem rsc_len : 892 ≤ rsc.length := by decide +kernel
-theorem rsc_mem {v} (h : v ∈ rsc) : v ∈ rst ∧ Rv v = false := by
+def rsc (P : Int → Bool) : List Int := rst.filter fun v => !(P v)
+theorem rsc_mem {v} (h : v ∈ rsc P) : v ∈ rst ∧ P v = false := by
   obtain ⟨h1, h2⟩ := List.mem_filter.1 h; exact ⟨h1, by simpa using h2⟩
-theorem rsc_nd : rsc.Nodup := rst_nd.sublist List.filter_sublist
+theorem rsc_nd : (rsc P).Nodup := rst_nd.sublist List.filter_sublist
 /-- 앞부분 뒤에 오는 수들: 200, 202, 204 다음에 나머지 -/
-def cc9 (n : Nat) : List Int := [200, 202, 204] ++ rsc.take n
-theorem cc9_ok {n} (hn : n ≤ 892) : (cc9 n).length = n + 3 ∧ (cc9 n).Nodup ∧ ∀ v ∈ cc9 n, -700 ≤ v ∧ (v ≤ -100 ∨ 200 ≤ v) ∧ v < 1000 ∧ Rv v = false := by
-  have h3 : ∀ v ∈ ([200, 202, 204] : List Int), 200 ≤ v ∧ v ≤ 204 ∧ Rv v = false := by decide
-  refine ⟨by have := rsc_len; simp [cc9]; omega, ?_, fun v hv => ?_⟩
+def cc9 (P : Int → Bool) (n : Nat) : List Int := [200, 202, 204] ++ (rsc P).take n
+theorem cc9_ok (hP : Rsv P) {n} (hn : n ≤ 892) : (cc9 P n).length = n + 3 ∧ (cc9 P n).Nodup ∧ ∀ v ∈ cc9 P n, -700 ≤ v ∧ (v ≤ -100 ∨ 200 ≤ v) ∧ v < 1000 ∧ P v = false := by
+  have h3 : ∀ v ∈ ([200, 202, 204] : List Int), 200 ≤ v ∧ v ≤ 204 ∧ P v = false := fun v hv => by
+    have h : v % 2 = 0 ∧ 200 ≤ v ∧ v ≤ 204 := by simp at hv; omega
+    exact ⟨h.2.1, h.2.2, hP.even v h.1⟩
+  refine ⟨by have : 892 ≤ (rsc P).length := hP.rst; simp [cc9]; omega, ?_, fun v hv => ?_⟩
   · refine List.nodup_append.2 ⟨by decide, rsc_nd.sublist (List.take_sublist _ _), fun a ha b hb e => ?_⟩
     have := h3 a ha; have := rst_mem (rsc_mem (List.mem_of_mem_take hb)).1; omega
   · rcases List.mem_append.1 hv with h | h
@@ -111,12 +162,12 @@ def Fm9 (p : List Char) : Prop := ∃ (c2 : List Nat) (A2 : List Int), c2 ∈ [[
 theorem fm0 : ∀ (p : List Char) (c2 : List Nat), c2 ∈ [[10], [49, 10], [48, 49, 10], [57, 48, 49, 10]] → p ++ txt c2 = hd9 → Fm9 p := fun p c2 h1 h2 =>
   ⟨c2, [], h1, List.nodup_nil, fun _ h => (nomatch h), by decide, fun ys hl => by rw [List.nil_append, inp901b (by simpa using hl), ← List.append_assoc, h2]; rfl⟩
 /-- `9` 한 글자만 읽은 곳 -/
-theorem feed_9 : Jt ['9'] [10] false [] (fill 3) ∧ Fm9 ['9'] ∧ ∃ C', fill 3 = [200, 202, 204] ++ C' := by
-  obtain ⟨h1, h2, h3⟩ := fill_ok2 3 (by decide)
+theorem feed_9 (hP : Rsv P) : Jt P ['9'] [10] false [] (fill 3) ∧ Fm9 ['9'] ∧ ∃ C', fill 3 = [200, 202, 204] ++ C' := by
+  obtain ⟨h1, h2, h3⟩ := fill_ok2 hP 3 (by decide)
   exact ⟨feed_head (N := 9) (C := fill 3) (by rw [h3]) (by decide) (by decide) h1 h2, fm0 ['9'] [48, 49, 10] (by simp) (by decide), [], by decide⟩
 
 /-- **어디까지 읽었든 이어 붙일 수 있다.** -/
-theorem feed_of {a} (ha : a < 6^444) (hR : ∀ v ∈ ba a, Rv v = false) {p w0} (h : p ++ (w0 ++ text (bl 378 66 (a / 6^66))) = hd9 ++ text (bl 444 0 a)) : ∃ c neg A C, Jt p c neg A C ∧ (c = [] ∨ (Fm9 p ∧ ∃ C', C = [200, 202, 204] ++ C')) := by
+theorem feed_of (hP : Rsv P) {a} (ha : a < 6^444) (hR : ∀ v ∈ ba a, P v = false) {p w0} (h : p ++ (w0 ++ text (bl 378 66 (a / 6^66))) = hd9 ++ text (bl 444 0 a)) : ∃ c neg A C, Jt P p c neg A C ∧ (c = [] ∨ c = [10] ∨ (c = [57, 10] ∧ p = [])) ∧ (c = [] ∨ (Fm9 p ∧ ∃ C', C = [200, 202, 204] ++ C')) := by
   have l378 : (bl 378 66 (a / 6^66)).length = 756 := by rw [bl_len]
   obtain ⟨y, hyy⟩ : ∃ y, y = w0 ++ text (bl 378 66 (a / 6^66)) := ⟨_, rfl⟩
   have hy : y ≠ [] := by
@@ -130,18 +181,18 @@ theorem feed_of {a} (ha : a < 6^444) (hR : ∀ v ∈ ba a, Rv v = false) {p w0} 
   have hba := ba_app ha
   have l6 : (bl 6 444 0).length = 12 := by rw [bl_len]
   have l444 : (bl 444 0 a).length = 888 := by rw [bl_len]
-  have val : ∀ v ∈ ba a, -1000 < v ∧ v < 1000 ∧ Rv v = false := fun v hv => ⟨(ba_mem hv).1, (ba_mem hv).2.1, hR v hv⟩
+  have val : ∀ v ∈ ba a, -1000 < v ∧ v < 1000 ∧ P v = false := fun v hv => ⟨(ba_mem hv).1, (ba_mem hv).2.1, hR v hv⟩
   rcases p with _ | ⟨c1, _ | ⟨c2, _ | ⟨c3, _ | ⟨c4, q⟩⟩⟩⟩
-  · exact ⟨_, _, _, _, feed_nil, .inr ⟨fm0 [] [57, 48, 49, 10] (by simp) (by decide), [], by decide⟩⟩
-  · cases h; exact ⟨_, _, _, _, feed_9.1, .inr feed_9.2⟩
-  · obtain ⟨h1, h2, h3⟩ := fill_ok2 84 (by decide)
+  · exact ⟨_, _, _, _, feed_nil hP (.inr rfl), .inr (.inr ⟨rfl, rfl⟩), .inr ⟨fm0 [] [57, 48, 49, 10] (by simp) (by decide), [], by decide⟩⟩
+  · cases h; exact ⟨_, _, _, _, (feed_9 hP).1, .inr (.inl rfl), .inr (feed_9 hP).2⟩
+  · obtain ⟨h1, h2, h3⟩ := fill_ok2 hP 84 (by decide)
     cases h
-    exact ⟨_, _, _, _, feed_head (N := 90) (C := fill 84) (by rw [h3]) (by decide) (by decide) h1 h2, .inr ⟨fm0 ['9', '0'] [49, 10] (by simp) (by decide), (fill 84).drop 3, by decide⟩⟩
+    exact ⟨_, _, _, _, feed_head (N := 90) (C := fill 84) (by rw [h3]) (by decide) (by decide) h1 h2, .inr (.inl rfl), .inr ⟨fm0 ['9', '0'] [49, 10] (by simp) (by decide), (fill 84).drop 3, by decide⟩⟩
   · have e : c1 = '9' ∧ c2 = '0' ∧ c3 = '1' := by
       have : c1 :: c2 :: c3 :: y = '9' :: '0' :: '1' :: '\n' :: text (bl 444 0 a) := h
       simp only [List.cons.injEq] at this; exact ⟨this.1, this.2.1, this.2.2.1⟩
     obtain ⟨rfl, rfl, rfl⟩ := e
-    exact ⟨_, _, _, _, feed_head (N := 901) (C := cc9 892) (by rw [(cc9_ok (Nat.le_refl _)).1]) (by decide) (by decide) (cc9_ok (Nat.le_refl _)).2.1 (fun v hv => by have := (cc9_ok (Nat.le_refl _)).2.2 v hv; exact ⟨by omega, by omega, this.2.2.2⟩), .inr ⟨fm0 ['9', '0', '1'] [10] (by simp) (by decide), _, rfl⟩⟩
+    exact ⟨_, _, _, _, feed_head (N := 901) (C := cc9 P 892) (by rw [(cc9_ok hP (Nat.le_refl _)).1]) (by decide) (by decide) (cc9_ok hP (Nat.le_refl _)).2.1 (fun v hv => by have := (cc9_ok hP (Nat.le_refl _)).2.2 v hv; exact ⟨by omega, by omega, this.2.2.2⟩), .inr (.inl rfl), .inr ⟨fm0 ['9', '0', '1'] [10] (by simp) (by decide), _, rfl⟩⟩
   · have e : c1 = '9' ∧ c2 = '0' ∧ c3 = '1' ∧ c4 = '\n' ∧ q ++ y = text (bl 444 0 a) := by
       have : c1 :: c2 :: c3 :: c4 :: (q ++ y) = '9' :: '0' :: '1' :: '\n' :: text (bl 444 0 a) := h
       simp only [List.cons.injEq] at this; exact this
@@ -157,13 +208,13 @@ theorem feed_of {a} (ha : a < 6^444) (hR : ∀ v ∈ ba a, Rv v = false) {p w0} 
     · -- 줄이 끝난 곳
       have sub : (L1 ++ (v :: (L2 ++ bl 6 444 0)).drop 5).Sublist (L1 ++ v :: (L2 ++ bl 6 444 0)) := (List.Sublist.refl _).append (List.drop_sublist _ _)
       have ld : ((v :: (L2 ++ bl 6 444 0)).drop 5).length + L1.length = 895 := by rw [List.length_drop, List.length_cons, List.length_append, l6]; omega
-      refine ⟨[], false, L1, (v :: (L2 ++ bl 6 444 0)).drop 5, ⟨by simp, nd.sublist sub, fun t ht => val t (sub.subset ht), by omega, fun n t _ ht => ?_⟩, .inl rfl⟩
+      refine ⟨[], false, L1, (v :: (L2 ++ bl 6 444 0)).drop 5, ⟨nd.sublist sub, fun t ht => val t (sub.subset ht), by omega, fun n t _ ht => ?_⟩, .inl rfl, .inl rfl⟩
       rw [inp901b (by simp only [List.length_append]; simp [sgn, ht]; simp at ld; omega), text_app (L1 ++ _), text_app L1, List.nil_append, txt_cod]
       simp [sgn]
     · -- `-` 만 읽은 곳
       have sub : (L1 ++ (L2 ++ bl 6 444 0).drop 4).Sublist (L1 ++ v :: (L2 ++ bl 6 444 0)) := (List.Sublist.refl _).append ((List.drop_sublist _ _).cons _)
       have ld : ((L2 ++ bl 6 444 0).drop 4).length + L1.length = 895 := by rw [List.length_drop, List.length_append, l6]; omega
-      refine ⟨[], true, L1, (L2 ++ bl 6 444 0).drop 4, ⟨by simp, nd.sublist sub, fun t ht => val t (sub.subset ht), by omega, fun n t hn ht => ?_⟩, .inl rfl⟩
+      refine ⟨[], true, L1, (L2 ++ bl 6 444 0).drop 4, ⟨nd.sublist sub, fun t ht => val t (sub.subset ht), by omega, fun n t hn ht => ?_⟩, .inl rfl, .inl rfl⟩
       rw [inp901b (by simp only [List.length_append]; simp [sgn, ht]; simp at ld; omega), text_app (L1 ++ _), text_app L1, List.nil_append, txt_cod]
       show _ = '9' :: '0' :: '1' :: '\n' :: (text L1 ++ text (-n :: t) ++ _)
       rw [text_cons' (-n), text_cons' n, neg_show hn]; simp
@@ -236,8 +287,8 @@ theorem feed_of {a} (ha : a < 6^444) (hR : ∀ v ∈ ba a, Rv v = false) {p w0} 
             · exact ⟨by omega, .inr hv'⟩
         · rw [inp901b (by simp at hl ⊢; omega), text_app (L1 ++ [v']), text_app L1]
           simp [hd9, text, txt]
-      have hC := cc9_ok (n := 895 - (L1.length + 1) - 3) (by omega)
-      have hA : (L1 ++ [v']).Nodup ∧ ∀ t ∈ L1 ++ [v'], -1000 < t ∧ (t < -700 ∨ (-99 ≤ t ∧ t ≤ 99)) ∧ Rv t = false := by
+      have hC := cc9_ok hP (n := 895 - (L1.length + 1) - 3) (by omega)
+      have hA : (L1 ++ [v']).Nodup ∧ ∀ t ∈ L1 ++ [v'], -1000 < t ∧ (t < -700 ∨ (-99 ≤ t ∧ t ≤ 99)) ∧ P t = false := by
         have nd0 : (L1 ++ [v]).Nodup := nd.sublist ((List.Sublist.refl _).append (List.singleton_sublist.2 (List.mem_cons_self ..)))
         refine ⟨?_, fun t ht => ?_⟩
         · rcases hv' with rfl | hv'
@@ -251,8 +302,8 @@ theorem feed_of {a} (ha : a < 6^444) (hR : ∀ v ∈ ba a, Rv v = false) {p w0} 
           · rw [List.mem_singleton.1 h]
             rcases hv' with rfl | hv'
             · have := hneg.2 v' (List.mem_append_right _ (List.mem_singleton.2 rfl)); exact ⟨this.1, .inl this.2, (val v' (by simp)).2.2⟩
-            · exact ⟨by omega, .inr hv', rv_small hv'.1 hv'.2⟩
-      refine ⟨[10], false, L1 ++ [v'], _, ⟨by simp, List.nodup_append.2 ⟨hA.1, hC.2.1, fun s hs t ht e => ?_⟩, fun t ht => ?_, by rw [hC.1]; simp; omega, fun n t _ ht => ?_⟩, .inr ⟨famv, _, rfl⟩⟩
+            · exact ⟨by omega, .inr hv', hP.small _ hv'.1 hv'.2⟩
+      refine ⟨[10], false, L1 ++ [v'], _, ⟨List.nodup_append.2 ⟨hA.1, hC.2.1, fun s hs t ht e => ?_⟩, fun t ht => ?_, by rw [hC.1]; simp; omega, fun n t _ ht => ?_⟩, .inr (.inl rfl), .inr ⟨famv, _, rfl⟩⟩
       · have := hA.2 s hs; have := hC.2.2 t ht; omega
       · rcases List.mem_append.1 ht with h | h
         · have := hA.2 t h; exact ⟨this.1, by omega, this.2.2⟩
@@ -260,45 +311,7 @@ theorem feed_of {a} (ha : a < 6^444) (hR : ∀ v ∈ ba a, Rv v = false) {p w0} 
       · rw [inp901b (by simp only [List.length_append, hC.1]; simp [sgn, ht]; omega), text_app (L1 ++ [v'] ++ _), text_app (L1 ++ [v']), text_app L1, txt_app, txt_cod]
         simp [sgn, text, txt]
 
-/-! ### 입력들의 모임 -/
-
-/-- 증명서의 입력을 수로 적은 목록이 갖추어야 할 것 -/
-def libOk (L : List (List Int)) : Bool :=
-  L.all (fun ns => ns.length == 5 && ns.all (fun v => decide (0 < v) && Rv v) && (cod ns).all (fun a => decide (a < 1000)) &&
-    [false, true].all (fun neg => decide (sgn neg ns).Nodup)) &&
-  L.all fun ns => L.all fun ms => [false, true].all fun neg => ns == ms || (sgn neg ns).any fun v => !(sgn neg ms).contains v
-
-theorem libOk_1 {L ns} (h : libOk L = true) (hn : ns ∈ L) : ns.length = 5 ∧ (∀ v ∈ ns, 0 < v ∧ Rv v = true) ∧ Ch (cod ns) ∧ ∀ neg, (sgn neg ns).Nodup := by
-  unfold libOk at h; rw [Bool.and_eq_true] at h
-  have h := List.all_eq_true.1 h.1 ns hn
-  simp only [Bool.and_eq_true, beq_iff_eq, List.all_eq_true, decide_eq_true_eq] at h
-  refine ⟨h.1.1.1, fun v hv => h.1.1.2 v hv, fun a ha => h.1.2 a ha, fun neg => h.2 neg (by cases neg <;> simp)⟩
-theorem libOk_2 {L ns ms} (h : libOk L = true) (hn : ns ∈ L) (hm : ms ∈ L) (hne : ns ≠ ms) (neg) : ∃ v ∈ sgn neg ns, v ∉ sgn neg ms := by
-  unfold libOk at h; rw [Bool.and_eq_true] at h
-  have h := List.all_eq_true.1 (List.all_eq_true.1 (List.all_eq_true.1 h.2 ns hn) ms hm) neg (by cases neg <;> simp)
-  rw [Bool.or_eq_true] at h
-  rcases h with h | h
-  · exact absurd (by simpa using h) hne
-  · obtain ⟨v, h1, h2⟩ := List.any_eq_true.1 h
-    exact ⟨v, h1, by simpa using h2⟩
-
-theorem sgn_rv {ns : List Int} (h : ∀ v ∈ ns, 0 < v ∧ Rv v = true) (neg) : ∀ v ∈ sgn neg ns, Rv v = true := by
-  intro v hv
-  unfold sgn at hv
-  split at hv
-  · cases ns with
-    | nil => cases hv
-    | cons n t =>
-      rcases List.mem_cons.1 hv with rfl | hv
-      · have := (h n (by simp)).2; simpa [Rv] using this
-      · exact (h v (by simp [hv])).2
-  · exact (h v hv).2
-theorem rv_range {v : Int} (h : Rv v = true) : -1000 < v ∧ v < 1000 := by
-  have key : ∀ n ∈ resv, n < 1000 := by decide
-  have : v.natAbs ∈ resv := by simpa [Rv] using h
-  have := key _ this; omega
-
-variable {p : List Char} {c : List Nat} {neg : Bool} {A C : List Int} {L : List (List Int)}
+variable {p : List Char} {c : List Nat} {neg : Bool} {A C : List Int}
 
 /-- 만들어진 입력의 수들 -/
 def nms (A C : List Int) (neg : Bool) (ns : List Int) : List Int := A ++ sgn neg ns ++ (C ++ [-1000])
@@ -307,23 +320,27 @@ theorem mem_nms {ns v} : v ∈ nms A C neg ns ↔ v ∈ A ++ C ∨ v ∈ sgn neg
   constructor
   · rintro ((h | h) | h | h) <;> simp [h]
   · rintro ((h | h) | h | h) <;> simp [h]
+/-- 다섯 수가 갖추어야 할 것: 비워 둔 수이고 겹치지 않는다 -/
+structure Gd (P : Int → Bool) (neg : Bool) (ns : List Int) : Prop where
+  len : ns.length = 5
+  res : ∀ v ∈ sgn neg ns, P v = true
+  nd : (sgn neg ns).Nodup
 theorem nms_len {ns} (h : ns.length = 5) : (nms A C neg ns).length = A.length + C.length + 6 := by
   have : (sgn neg ns).length = 5 := by unfold sgn; split; cases ns; simp at h; simpa using h; exact h
   simp [nms, this]; omega
 
-theorem Jt.valid (J : Jt p c neg A C) (hL : libOk L = true) {ns} (hn : ns ∈ L) : Valid (nms A C neg ns) := by
-  obtain ⟨h1, h2, _, h4⟩ := libOk_1 hL hn
-  have hr := sgn_rv h2 neg
+theorem Jt.valid (J : Jt P p c neg A C) (hP : Rsv P) {ns} (hn : Gd P neg ns) : Valid (nms A C neg ns) := by
+  have hr := hn.res
   have hl := J.len
-  refine ⟨by rw [nms_len h1]; omega, by rw [nms_len h1]; omega, fun v hv => ?_, ?_⟩
+  refine ⟨by rw [nms_len hn.len]; omega, by rw [nms_len hn.len]; omega, fun v hv => ?_, ?_⟩
   · rcases mem_nms.1 hv with h | h | h
     · have := J.vals v h; omega
-    · have := rv_range (hr v h); omega
+    · have := hP.rng _ (hr v h); omega
     · omega
   · have nd := List.nodup_append.1 J.nd
     unfold nms
     rw [List.nodup_append]
-    refine ⟨List.nodup_append.2 ⟨nd.1, h4 neg, fun a ha b hb e => ?_⟩, List.nodup_append.2 ⟨nd.2.1, by simp, fun a ha b hb e => ?_⟩, fun a ha b hb e => ?_⟩
+    refine ⟨List.nodup_append.2 ⟨nd.1, hn.nd, fun a ha b hb e => ?_⟩, List.nodup_append.2 ⟨nd.2.1, by simp, fun a ha b hb e => ?_⟩, fun a ha b hb e => ?_⟩
     · subst e; have := (J.vals a (List.mem_append_left _ ha)).2.2; rw [hr a hb] at this; cases this
     · have := (J.vals a (List.mem_append_right _ ha)).1; rw [List.mem_singleton.1 hb] at e; omega
     · subst e
@@ -331,50 +348,61 @@ theorem Jt.valid (J : Jt p c neg A C) (hL : libOk L = true) {ns} (hn : ns ∈ L)
       · exact nd.2.2 a ha a hb rfl
       · have := (J.vals a (List.mem_append_left _ ha)).1; rw [List.mem_singleton.1 hb] at this; omega
       · have := (J.vals a (List.mem_append_right _ hb)).2.2; rw [hr a ha] at this; cases this
-      · have := rv_range (hr a ha); rw [List.mem_singleton.1 hb] at this; omega
+      · have := hP.rng _ (hr a ha); rw [List.mem_singleton.1 hb] at this; omega
 
-theorem okc_text (xs : List Int) : Okc (text xs) := by
-  intro c h
-  obtain ⟨y, _, h⟩ := List.mem_flatMap.1 h
-  rcases List.mem_append.1 h with h | h
-  · cases y with
-    | ofNat n => exact show_c _ _ c h
-    | negSucc n =>
-      rcases List.mem_cons.1 h with e | e
-      · subst e; decide
-      · exact show_c _ _ c e
-  · simp at h; subst h; decide
+/-- 정답은 `-1` 로 시작한다 -/
+theorem Jt.head (J : Jt P p c neg A C) (hP : Rsv P) {ns T} (hn : Gd P neg ns) (ha : Accept (nms A C neg ns) T) : ∃ r, T = '-' :: '1' :: r := by
+  obtain ⟨v, hv⟩ := acc ha
+  obtain ⟨r, e⟩ := srt_head (l := nms A C neg ns) (m := -1000) (mem_nms.2 (.inr (.inr rfl))) (fun v h' => ((J.valid hP hn).2.2.1 v h').1)
+  rw [e, text_cons', show showInt (-1000) = ['-', '1', '0', '0', '0'] by decide] at hv
+  rcases T with _ | ⟨a, _ | ⟨b, T⟩⟩
+  · unfold nlv at hv; split at hv <;> simp at hv
+  · unfold nlv at hv; split at hv <;> simp at hv
+  · simp at hv; exact ⟨T, by rw [hv.1, hv.2.1]⟩
+/-- 정답이 같으면 다섯 수도 같다 -/
+theorem Jt.same (J : Jt P p c neg A C) (hP : Rsv P) {ns ms T} (hn : Gd P neg ns) (hm : Gd P neg ms) (ha : Accept (nms A C neg ns) T) (ha' : Accept (nms A C neg ms) T) :
+    ∀ v ∈ sgn neg ns, v ∈ sgn neg ms := by
+  intro v h1
+  rcases mem_nms.1 (accept_mem ha ha' (J.valid hP hn).2.2.1 (J.valid hP hm).2.2.1 (by rw [nms_len hn.len, nms_len hm.len]) v (mem_nms.2 (.inr (.inl h1)))) with h | h | h
+  · have := (J.vals v h).2.2; rw [hn.res v h1] at this; cases this
+  · exact h
+  · have := hP.rng v (hn.res v h1); omega
 
-/-- `상` 을 만나기 전에 o 를 찍었을 때, 그 뒤의 입력들 -/
-def Jt.fz (J : Jt p c neg A C) (hL : libOk L = true) (o : List Char) (ho : o.length ≤ 1) : Fz where
-  Z := fun z => ∃ ns ∈ L, z = cod ns
-  R := text (C ++ [-1000])
-  Ans := fun z T => ∃ ns ∈ L, z = cod ns ∧ Accept (nms A C neg ns) (o ++ T)
-  ch := by rintro _ ⟨ns, h, rfl⟩; exact (libOk_1 hL h).2.2.1
-  sg := by
-    rintro z T _ ⟨ns, h, rfl, ha⟩
-    obtain ⟨v, hv⟩ := acc ha
-    obtain ⟨r, e⟩ := srt_head (l := nms A C neg ns) (m := -1000) (mem_nms.2 (.inr (.inr rfl))) (fun v h' => ((J.valid hL h).2.2.1 v h').1)
-    rw [e, text_cons', show showInt (-1000) = ['-', '1', '0', '0', '0'] by decide] at hv
-    rcases o with _ | ⟨c, _ | ⟨c', o⟩⟩
-    · rcases T with _ | ⟨a, T⟩
-      · unfold nlv at hv; split at hv <;> simp at hv
-      · simp at hv; exact ⟨a, T, rfl, .inl hv.1⟩
-    · rcases T with _ | ⟨a, T⟩
-      · unfold nlv at hv; split at hv <;> simp at hv
-      · simp at hv; exact ⟨a, T, rfl, .inr hv.2.1⟩
-    · simp at ho
-  dif := by
-    rintro z z' T _ _ hne ⟨ns, h, rfl, ha⟩ ⟨ms, h', rfl, ha'⟩
-    have hne : ns ≠ ms := fun e => hne (by rw [e])
-    obtain ⟨v, h1, h2⟩ := libOk_2 hL h h' hne neg
-    have l1 := (libOk_1 hL h).1; have l2 := (libOk_1 hL h').1
-    have := accept_mem ha ha' (J.valid hL h).2.2.1 (J.valid hL h').2.2.1 (by rw [nms_len l1, nms_len l2]) v (mem_nms.2 (.inr (.inl h1)))
-    have hr := sgn_rv (libOk_1 hL h).2.1 neg v h1
-    rcases mem_nms.1 this with h | h | h
-    · have := (J.vals v h).2.2; rw [hr] at this; cases this
-    · exact h2 h
-    · have := rv_range hr; omega
+/-! ### 7자 풀이의 시작 -/
+
+/-- 앞부분 pfx 를 읽고 o 를 찍은 뒤 빈 큐로 k 에 있다: 뒤에 무엇이 오든 옳은 실행이 여기서 이어진다 -/
+structure Rea (g : List (List Char)) (k : Ctl) (pfx o : List Char) : Prop where
+  s : k.s = 1 ∨ k.s = 2
+  o1 : o.length ≤ 1
+  run : ∀ xs, Valid xs → ∀ y, pfx ++ y = inputText xs → ∃ n T, veval wrap64 g n k 21 [] y = some T ∧ Accept xs (o ++ T)
+
+/-- **7자 풀이는 `상` 을 일찍 만나고, 그 자리에서 비워 둔 수들로 이어 갈 수 있다.** `타` 와 `다` 의 증명이 모두 여기서 출발한다. -/
+theorem Shp.begin {a : Op} {src : List Char} (B : Shp a src) (hP : Rsv P) (h : Solves wrap64 src) : ∃ k p o c neg A C, Rea (rows src) k p o ∧
+    Jt P p c neg A C ∧ (c = [] ∨ c = [10] ∨ (c = [57, 10] ∧ p = [])) ∧ (c = [] ∨ (Fm9 p ∧ ∃ C', C = [200, 202, 204] ++ C')) := by
+  obtain ⟨a, ha, ⟨o0, k, w, ho, h5, h6, _, hR, hz⟩, hres⟩ := soon_pick hP h B.len (fun r c ch h h' => B.no_nop h h') B.okay
+  obtain ⟨p, o, e1, hp⟩ := rch_prefix B.okay hR
+  have e2 : p ++ (w ++ text (bl 378 66 (a / 6^66))) = hd9 ++ text (bl 444 0 a) := by
+    have e3 : (p ++ (w ++ text (bl 378 66 (a / 6^66)))) ++ (yy ++ fin1) = (hd9 ++ text (bl 444 0 a)) ++ (yy ++ fin1) := by
+      rw [← inp_split ha, ← inp1, e1]; simp
+    exact List.append_cancel_right e3
+  -- 앞부분의 출력은 한 글자 이하이다
+  have ho2 : o.length ≤ 1 := by
+    obtain ⟨n, T, e, _⟩ := solve_veval h B.okay _ (valid_ba a 1000 (.inl rfl))
+    rw [inp1, inp_split ha] at e
+    obtain ⟨m, T', f1, f2⟩ := hz _ _ _ e
+    rw [← e2, List.append_assoc] at e
+    obtain ⟨m', T2, f3, f4⟩ := hp _ _ _ e
+    have := veval_det _ _ _ _ _ _ _ _ f1 f3
+    subst this
+    rw [← List.append_cancel_right (f2.symm.trans f4)]; exact ho
+  have hr : Rea (rows src) k p o := ⟨by omega, ho2, fun xs hv y hy => by
+    obtain ⟨n, T, e, hacc⟩ := solve_veval h B.okay _ hv
+    rw [← hy] at e
+    obtain ⟨m, T', f1, f2⟩ := hp _ _ _ e
+    exact ⟨m, T', f1, by rw [← f2]; exact hacc⟩⟩
+  obtain ⟨c, neg, A, C, J, h3, hF⟩ := feed_of hP ha hres e2
+  exact ⟨k, p, o, c, neg, A, C, hr, J, h3, hF⟩
 
 end Aheui
 #print axioms Aheui.feed_of
+#print axioms Aheui.Shp.begin

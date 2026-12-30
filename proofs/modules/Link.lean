@@ -11,7 +11,7 @@ def On (lo x : Nat → Int) : Prop := ∀ i, x i = lo i ∨ x i = lo i + 2
 
 /-- r0 번째 글자부터 남은 입력들. `I x i` 는 i 번째부터의 입력이고 `Good x T` 는 T 가 그 입력의 옳은 출력이라는 뜻이다. e 는 첫 출력의 문자 코드이다. -/
 structure Fam (r0 : Nat) where
-  small : r0 ≤ 4
+  small : r0 ≤ 2
   lo : Nat → Int
   hlo : ∀ i, lo i = 49 ∨ lo i = 53
   e : Int
@@ -185,9 +185,7 @@ theorem sim_step (G : Grid g m) {s D k} (S : Tally r0 s D) (hA : G.At s.pos k) (
         refine Classical.byContradiction fun hn => ?_
         have h1 := S.lt (by simp)
         have h2 := F.small
-        by_cases h3 : r0 ≤ 2
-        · exact List.not_mem_nil ((S.ids 2).2 ⟨by unfold Free; omega, h3, by omega⟩)
-        · exact List.not_mem_nil ((S.ids r0).2 ⟨by unfold Free; omega, by omega, h1⟩)
+        exact List.not_mem_nil ((S.ids 2).2 ⟨by unfold Free; omega, h2, by omega⟩)
       refine ⟨next g k (decide (c ≠ 0)), s.rd, G.next_s hA, S.lt (by simp), hrd, fun x hx => ?_⟩
       obtain ⟨n, T, a1, a2, a3⟩ := h x hx
       obtain ⟨n', b1, b2⟩ := vstep' a2 (show vexec wrap64 (fetch g k) 21 _ _ = .ok (decide (c ≠ 0)) [] 21 [] _ by rw [hf]; rfl)

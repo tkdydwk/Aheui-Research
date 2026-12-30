@@ -1,5 +1,5 @@
 import Rail
-import NoSub
+import Feed
 /-! # 명령 순서를 따라가기
   `상` 을 지난 뒤의 실행을 배치 위의 길(`Wd.Path`)과 큐의 값(`runL`)으로 나누어 본다.
   실제로 끝까지 가는 옳은 실행 하나가 그 길을 지나면, 길의 걸음마다 ㅎ 이나 맣 이 끼어들지 않는다(`CT`). 그다음부터는 어떤 입력이든 같은 길을 간다. -/
@@ -174,8 +174,6 @@ def val (a : Nat) : Int := wrap64 a
 theorem val_zero {a : Nat} (h : a < 2^64) : val a = 0 ↔ a = 0 := by unfold val wrap64; omega
 theorem val_add (a b : Nat) : wrap64 (val b + val a) = val ((a + b) % 2^64) := by unfold val wrap64; omega
 theorem val_small {a : Nat} (h : a < 2^63) : val a = a := by unfold val wrap64; omega
-/-- 글자 번호의 목록을 입력으로 -/
-def txt (z : List Nat) : List Char := z.map Char.ofNat
 
 /-- `one` 을 자연수로. 정해 둔 글자 z 를 다 읽었으면 `none`. -/
 def oneN (c : Nat) (q z : List Nat) : Option (List Nat × List Nat × Bool) :=
