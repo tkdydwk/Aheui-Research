@@ -18,7 +18,7 @@ def use(m): return sorted(set(firm(m)) | ({1} if not m >> 1 & 1 else set()))
 for (m, k), ws in files.items():
     put(f'W{m}_{k}', 'import Walk\n' + ''.join(f'import F{m}_{c}\n' for c in use(m)) + 'namespace Aheui\nset_option maxRecDepth 100000\n' +
         ''.join(f"theorem {n} : start' {m} {tb(m)} {rd} {p} = true := by decide +kernel\n" for n, rd, p in ws) + 'end Aheui\n')
-s = 'import WalkOk\n' + ''.join(f'import W{m}_{k}\n' for m, k in files) + '''/-! # 탐색 전체 (genwalk.py 가 만든 파일) -/
+s = 'import WalkOk\nimport Flights\n' + ''.join(f'import W{m}_{k}\n' for m, k in files) + '''/-! # 탐색 전체 (genwalk.py 가 만든 파일) -/
 namespace Aheui
 set_option maxRecDepth 100000
 '''

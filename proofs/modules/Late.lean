@@ -30,15 +30,6 @@ theorem ex_inp {A o s l i f out s' l' i'} (ho : Okay A o) (hr : o ≠ .readChr) 
   · subst e; cases l <;> cases h <;> exact ⟨rfl, fun _ => rfl⟩
   · subst e; cases h; exact ⟨rfl, fun _ => rfl⟩
   · exact (vexec_arith eA h).2
-theorem run_step {n k s l i T f out s' l' i'} (h : veval wrap64 g n k s l i = some T) (e : vexec wrap64 (fetch g k) s l i = .ok f out s' l' i') :
-    ∃ m T', veval wrap64 g m (next g k f) s' l' i' = some T' ∧ T = out ++ T' := by
-  cases n with
-  | zero => simp [veval] at h
-  | succ n =>
-    simp only [veval, e] at h
-    cases e3 : veval wrap64 g n (next g k f) s' l' i' with
-    | none => rw [e3] at h; cases h
-    | some T3 => rw [e3] at h; simp at h; exact ⟨n, T3, e3, h.symm⟩
 theorem ok_step {g n k s l i f out s' l' i' T} (h : veval wrap64 g n (next g k f) s' l' i' = some T) (e : vexec wrap64 (fetch g k) s l i = .ok f out s' l' i') :
     veval wrap64 g (n+1) k s l i = some (out ++ T) := by simp only [veval, e, h]; rfl
 theorem suf_ex {A o s l i f out s' l' i'} (ho : Okay A o) (e : vexec wrap64 o s l i = .ok f out s' l' i') : i' <:+ i := by
@@ -76,7 +67,7 @@ theorem splitB {g' A} (hc : Cut g g') (hok : ∀ k, Okay A (fetch g k)) : ∀ n 
   | succ n ih =>
     intro k l i T hk h
     by_cases hs : fetch g k = .sel 21
-    · obtain ⟨m, T1, h1, h2⟩ := run_step h (sel_step hs)
+    · obtain ⟨m, T1, h1, h2⟩ := vstep h (sel_step hs)
       refine ⟨[], T, 1, by simp [veval, hc.sel k hs, vexec], rfl, .inr ⟨_, i, m, List.suffix_refl _, ⟨k, true, ⟨by rw [hs]; decide, hk⟩, rfl⟩, by rw [h1, h2]; rfl⟩⟩
     · obtain ⟨c1, c2⟩ := hc.same k hs
       cases e : vexec wrap64 (fetch g k) 0 l i with
@@ -84,7 +75,7 @@ theorem splitB {g' A} (hc : Cut g g') (hok : ∀ k, Okay A (fetch g k)) : ∀ n 
       | stuck => simp [veval, e] at h
       | ok f out s' l' i' =>
         have := stay (hok k) hs e; subst this
-        obtain ⟨m, T1, h1, h2⟩ := run_step h e
+        obtain ⟨m, T1, h1, h2⟩ := vstep h e
         have h3 : ∃ o T' m, veval wrap64 g' m (next g k f) 0 l' i' = some o ∧ T1 = o ++ T' ∧ Tail g i' T' := by
           simp only [veval, e] at h
           cases e1 : veval wrap64 g n (next g k f) 0 l' i' with
@@ -110,7 +101,7 @@ theorem splitS {g' A} (hc : Cut g g') (hok : ∀ k, Okay A (fetch g k)) (fin : L
     by_cases hs : fetch g k = .sel 21
     · left
       have hn := next_s12 (g := g) (f := true) k1 k2
-      exact ⟨[], next g k true, x, hx, List.suffix_refl _, fun z n T h => run_step h (sel_step hs), hn.1, hn.2, hR.go (by simp [hx]) (sel_step hs)⟩
+      exact ⟨[], next g k true, x, hx, List.suffix_refl _, fun z n T h => vstep h (sel_step hs), hn.1, hn.2, hR.go (by simp [hx]) (sel_step hs)⟩
     · obtain ⟨c1, c2⟩ := hc.same k hs
       cases e : vexec wrap64 (fetch g k) 0 l (x ++ fin) with
       | halt => simp only [veval, e] at h; cases h; exact .inr ⟨[], [], 1, by simp [veval, c1, e], rfl, .inl rfl⟩
@@ -139,7 +130,7 @@ theorem splitS {g' A} (hc : Cut g g') (hok : ∀ k, Okay A (fetch g k)) (fin : L
         rcases ih _ _ _ _ (hR.go (by simp [hx]) e) hn.1 hn.2 a1 with ⟨o, k', x2, d1, d2, d3, d5⟩ | ⟨o, T', m, d1, d2, d3⟩
         · left
           refine ⟨out ++ o, k', x2, d1, d2.trans hx', fun z n T h => ?_, d5⟩
-          obtain ⟨m, T1, b1, b2⟩ := run_step h (e' z)
+          obtain ⟨m, T1, b1, b2⟩ := vstep h (e' z)
           obtain ⟨m2, T2, b3, b4⟩ := d3 z m T1 b1
           exact ⟨m2, T2, b3, by rw [b2, b4, List.append_assoc]⟩
         · right
@@ -191,79 +182,50 @@ theorem hasop_fetch {g : List (List Char)} {k o} (h0 : o ≠ .nop) (h : fetch g 
   cases e : cellAt g k.r k.c with
   | none => rw [e] at h; exact absurd h.symm h0
   | some ch => rw [e] at h; exact ⟨ch, e, h⟩
-/-- 서로 다른 명령 L 가 글자 수만큼 있으면 명령마다 칸이 하나뿐이다. -/
+/-- 서로 다른 명령 L 가 글자 수만큼 있으면, 모든 글자는 그 명령들이 놓인 칸에 하나씩 있다. -/
+theorem all_cells {L : List Op} (hL : L.Nodup) (hu : ∀ o ∈ L, o ≠ .nop ∧ Uses src o) (hc : hangulCount src ≤ L.length) :
+    ∃ f : Op → Nat × Nat, (∀ x ∈ L, HasOp (rows src) x (f x)) ∧ ∀ q ch, cellAt (rows src) q.1 q.2 = some ch → isHangul ch = true → ∃ x ∈ L, q = f x := by
+  classical
+  obtain ⟨P, hP, hin⟩ := positions src
+  let f : Op → Nat × Nat := fun x => if h : ∃ p, HasOp (rows src) x p then h.choose else (0, 0)
+  have hf : ∀ x ∈ L, HasOp (rows src) x (f x) := by
+    intro x hx
+    have h := hasop_of_uses (hu x hx).1 (hu x hx).2
+    simp only [f, dif_pos h]; exact h.choose_spec
+  refine ⟨f, hf, fun q ch h hh => Classical.byContradiction fun hn => ?_⟩
+  have nd : (q :: L.map f).Nodup := by
+    refine List.nodup_cons.2 ⟨fun hm => ?_, ?_⟩
+    · obtain ⟨x, hx, e⟩ := List.mem_map.1 hm; exact hn ⟨x, hx, e.symm⟩
+    · rw [List.nodup_iff_pairwise_ne, List.pairwise_map]
+      refine (List.nodup_iff_pairwise_ne.1 hL).imp_of_mem fun {a b} ha hb hab e => hab ?_
+      obtain ⟨c, h1, h2⟩ := hf a ha; obtain ⟨c', h3, h4⟩ := hf b hb
+      rw [e, h3] at h1; cases h1; rw [← h2, ← h4]
+  have := (Card.list P).len _ nd (by
+    intro x hx
+    rcases List.mem_cons.1 hx with e | e
+    · subst e; exact hin _ _ ch h hh
+    · obtain ⟨y, hy, rfl⟩ := List.mem_map.1 e
+      obtain ⟨ch', a, b⟩ := hf y hy
+      exact hin _ _ ch' a (isHangul_of_op (by rw [b]; exact (hu y hy).1)))
+  simp at this; omega
+/-- 그러면 명령마다 칸이 하나뿐이다. -/
 theorem cell_uniq {L : List Op} (hL : L.Nodup) (hu : ∀ o ∈ L, o ≠ .nop ∧ Uses src o) (hc : hangulCount src ≤ L.length)
     {o p p'} (ho : o ∈ L) (h1 : HasOp (rows src) o p) (h2 : HasOp (rows src) o p') : p = p' := by
-  classical
-  apply Classical.byContradiction
-  intro hne
-  obtain ⟨P, hP, hin⟩ := positions src
-  let f : Op → Nat × Nat := fun x => if h : ∃ p, HasOp (rows src) x p then h.choose else (0, 0)
-  have hf : ∀ x ∈ L, HasOp (rows src) x (f x) := by
-    intro x hx
-    have h := hasop_of_uses (hu x hx).1 (hu x hx).2
-    simp only [f, dif_pos h]; exact h.choose_spec
-  have un : ∀ {x y q}, HasOp (rows src) x q → HasOp (rows src) y q → x = y := by
-    rintro x y q ⟨c, a, b⟩ ⟨c', a', b'⟩; rw [a] at a'; cases a'; rw [← b, ← b']
-  have hex : ∃ q, HasOp (rows src) o q ∧ q ≠ f o := by
-    by_cases h : p = f o
-    · exact ⟨p', h2, fun e => hne (h.trans e.symm)⟩
-    · exact ⟨p, h1, h⟩
-  obtain ⟨q, hq, hqn⟩ := hex
-  have inP : ∀ {x r}, x ≠ .nop → HasOp (rows src) x r → r ∈ P := by
-    rintro x ⟨r, c⟩ hx ⟨ch, a, b⟩
-    refine hin r c ch a ?_
-    apply Classical.byContradiction
-    intro hh; apply hx; rw [← b]; simp only [Bool.not_eq_true] at hh; simp [opOf, hh]
-  have nd : (q :: L.map f).Nodup := by
-    refine List.nodup_cons.2 ⟨?_, ?_⟩
-    · intro hm
-      obtain ⟨x, hx, e⟩ := List.mem_map.1 hm
-      have := un (hf x hx) (e ▸ hq)
-      subst this; exact hqn e.symm
-    · rw [List.nodup_iff_pairwise_ne, List.pairwise_map]
-      refine (List.nodup_iff_pairwise_ne.1 hL).imp_of_mem ?_
-      intro a b ha hb hab e
-      exact hab (un (hf a ha) (e ▸ hf b hb))
-  have := (Card.list P).len _ nd (by
-    intro x hx
-    rcases List.mem_cons.1 hx with e | e
-    · subst e; exact inP (hu o ho).1 hq
-    · obtain ⟨y, hy, e⟩ := List.mem_map.1 e
-      subst e; exact inP (hu y hy).1 (hf y hy))
-  simp at this; omega
-
-/-- 서로 다른 명령 L 가 글자 수만큼 있으면 ㅇ 같은 쓸모없는 글자는 없다 -/
+  obtain ⟨f, hf, all⟩ := all_cells hL hu hc
+  have key : ∀ {q}, HasOp (rows src) o q → q = f o := fun {q} h => by
+    obtain ⟨ch, a, b⟩ := h
+    obtain ⟨x, hx, e⟩ := all q ch a (isHangul_of_op (by rw [b]; exact (hu o ho).1))
+    obtain ⟨c, h3, h4⟩ := hf x hx
+    rw [← e, a] at h3; cases h3
+    rw [e, ← h4, b]
+  rw [key h1, key h2]
+/-- ㅇ 같은 쓸모없는 글자도 없다. -/
 theorem no_spare {L : List Op} (hL : L.Nodup) (hu : ∀ o ∈ L, o ≠ .nop ∧ Uses src o) (hc : hangulCount src ≤ L.length)
     {r c ch} (h : cellAt (rows src) r c = some ch) (hh : isHangul ch = true) : opOf ch ≠ .nop := by
-  classical
-  intro e
-  obtain ⟨P, hP, hin⟩ := positions src
-  let f : Op → Nat × Nat := fun x => if h : ∃ p, HasOp (rows src) x p then h.choose else (0, 0)
-  have hf : ∀ x ∈ L, HasOp (rows src) x (f x) := by
-    intro x hx
-    have h := hasop_of_uses (hu x hx).1 (hu x hx).2
-    simp only [f, dif_pos h]; exact h.choose_spec
-  have un : ∀ {x y q}, HasOp (rows src) x q → HasOp (rows src) y q → x = y := by
-    rintro x y q ⟨c, a, b⟩ ⟨c', a', b'⟩; rw [a] at a'; cases a'; rw [← b, ← b']
-  have nd : ((r, c) :: L.map f).Nodup := by
-    refine List.nodup_cons.2 ⟨fun hm => ?_, ?_⟩
-    · obtain ⟨x, hx, e2⟩ := List.mem_map.1 hm
-      exact (hu x hx).1 (un (hf x hx) (e2 ▸ ⟨ch, h, e⟩))
-    · rw [List.nodup_iff_pairwise_ne, List.pairwise_map]
-      refine (List.nodup_iff_pairwise_ne.1 hL).imp_of_mem ?_
-      intro a b ha hb hab e
-      exact hab (un (hf a ha) (e ▸ hf b hb))
-  have := (Card.list P).len _ nd (by
-    intro x hx
-    rcases List.mem_cons.1 hx with e | e
-    · subst e; exact hin r c ch h hh
-    · obtain ⟨y, hy, e⟩ := List.mem_map.1 e
-      subst e
-      obtain ⟨ch', a, b⟩ := hf y hy
-      refine hin _ _ ch' a ?_
-      apply Classical.byContradiction
-      intro hh'; apply (hu y hy).1; rw [← b]; simp only [Bool.not_eq_true] at hh'; simp [opOf, hh'])
-  simp at this; omega
+  obtain ⟨f, hf, all⟩ := all_cells hL hu hc
+  obtain ⟨x, hx, e⟩ := all (r, c) ch h hh
+  obtain ⟨c', h3, h4⟩ := hf x hx
+  rw [← e, h] at h3; cases h3
+  rw [h4]; exact (hu x hx).1
 
 end Aheui

@@ -240,4 +240,15 @@ theorem six_of_accept {xs : List Int} {out : List Char} (e : '6' ∈ text (sort 
   · rw [h]; exact e
   · rw [← h] at e; simpa using e
 
+/-- 끝까지 가는 실행에서 한 걸음을 떼어 낸다 -/
+theorem vstep {w g n k s l i T f o s' l' i'} (h : veval w g n k s l i = some T) (e : vexec w (fetch g k) s l i = .ok f o s' l' i') :
+    ∃ m T', veval w g m (next g k f) s' l' i' = some T' ∧ T = o ++ T' := by
+  cases n with
+  | zero => simp [veval] at h
+  | succ n =>
+    simp only [veval, e] at h
+    cases e1 : veval w g n (next g k f) s' l' i' with
+    | none => rw [e1] at h; cases h
+    | some T' => rw [e1] at h; simp at h; exact ⟨n, T', e1, h.symm⟩
+
 end Aheui

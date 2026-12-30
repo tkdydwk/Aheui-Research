@@ -206,12 +206,6 @@ theorem seven_shape (W : Nice w) (h : Solves w src) (h7 : hangulCount src ≤ 7)
   · simp
   all_goals exact absurd h (no_shrink W.small src (ok _ (by simp)))
 
-theorem seven_shape_64 (h : Solves wrap64 src) (h7 : hangulCount src ≤ 7) (hq : Uses src (.sel 21)) :
-    ∃ o, (o = .add ∨ o = .sub) ∧
-      (∀ x ∈ [.halt, .printChr, .readChr, .br, .dup, .sel 21, o], Uses src x) ∧
-      (∀ x, Uses src x → x = .nop ∨ x ∈ [.halt, .printChr, .readChr, .br, .dup, .sel 21, o]) :=
-  seven_shape nice_wrap64 h h7 hq
-
 end Aheui
 #print axioms Aheui.need_two_makers_w
-#print axioms Aheui.seven_shape_64
+#print axioms Aheui.seven_shape

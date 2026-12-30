@@ -270,24 +270,6 @@ theorem feed_of (hP : Rsv P) {a} (ha : a < 6^444) (hR : ∀ v ∈ ba a, P v = fa
         generalize pq (a / 6^66 % 6) = pp at h1 h2
         have h3 := (bl_mem 66 0 a (by omega) t hmem).1
         unfold bs at h1 h3; simp at h1 h3; omega
-      have famv : Fm9 (hd9 ++ (text L1 ++ showInt v')) := by
-        refine ⟨[10], L1 ++ [v'], by simp, ?_, fun t ht => ?_, by simp; omega, fun ys hl => ?_⟩
-        · have nd0 : (L1 ++ [v]).Nodup := nd.sublist ((List.Sublist.refl _).append (List.singleton_sublist.2 (List.mem_cons_self ..)))
-          rcases hv' with rfl | hv'
-          · exact nd0
-          · rw [List.nodup_append] at nd0 ⊢
-            refine ⟨nd0.1, by simp, fun s hs t ht e => ?_⟩
-            rw [List.mem_singleton.1 ht] at e; subst e
-            have := (hneg.2 s (List.mem_append_left _ hs)).2; omega
-        · rcases List.mem_append.1 ht with h | h
-          · have := hneg.2 t (List.mem_append_left _ h); exact ⟨this.1, .inl this.2⟩
-          · rw [List.mem_singleton.1 h]
-            rcases hv' with rfl | hv'
-            · have := hneg.2 v' (List.mem_append_right _ (List.mem_singleton.2 rfl)); exact ⟨this.1, .inl this.2⟩
-            · exact ⟨by omega, .inr hv'⟩
-        · rw [inp901b (by simp at hl ⊢; omega), text_app (L1 ++ [v']), text_app L1]
-          simp [hd9, text, txt]
-      have hC := cc9_ok hP (n := 895 - (L1.length + 1) - 3) (by omega)
       have hA : (L1 ++ [v']).Nodup ∧ ∀ t ∈ L1 ++ [v'], -1000 < t ∧ (t < -700 ∨ (-99 ≤ t ∧ t ≤ 99)) ∧ P t = false := by
         have nd0 : (L1 ++ [v]).Nodup := nd.sublist ((List.Sublist.refl _).append (List.singleton_sublist.2 (List.mem_cons_self ..)))
         refine ⟨?_, fun t ht => ?_⟩
@@ -303,6 +285,11 @@ theorem feed_of (hP : Rsv P) {a} (ha : a < 6^444) (hR : ∀ v ∈ ba a, P v = fa
             rcases hv' with rfl | hv'
             · have := hneg.2 v' (List.mem_append_right _ (List.mem_singleton.2 rfl)); exact ⟨this.1, .inl this.2, (val v' (by simp)).2.2⟩
             · exact ⟨by omega, .inr hv', hP.small _ hv'.1 hv'.2⟩
+      have famv : Fm9 (hd9 ++ (text L1 ++ showInt v')) := by
+        refine ⟨[10], L1 ++ [v'], by simp, hA.1, fun t ht => ⟨(hA.2 t ht).1, (hA.2 t ht).2.1⟩, by simp; omega, fun ys hl => ?_⟩
+        rw [inp901b (by simp at hl ⊢; omega), text_app (L1 ++ [v']), text_app L1]
+        simp [hd9, text, txt]
+      have hC := cc9_ok hP (n := 895 - (L1.length + 1) - 3) (by omega)
       refine ⟨[10], false, L1 ++ [v'], _, ⟨List.nodup_append.2 ⟨hA.1, hC.2.1, fun s hs t ht e => ?_⟩, fun t ht => ?_, by rw [hC.1]; simp; omega, fun n t _ ht => ?_⟩, .inr (.inl rfl), .inr ⟨famv, _, rfl⟩⟩
       · have := hA.2 s hs; have := hC.2.2 t ht; omega
       · rcases List.mem_append.1 ht with h | h

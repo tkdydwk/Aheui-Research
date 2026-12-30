@@ -9,16 +9,6 @@ import View
 그래서 첫째의 출력이 둘째나 셋째와 같거나, 셋 다 **첫 글자로 x 를 찍는다**. 코드의 길이, 걸음 수, 뒤에 오는 입력에는 조건이 없다. -/
 namespace Aheui
 
-theorem vstep {w g n k s l i T f o s' l' i'} (h : veval w g n k s l i = some T) (e : vexec w (fetch g k) s l i = .ok f o s' l' i') :
-    ∃ m T', veval w g m (next g k f) s' l' i' = some T' ∧ T = o ++ T' := by
-  cases n with
-  | zero => simp [veval] at h
-  | succ n =>
-    simp only [veval, e] at h
-    cases e1 : veval w g n (next g k f) s' l' i' with
-    | none => rw [e1] at h; cases h
-    | some T' => rw [e1] at h; simp at h; exact ⟨n, T', e1, h.symm⟩
-
 /-- 세 짝의 조건 -/
 structure Trio (w : Int → Int) (A : List Op) (x1 y1 x2 x3 y3 : Int) : Prop where
   n1 : x1 ≠ 0

@@ -1,4 +1,4 @@
-import Table
+import FlyFn
 import Lean
 /-! # 비행의 표를 만드는 프로그램
   `fly_tab% m c` 는 방향이 정해진 칸의 집합이 m 일 때 칸 c 에서 떠나는 비행의 표를 만들어 수로 적어 넣는다.

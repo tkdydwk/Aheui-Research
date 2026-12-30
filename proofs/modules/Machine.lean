@@ -1,4 +1,5 @@
 import Walk
+import Table
 import Seven
 /-! # 탐색이 따라가는 기계
   배치에서 남긴 것(`World`)은 비행마다의 줄 모양과, 칸마다 통과하는지 되돌리는지뿐이다. 큐에는 상수나 자유 글자의 번호만 있다.

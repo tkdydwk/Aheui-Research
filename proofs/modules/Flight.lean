@@ -1,5 +1,5 @@
 import Line
-import RailFn
+import FlyFn
 /-! # 줄의 모양은 유한하다
   한 줄 위에서 처음 만나는 글자는 다음 네 가지만으로 정해진다.
   떠난 칸과 홀짝이 같은 글자들의 순서 `E`, 다른 글자들의 순서 `O`, 앞으로 넘을 때 홀짝이 그대로인가 `pf`, 뒤로 넘을 때 그대로인가 `pb`.
@@ -176,6 +176,35 @@ theorem shape_nxt {L C I s e p q x y f} (hL : L.In C) (N : Names L C I) (hs : s 
 
 /-! ### 모양의 성질 -/
 
+theorem aft_mem {x y : Nat} : ∀ {l : List Nat}, aft x l = some y → y ∈ l := by
+  intro l; induction l with
+  | nil => intro h; cases h
+  | cons z t ih =>
+    intro h
+    unfold aft at h
+    split at h
+    · exact List.mem_cons_of_mem _ (List.mem_of_mem_head? h)
+    · exact List.mem_cons_of_mem _ (ih h)
+
+/-- 만나는 글자는 줄 위에 있다 -/
+theorem nxt_mem {S : Shape} {f x y} (h : S.nxt f x = some y) : y ∈ S.E ++ S.O := by
+  have key : ∀ (E O : List Nat) (p : Bool), (if x ∈ E then (aft x E).or (if p then E.head? else O.head?) else (aft x O).or (if p then E.head? else O.head?)) = some y → y ∈ E ∨ y ∈ O := by
+    intro E O p h
+    have hd : (if p then E.head? else O.head?) = some y → y ∈ E ∨ y ∈ O := by
+      intro h; cases p
+      · exact .inr (List.mem_of_mem_head? h)
+      · exact .inl (List.mem_of_mem_head? h)
+    split at h <;> rcases Option.or_eq_some_iff.1 h with h | ⟨_, h⟩
+    · exact .inl (aft_mem h)
+    · exact hd h
+    · exact .inr (aft_mem h)
+    · exact hd h
+  unfold Shape.nxt at h
+  cases f
+  · have := key S.E.reverse S.O.reverse S.pb h
+    simpa using this
+  · exact List.mem_append.2 (key S.E S.O S.pf h)
+
 /-- 번호 다섯 개가 겹치지 않게 놓인 모양 -/
 structure Shape.Ok (S : Shape) : Prop where
   nd : (S.E ++ S.O).Nodup
@@ -206,11 +235,6 @@ theorem shape_ok {L C I s e} (hL : L.In C) (N : Names L C I) : (shapeOf L I s e)
 
 /-! ### 모양을 모두 훑기 -/
 
-/-- `av` 의 번호를 겹치지 않게 늘어놓는 모든 방법에 P 를 확인한다 (n 은 늘어놓을 수 있는 최대 개수) -/
-def allArr (P : List Nat → Bool) : Nat → List Nat → List Nat → Bool
-  | 0, _, l => P l
-  | n+1, av, l => P l && av.all fun x => allArr P n (av.erase x) (x :: l)
-
 theorem allArr_spec {P : List Nat → Bool} : ∀ (n : Nat) (av l m : List Nat), allArr P n av l = true → m.Nodup → (∀ x ∈ m, x ∈ av) → av.length ≤ n →
     P (m.reverse ++ l) = true := by
   intro n; induction n with
@@ -231,11 +255,6 @@ theorem allArr_spec {P : List Nat → Bool} : ∀ (n : Nat) (av l m : List Nat),
         (fun y hy => (List.mem_erase_of_ne (fun e : y = x => nd.1 (by rw [← e]; exact hy))).2 (hm y (List.mem_cons_of_mem _ hy)))
         (by rw [List.length_erase_of_mem (hm x (List.mem_cons_self ..))]; omega)
       simpa using this
-
-/-- 칸 c 가 `E` 에 있는 모든 모양에 P 를 확인한다 -/
-def allShapes (c : Nat) (P : Shape → Bool) : Bool :=
-  allArr (fun l => (List.range (l.length + 1)).all fun i => !(l.take i).contains c ||
-    (P ⟨l.take i, l.drop i, true, true⟩ && P ⟨l.take i, l.drop i, true, false⟩ && P ⟨l.take i, l.drop i, false, true⟩ && P ⟨l.take i, l.drop i, false, false⟩)) 5 [0, 1, 2, 3, 4] []
 
 /-- **빠지는 모양은 없다.** -/
 theorem all_shapes {c P} (h : allShapes c P = true) {S : Shape} (hS : S.Ok) (hc : c ∈ S.E) : P S = true := by

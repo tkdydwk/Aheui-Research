@@ -41,50 +41,45 @@ theorem Shp.no_nop (B : Shp a src) {r c ch} (h : cellAt (rows src) r c = some ch
 /-- **7자 코드에서 온 배치.** 다섯 칸의 자리와 모음을 고른다. 다른 글자는 ㅎ 이나 맣 이다. -/
 theorem Shp.tile (B : Shp a src) : Nonempty (Tile a (rows src)) := by
   classical
-  have h1 := @nm_op a
+  have hu : ∀ x ∈ shL a, x ≠ .nop ∧ Uses src x := fun _ hx => ⟨B.ne hx, B.use _ hx⟩
   have h2 : ∀ x < 5, nmO a (opB a x) = some x := by rcases B.ari with rfl | rfl <;> decide
   have mem : ∀ x < 5, opB a x ∈ shL a := fun x hx => by match x, hx with | 0, _ => simp [opB, shL] | 1, _ => simp [opB, shL] | 2, _ => simp [opB, shL] | 3, _ => simp [opB, shL] | 4, _ => simp [opB, shL]
-  have cel : ∀ {r c x}, nmAt a (rows src) r c = some x → ∃ ch, cellAt (rows src) r c = some ch ∧ nmO a (opOf ch) = some x := fun {r c x} h => by
+  have cel : ∀ {r c x}, nmAt a (rows src) r c = some x → x < 5 ∧ HasOp (rows src) (opB a x) (r, c) := fun {r c x} h => by
+    refine ⟨nm_lt h, ?_⟩
     unfold nmAt at h
     cases e : cellAt (rows src) r c with
     | none => rw [e] at h; cases h
-    | some ch => rw [e] at h; exact ⟨ch, rfl, h⟩
-  have h3 : ∀ x, ∃ p : Nat × Nat × Char, x < 5 → nmAt a (rows src) p.1 p.2.1 = some x ∧ cellAt (rows src) p.1 p.2.1 = some p.2.2 := fun x => by
+    | some ch => rw [e] at h; exact ⟨ch, e, (nm_op h).2⟩
+  obtain ⟨f, hf, all⟩ := all_cells B.nd hu B.len
+  -- 칸마다 글자와 모음
+  have h3 : ∀ x, ∃ v : Char × Bool × Dir × Nat × (Bool → Bool), x < 5 → cellAt (rows src) (f (opB a x)).1 (f (opB a x)).2 = some v.1 ∧ opOf v.1 = opB a x ∧
+      (v.2.1 = true → Firm v.1 v.2.2.1 v.2.2.2.1) ∧ (v.2.1 = false → Slide v.1 v.2.2.2.2) := fun x => by
     by_cases hx : x < 5
-    · obtain ⟨p, ch, e1, e2⟩ := hasop_of_uses (B.ne (mem x hx)) (B.use _ (mem x hx))
-      exact ⟨(p.1, p.2, ch), fun _ => ⟨by unfold nmAt; simp only; rw [e1]; simp only; rw [e2]; exact h2 x hx, e1⟩⟩
-    · exact ⟨(0, 0, 'a'), fun h => absurd h hx⟩
-  obtain ⟨p, hp⟩ := Classical.axiomOfChoice h3
-  have h4 : ∀ x, ∃ v : Bool × Dir × Nat × (Bool → Bool), (v.1 = true → Firm (p x).2.2 v.2.1 v.2.2.1) ∧ (v.1 = false → Slide (p x).2.2 v.2.2.2) := fun x => by
-    rcases vowel (p x).2.2 with ⟨d, s, h⟩ | ⟨b, h⟩
-    · exact ⟨(true, d, s, fun _ => false), fun _ => h, (fun h => by cases h)⟩
-    · exact ⟨(false, .up, 0, b), (fun h => by cases h), fun _ => h⟩
-  obtain ⟨v, hv⟩ := Classical.axiomOfChoice h4
-  refine ⟨⟨fun x => (p x).1, fun x => (p x).2.1, fun x => (p x).2.2, fun x => (v x).2.1, fun x => (v x).2.2.1, fun x => (v x).2.2.2, fun x => (v x).1,
-    fun r c r' c' x h h' => ?_, fun x hx => (hp x hx).2, fun x hx => (hp x hx).1, fun x _ h => (hv x).1 h, fun x _ h => (hv x).2 h, fun r c ch h hh hn => ?_⟩⟩
-  · obtain ⟨ch, a1, a2⟩ := cel h
-    obtain ⟨ch', b1, b2⟩ := cel h'
-    obtain ⟨hx, a2⟩ := h1 a2
-    have := cell_uniq B.nd (fun _ hx => ⟨B.ne hx, B.use _ hx⟩) B.len (p := (r, c)) (p' := (r', c')) (mem x hx) ⟨ch, a1, a2⟩ ⟨ch', b1, (h1 b2).2⟩
-    simpa using this
-  · obtain ⟨l, h5, h6⟩ : ∃ l ∈ rows src, ch ∈ l := by
-      unfold cellAt at h
-      split at h
-      · cases h
-      · rename_i l e; exact ⟨l, List.mem_of_getElem? e, List.mem_of_getElem? h⟩
+    · obtain ⟨ch, e1, e2⟩ := hf _ (mem x hx)
+      rcases vowel ch with ⟨d, s, h⟩ | ⟨b, h⟩
+      · exact ⟨(ch, true, d, s, fun _ => false), fun _ => ⟨e1, e2, fun _ => h, (fun h => by cases h)⟩⟩
+      · exact ⟨(ch, false, .up, 0, b), fun _ => ⟨e1, e2, (fun h => by cases h), fun _ => h⟩⟩
+    · exact ⟨('a', false, .up, 0, fun _ => false), fun h => absurd h hx⟩
+  obtain ⟨v, hv⟩ := Classical.axiomOfChoice h3
+  refine ⟨⟨fun x => (f (opB a x)).1, fun x => (f (opB a x)).2, fun x => (v x).1, fun x => (v x).2.2.1, fun x => (v x).2.2.2.1, fun x => (v x).2.2.2.2, fun x => (v x).2.1,
+    fun r c r' c' x h h' => ?_, fun x hx => (hv x hx).1, fun x hx => ?_, fun x hx => (hv x hx).2.2.1, fun x hx => (hv x hx).2.2.2, fun r c ch h hh hn => ?_⟩⟩
+  · simpa using cell_uniq B.nd hu B.len (mem x (cel h).1) (cel h).2 (cel h').2
+  · unfold nmAt; rw [(hv x hx).1]; simp only; rw [(hv x hx).2.1]; exact h2 x hx
+  · obtain ⟨x, hx, e⟩ := all (r, c) ch h hh
+    obtain ⟨ch', h4, h5⟩ := hf x hx
+    rw [← e, h] at h4; cases h4
     have hn : nmO a (opOf ch) = none := by unfold nmAt at hn; rw [h] at hn; exact hn
-    have key : ∀ x < 5, opOf ch ≠ opB a x := fun x hx e => by rw [e, h2 x hx] at hn; cases hn
-    rcases B.only (opOf ch) ⟨ch, mem_rows h5 h6, rfl⟩ with e | e
-    · exact absurd e (B.no_nop h hh)
-    · simp only [shL, List.mem_cons, List.not_mem_nil, or_false] at e
-      rcases e with e | e | e | e | e | e | e
-      · exact .inl e
-      · exact .inr e
-      · exact absurd e (key 1 (by decide))
-      · exact absurd e (key 0 (by decide))
-      · exact absurd e (key 3 (by decide))
-      · exact absurd e (key 4 (by decide))
-      · exact absurd e (key 2 (by decide))
+    have key : ∀ y < 5, x ≠ opB a y := fun y hy e => by rw [h5, e, h2 y hy] at hn; cases hn
+    rw [h5]
+    simp only [shL, List.mem_cons, List.not_mem_nil, or_false] at hx
+    rcases hx with e | e | e | e | e | e | e
+    · exact .inl e
+    · exact .inr e
+    · exact absurd e (key 1 (by decide))
+    · exact absurd e (key 0 (by decide))
+    · exact absurd e (key 3 (by decide))
+    · exact absurd e (key 4 (by decide))
+    · exact absurd e (key 2 (by decide))
 
 /-! ### 빈 큐 -/
 

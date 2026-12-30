@@ -51,33 +51,9 @@ theorem Rail.Ok.rev {J : Rail} (h : J.Ok) : J.rev.Ok := by
   show (J.l.reverse.map Prod.fst).Nodup
   rw [List.map_reverse]; exact List.pairwise_reverse.2 (h.nd.imp fun h => h.symm)
 
-theorem shape_nxt_mem {S : Shape} {f x y} (h : S.nxt f x = some y) : y ∈ S.E ∨ y ∈ S.O := by
-  have am : ∀ {x z} {l : List Nat}, aft x l = some z → z ∈ l := by
-    intro x z l; induction l with
-    | nil => intro h; cases h
-    | cons a l ih =>
-      intro h; unfold aft at h; split at h
-      · exact List.mem_cons_of_mem _ (List.mem_of_mem_head? h)
-      · exact List.mem_cons_of_mem _ (ih h)
-  have core : ∀ (E O : List Nat) (p : Bool), (if x ∈ E then (aft x E).or (if p then E.head? else O.head?) else (aft x O).or (if p then E.head? else O.head?)) = some y → y ∈ E ∨ y ∈ O := by
-    intro E O p h
-    have hd : (if p then E.head? else O.head?) = some y → y ∈ E ∨ y ∈ O := fun h => by
-      cases p
-      · exact .inr (List.mem_of_mem_head? h)
-      · exact .inl (List.mem_of_mem_head? h)
-    split at h
-    · cases e : aft x E with
-      | none => rw [e] at h; exact hd h
-      | some z => rw [e] at h; cases h; exact .inl (am e)
-    · cases e : aft x O with
-      | none => rw [e] at h; exact hd h
-      | some z => rw [e] at h; cases h; exact .inr (am e)
-  cases f with
-  | true => exact core S.E S.O S.pf h
-  | false => have := core S.E.reverse S.O.reverse S.pb h; simpa using this
 /-- 다음 글자도 그 줄 위에 있다 -/
 theorem rail_nxt_mem {J : Rail} {s f x y} (h : J.nxt s f x = some y) : y ∈ J.l.map Prod.fst := by
-  have hz := shape_nxt_mem h
+  have hz := List.mem_append.1 (nxt_mem h)
   unfold Rail.shape at hz
   cases s with
   | false => simpa using hz

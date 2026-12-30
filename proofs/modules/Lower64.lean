@@ -140,7 +140,7 @@ theorem seven_only (h : Solves wrap64 src) (h7 : hangulCount src ≤ 7) :
       (∀ x ∈ [.halt, .printChr, .readChr, .br, .dup, .sel 21, o], Uses src x) ∧
       (∀ x, Uses src x → x = .nop ∨ x ∈ [.halt, .printChr, .readChr, .br, .dup, .sel 21, o]) := by
   by_cases hq : Uses src (.sel 21)
-  · exact seven_shape_64 h h7 hq
+  · exact seven_shape nice_wrap64 h h7 hq
   · exfalso
     have hc : hangulCount src ≤ 2^20 := Nat.le_trans h7 (by decide)
     obtain ⟨r, o, hr, ho, nd, hu⟩ := need_six h

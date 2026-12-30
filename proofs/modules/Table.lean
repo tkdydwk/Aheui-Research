@@ -1,34 +1,13 @@
 import Flight
-import Bits
 /-! # 비행의 표
   탐색은 가능한 비행의 집합을 비트로 들고 다닌다. 표는 비행마다 번호 i 를 주고, 어느 칸에서 어느 쪽으로 떠나면 어디로 가는지를 비트집합으로 적는다.
   여기서는 표가 **빠짐없다**는 말(`Covers`)의 뜻과, 그것을 확인하는 함수 `covers`, 그 함수가 옳다는 정리(`covers_ok`)를 적는다.
   표를 만드는 프로그램은 믿지 않아도 된다. -/
 namespace Aheui
 
-/-- 표의 한 줄: 다음 칸 t, 그리로 가는 비행 전체 s, 앞쪽으로 가며 닿는 비행 a, 뒤쪽으로 가며 닿는 비행 b -/
-inductive Row where
-  | n
-  | c (t s a b : Nat) (tl : Row)
-
-/-- 비행 번호의 집합 전체, 줄(칸·방향·명령의 방향마다 하나, 끝의 둘은 정해진 칸을 떠날 때), 칸마다 통과·반사·지남 -/
-structure Tab where
-  full : Nat
-  rows : List Row
-  pass : List Nat
-  bnc : List Nat
-  vis : List Nat
-
-/-- 빈 표 -/
-def noTab : Tab := ⟨0, [], [], [], []⟩
-
 def Row.Has (t : Nat) (δ : Bool) (i : Nat) : Row → Prop
   | .n => False
   | .c t' s a b tl => (t' = t ∧ s.testBit i = true ∧ (bif δ then a else b).testBit i = true) ∨ tl.Has t δ i
-
-def Row.pick (t : Nat) (δ : Bool) : Row → Nat
-  | .n => 0
-  | .c t' s a b tl => bif Nat.beq t' t then s &&& (bif δ then a else b) else tl.pick t δ
 
 theorem pick_has {t δ i} : ∀ {r : Row}, (r.pick t δ).testBit i = true → r.Has t δ i := by
   intro r; induction r with
@@ -40,95 +19,51 @@ theorem pick_has {t δ i} : ∀ {r : Row}, (r.pick t δ).testBit i = true → r.
     | true => rw [e, cond_true, Nat.testBit_and, Bool.and_eq_true] at h; exact .inl ⟨Nat.eq_of_beq_eq_true e, h⟩
     | false => rw [e, cond_false] at h; exact .inr (ih h)
 
-noncomputable def Tab.row (T : Tab) (x : Nat) (δ f : Bool) : Row := nth .n T.rows (Nat.add (Nat.mul 4 x) (Bool.rec (Bool.rec 2 3 f) (Bool.rec 0 1 f) δ))
-noncomputable def Tab.row0 (T : Tab) (f : Bool) : Row := nth .n T.rows (Bool.rec 20 21 f)
-
 /-! ### 상 을 건너뛰는 움직임 -/
-
-/-- x 에서 d 쪽으로 떠나 처음 만나는 글자와 그때의 방향. `con` 이면 상(4)은 지나가는 칸일 뿐이고 `w` 이면 방향을 되돌린다. -/
-def Shape.hop (S : Shape) (con w : Bool) : Nat → Bool → Nat → Option (Nat × Bool)
-  | 0, _, _ => none
-  | n+1, d, x => match S.nxt d x with
-    | none => none
-    | some t => bif con && Nat.beq t 4 then S.hop con w n (d ^^ w) 4 else some (t, d)
-
-/-- 상 을 세 번 넘게 지나면 영원히 상 위에 있다 -/
-def Shape.mv (S : Shape) (con w d : Bool) (x : Nat) : Option (Nat × Bool) := S.hop con w 3 d x
 
 theorem hop_free (S : Shape) (w : Bool) : ∀ n d x, S.hop false w n d x = S.hop false false n d x := by
   intro n; cases n with
   | zero => intro _ _; rfl
   | succ n => intro d x; unfold Shape.hop; cases S.nxt d x <;> rfl
 
-/-- 몇 번을 지나든 결국 떠나면 `mv` 가 그 자리를 준다 -/
-theorem hop_mv {S : Shape} {con w : Bool} : ∀ {n d x r}, S.hop con w n d x = some r → S.mv con w d x = some r := by
-  -- 상 위의 상태는 둘뿐이라 세 걸음이면 되풀이된다
-  have key : ∀ n d r, S.hop con w n d 4 = some r → S.hop con w 2 d 4 = some r := by
-    intro n
-    induction n using Nat.strongRecOn with
-    | _ n ih =>
-      intro d r h
-      match n, ih, h with
-      | 0, _, h => simp [Shape.hop] at h
-      | 1, _, h =>
-        unfold Shape.hop at h ⊢
-        cases e : S.nxt d 4 with
-        | none => rw [e] at h; simp at h
-        | some t =>
-          rw [e] at h
-          simp only at h ⊢
-          cases g : con && Nat.beq t 4 with
-          | true => rw [g] at h; simp [Shape.hop] at h
-          | false => rw [g] at h; exact h
-      | 2, _, h => exact h
-      | n+3, ih, h =>
-        have h0 := h
-        unfold Shape.hop at h ⊢
-        cases e : S.nxt d 4 with
-        | none => rw [e] at h; simp at h
-        | some t =>
-          rw [e] at h
-          simp only at h ⊢
-          cases g : con && Nat.beq t 4 with
-          | false => rw [g] at h; exact h
-          | true =>
-            rw [g, cond_true] at h
-            rw [cond_true]
-            unfold Shape.hop at h ⊢
-            cases e2 : S.nxt (d ^^ w) 4 with
-            | none => rw [e2] at h; simp at h
-            | some t2 =>
-              rw [e2] at h
-              simp only at h ⊢
-              cases g2 : con && Nat.beq t2 4 with
-              | false => rw [g2] at h; exact h
-              | true =>
-                rw [g2, cond_true] at h
-                have hd : ((d ^^ w) ^^ w) = d := by cases d <;> cases w <;> rfl
-                rw [hd] at h
-                -- 같은 상태에서 두 걸음 짧게
-                have h2 := ih (n+1) (by omega) d r h
-                unfold Shape.hop at h2
-                rw [e] at h2
-                simp only [g, cond_true] at h2
-                unfold Shape.hop at h2
-                rw [e2] at h2
-                simp only [g2, cond_true] at h2
-                simp [Shape.hop] at h2
-  intro n d x r h
+/-- 몇 번을 지나든 결국 떠나면 `mv` 가 그 자리를 준다. 상 위의 상태는 둘뿐이라, 둘 다 다시 상 으로 가면 영원히 떠나지 못한다. -/
+theorem hop_mv {S : Shape} {con w : Bool} {n d x r} (h : S.hop con w n d x = some r) : S.mv con w d x = some r := by
+  have two : ∀ d : Bool, ((d ^^ w) ^^ w) = d := by intro d; cases d <;> cases w <;> rfl
+  -- 상 으로 돌아온다
+  let Bk := fun d x => ∃ t, S.nxt d x = some t ∧ (con && Nat.beq t 4) = true
+  have back : ∀ {n d x}, Bk d x → S.hop con w (n+1) d x = S.hop con w n (d ^^ w) 4 := fun {n d x} ⟨t, h1, h2⟩ => by
+    show (match S.nxt d x with | none => none | some t => bif con && Nat.beq t 4 then S.hop con w n (d ^^ w) 4 else some (t, d)) = _
+    rw [h1]; simp only; rw [h2]; rfl
+  have leave : ∀ {n k d x}, ¬ Bk d x → S.hop con w (n+1) d x = S.hop con w (k+1) d x := fun {n k d x} hb => by
+    unfold Shape.hop
+    cases e : S.nxt d x with
+    | none => rfl
+    | some t =>
+      cases g : con && Nat.beq t 4 with
+      | true => exact absurd ⟨t, e, g⟩ hb
+      | false => simp only [g, cond_false]
+  have stuck : ∀ n d, Bk d 4 → Bk (d ^^ w) 4 → S.hop con w n d 4 = none := by
+    intro n; induction n with
+    | zero => intros; rfl
+    | succ n ih => intro d h1 h2; rw [back h1]; exact ih _ h2 (by rw [two]; exact h1)
   unfold Shape.mv
   cases n with
-  | zero => simp [Shape.hop] at h
+  | zero => cases h
   | succ n =>
-    unfold Shape.hop at h ⊢
-    cases e : S.nxt d x with
-    | none => rw [e] at h; simp at h
-    | some t =>
-      rw [e] at h
-      simp only at h ⊢
-      cases g : con && Nat.beq t 4 with
-      | false => rw [g] at h; exact h
-      | true => rw [g, cond_true] at h; rw [cond_true]; exact key n _ _ h
+    by_cases h1 : Bk d x
+    · rw [back h1] at h ⊢
+      cases n with
+      | zero => cases h
+      | succ n =>
+        by_cases h2 : Bk (d ^^ w) 4
+        · by_cases h3 : Bk ((d ^^ w) ^^ w) 4
+          · rw [stuck _ _ h2 h3] at h; cases h
+          · rw [back h2] at h ⊢
+            cases n with
+            | zero => cases h
+            | succ n => rw [leave h3 (k := 0)] at h; exact h
+        · rw [leave h2 (k := 1)] at h; exact h
+    · rw [leave h1 (k := 2)] at h; exact h
 
 /-! ### 빠짐없다는 말 -/
 
@@ -176,50 +111,15 @@ theorem emp_bit {X} (h : emp X = false) : ∃ i, 64 ≤ i ∧ X.testBit i = true
   have : emp X = true := Nat.ble_eq_true_of_le (by omega)
   rw [this] at h; cases h
 
-/-- 먼저 계산하고 소금을 친 뒤 넘긴다 -/
-noncomputable def frs {α : Type} (n : Nat) (f : Nat → α) : α := frc n fun n => frc (salt n) f
 theorem frs_eq {α : Type} (n : Nat) (f : Nat → α) : frs n f = f (salt n) := by unfold frs; rw [frc_eq, frc_eq]
-
-/-- 모양들의 이동 한 줄: 갈 곳(없으면 0, 아니면 칸 + 1)과 그리로 가는 모양의 집합 -/
-inductive Mv where
-  | n
-  | c (t z : Nat) (tl : Mv)
-
-/-- 모양의 표: 번호 전체, 칸과 방향마다 이동 한 줄, 칸마다 그 칸이 줄 위에 있는 모양 -/
-structure ShTab where
-  full : Nat
-  mv : List Mv
-  on : List Nat
 
 def Mv.Has (t j : Nat) : Mv → Prop
   | .n => False
   | .c t' z tl => (t' = t ∧ z.testBit j = true) ∨ tl.Has t j
-def Mv.sel (t : Nat) : Mv → Nat
-  | .n => 0
-  | .c t' z tl => bif Nat.beq t' t then z else tl.sel t
-
-noncomputable def ShTab.at (Z : ShTab) (x : Nat) (d : Bool) : Mv := nth .n Z.mv (Nat.add (Nat.mul 2 x) (Bool.rec 1 0 d))
-
-def ocode : Option Nat → Nat | none => 0 | some y => y + 1
-
-/-- 집합에서 빼기 -/
-def drop' (X p : Nat) : Nat := Nat.xor X (Nat.land X p)
-
-/-- 목록을 먼저 계산한 뒤 넘긴다 -/
-noncomputable def frl {α : Type} (l : List Nat) : (List Nat → α) → α :=
-  List.rec (motive := fun _ => (List Nat → α) → α) (fun k => k []) (fun a _ ih k => frc a fun a => ih fun t => k (a :: t)) l
 theorem frl_eq {α : Type} : ∀ (l : List Nat) (k : List Nat → α), frl l k = k l := by
   intro l; induction l with
   | nil => intro k; rfl
   | cons a l ih => intro k; show frc a (fun a => frl l fun t => k (a :: t)) = _; rw [frc_eq, ih]
-
-/-! `ocode (S.nxt f x)` 를 커널이 빨리 계산하는 꼴 -/
-/-- x 가 없으면 0, 마지막이면 1, 다음이 z 이면 z + 2 -/
-noncomputable def aftK (x : Nat) (l : List Nat) : Nat :=
-  List.rec (motive := fun _ => Nat) 0 (fun y t ih => Bool.rec (motive := fun _ => Nat) ih (List.rec (motive := fun _ => Nat) 1 (fun z _ _ => Nat.succ (Nat.succ z)) t) (Nat.beq y x)) l
-noncomputable def headK (l : List Nat) : Nat := List.rec (motive := fun _ => Nat) 0 (fun z _ _ => Nat.succ z) l
-noncomputable def pickK (a els wrap : Nat) : Nat := Nat.rec (motive := fun _ => Nat) els (fun a _ => Nat.rec (motive := fun _ => Nat) wrap (fun z _ => Nat.succ z) a) a
-noncomputable def nxtK (E O : List Nat) (wrap x : Nat) : Nat := pickK (aftK x E) (pickK (aftK x O) wrap wrap) wrap
 
 theorem headK_eq (l : List Nat) : headK l = ocode l.head? := by cases l <;> rfl
 theorem aftK_eq (x : Nat) : ∀ l : List Nat, (x ∈ l → ∀ els wrap, pickK (aftK x l) els (ocode wrap) = ocode ((aft x l).or wrap)) ∧ (x ∉ l → aftK x l = 0 ∧ aft x l = none) := by
@@ -256,68 +156,6 @@ theorem nxtK_eq (E O : List Nat) (p : Bool) (x : Nat) : nxtK E O (headK (if p th
     · have := (aftK_eq x O).2 h'
       rw [this.1, this.2]; rfl
 
-/-- 모양 S 와 똑같이 움직이는 번호가 모양의 표에 있는가 -/
-noncomputable def shapeOk (Z : ShTab) (S : Shape) : Bool :=
-  frl S.E fun E => frl S.O fun O => frl E.reverse fun E' => frl O.reverse fun O' =>
-  frc (headK (if S.pf then E else O)) fun wf => frc (headK (if S.pb then E' else O')) fun wb =>
-  !emp ([0, 1, 2, 3, 4].foldl (fun X x =>
-    frs X fun X => frs (Nat.land X ((Z.at x true).sel (nxtK E O wf x))) fun X => frs (Nat.land X ((Z.at x false).sel (nxtK E' O' wb x))) fun X =>
-      Nat.rec (motive := fun _ => Nat) (Nat.rec (motive := fun _ => Nat) (drop' X (nth 0 Z.on x)) (fun _ _ => X) (aftK x O)) (fun _ _ => X) (aftK x E)) Z.full)
-noncomputable def shapesOk (Z : ShTab) (c : Nat) : Bool := allShapes c (shapeOk Z)
-
-/-- 가능한 갈 곳마다 확인한다. Y 는 아직 가능한 모양들. -/
-noncomputable def Mv.each (f : Nat → Nat → Bool) (Y : Nat) (l : Mv) : Bool :=
-  Mv.rec (motive := fun _ => Bool) true (fun t z _ ih => frc (Nat.land Y z) fun Y' => bif' (emp Y') ih (frc (salt Y') fun Y' => bif' (f t Y') ih false)) l
-
-/-- x 에서 d 쪽으로 나가는 길 하나. 상(4)을 건너뛰는 경우 같은 줄 r 로 이어 간다. -/
-noncomputable def out (Z : ShTab) (m : Nat) (con w : Bool) (r : Row) (X : Nat) (todo : List Nat) (k : Nat → Nat → List Nat → Bool) (n : Nat) : Bool → Nat → Nat → Bool :=
-  Nat.rec (motive := fun _ => Bool → Nat → Nat → Bool) (fun _ _ Y => k Y X todo) (fun _ ih d x Y =>
-    (Z.at x d).each (fun t Y => Nat.rec (motive := fun _ => Bool) (k Y X todo) (fun t _ =>
-      bif' (bif' con (Nat.beq t 4) false) (ih (d ^^ w) 4 Y)
-        (bif' (m.testBit t) (frs (Nat.land X (r.pick t true)) fun X => k Y X todo)
-          (frs (Nat.land X (r.pick t d)) fun X => frc (Nat.add (Nat.mul 2 t) (Bool.rec 0 1 d)) fun st => k Y X (st :: todo)))) t) Y) n
-
-/-- 끝: 지나지 않은 칸을 지난다고 적힌 비행을 빼고도 남는가. 정해진 칸은 줄 위에 있기만 하면 된다. -/
-noncomputable def leaf (T : Tab) (Z : ShTab) (m P Q Y X : Nat) : Bool :=
-  List.rec (motive := fun _ => Nat → Bool) (fun X => !emp X) (fun x _ ih X =>
-    bif' (bif' (P.testBit x) true (bif' (Q.testBit x) true (bif' (m.testBit x) (Nat.beq (Nat.land Y (nth 0 Z.on x)) Y) false))) (ih X)
-      (frs (drop' X (nth 0 T.vis x)) ih)) [0, 1, 2, 3, 4] X
-
-/-- 상태를 하나씩 살핀다. 처음 지나는 칸에서만 모음을 나눈다. `seen` 은 본 상태, P 와 Q 는 통과와 되돌림으로 정한 칸. -/
-noncomputable def sweep (T : Tab) (Z : ShTab) (m : Nat) (con w : Bool) (n : Nat) : List Nat → Nat → Nat → Nat → Nat → Nat → Bool :=
-  Nat.rec (motive := fun _ => List Nat → Nat → Nat → Nat → Nat → Nat → Bool) (fun _ _ _ _ _ _ => false) (fun _ ih todo seen P Q Y X =>
-    List.rec (motive := fun _ => Bool) (leaf T Z m P Q Y X) (fun st todo _ =>
-      bif' (seen.testBit st) (ih todo seen P Q Y X)
-        (frc (Nat.div st 2) fun x => frc (Nat.lor seen (Nat.shiftLeft 1 st)) fun seen =>
-          let δ := Nat.beq (Nat.mod st 2) 1
-          let go := fun (u : Bool) (P Q X : Nat) =>
-            out Z m con w (T.row x δ true) X todo (fun Y X todo =>
-              out Z m con w (T.row x δ false) X todo (fun Y X todo => ih todo seen P Q Y X) 3 (!(δ ^^ u)) x Y) 3 (δ ^^ u) x Y
-          bif' (P.testBit x) (go false P Q X) (bif' (Q.testBit x) (go true P Q X)
-            (bif' (frs (Nat.land X (nth 0 T.pass x)) fun X => frc (Nat.lor P (Nat.shiftLeft 1 x)) fun P => go false P Q X)
-              (frs (Nat.land X (nth 0 T.bnc x)) fun X => frc (Nat.lor Q (Nat.shiftLeft 1 x)) fun Q => go true P Q X) false)))) todo) n
-
-/-- Y0 에 든 모양만 확인한다 -/
-noncomputable def coverW (T : Tab) (Z : ShTab) (m c Y0 : Nat) (w : Bool) : Bool :=
-  let con := !m.testBit 4
-  bif m.testBit c then
-    out Z m con w (T.row0 true) T.full [] (fun Y X todo =>
-      out Z m con w (T.row0 false) X todo (fun Y X todo => sweep T Z m con w 40 todo 0 0 0 Y X) 3 false c Y) 3 true c Y0
-  else sweep T Z m con w 40 [2 * c + 1] 0 0 0 Y0 T.full
-
-/-- 통과·반사·지남 사이의 뻔한 관계 -/
-noncomputable def tidy (T : Tab) (m : Nat) : Bool :=
-  [0, 1, 2, 3, 4].all fun x => let p := nth 0 T.pass x; let q := nth 0 T.bnc x; let v := nth 0 T.vis x
-    emp (p &&& q) && Nat.beq (p &&& v) p && Nat.beq (q &&& v) q && (!m.testBit x || (emp p && emp q))
-
-/-- 표를 확인한다. 상 의 방향이 정해져 있으면 상 의 모음은 볼 필요가 없다. -/
-noncomputable def covers (T : Tab) (Z : ShTab) (m c : Nat) : Bool :=
-  tidy T m && coverW T Z m c Z.full false && (m.testBit 4 || coverW T Z m c Z.full true)
-
-/-- 큰 표는 모양을 n 개씩 묶어 따로 확인한다: a 번째 묶음 -/
-def slab (Z : ShTab) (n a : Nat) : Nat := Nat.land Z.full (Nat.lor 18446744073709551615 (Nat.shiftLeft (Nat.sub (Nat.pow 2 n) 1) (Nat.add 64 (Nat.mul n a))))
-noncomputable def coversAt (T : Tab) (Z : ShTab) (m c n a : Nat) (w : Bool) : Bool := frc (slab Z n a) fun Y => coverW T Z m c Y w
-
 /-! ### 확인하는 함수가 옳다 -/
 
 theorem drop_bit (X p i : Nat) : (drop' X p).testBit i = (X.testBit i && !p.testBit i) := by
@@ -328,35 +166,6 @@ theorem lor_bit (X p i : Nat) : (Nat.lor X p).testBit i = (X.testBit i || p.test
 theorem one_bit (x y : Nat) : (Nat.shiftLeft 1 x).testBit y = decide (x = y) := by
   show (1 <<< x).testBit y = _
   rw [Nat.one_shiftLeft, Nat.testBit_two_pow]
-
-theorem aft_mem {x y : Nat} : ∀ {l : List Nat}, aft x l = some y → y ∈ l := by
-  intro l; induction l with
-  | nil => intro h; cases h
-  | cons z t ih =>
-    intro h
-    unfold aft at h
-    split at h
-    · exact List.mem_cons_of_mem _ (List.mem_of_mem_head? h)
-    · exact List.mem_cons_of_mem _ (ih h)
-
-/-- 만나는 글자는 줄 위에 있다 -/
-theorem nxt_mem {S : Shape} {f x y} (h : S.nxt f x = some y) : y ∈ S.E ++ S.O := by
-  have key : ∀ (E O : List Nat) (p : Bool), (if x ∈ E then (aft x E).or (if p then E.head? else O.head?) else (aft x O).or (if p then E.head? else O.head?)) = some y → y ∈ E ∨ y ∈ O := by
-    intro E O p h
-    have hd : (if p then E.head? else O.head?) = some y → y ∈ E ∨ y ∈ O := by
-      intro h; cases p
-      · exact .inr (List.mem_of_mem_head? h)
-      · exact .inl (List.mem_of_mem_head? h)
-    split at h <;> rcases Option.or_eq_some_iff.1 h with h | ⟨_, h⟩
-    · exact .inl (aft_mem h)
-    · exact hd h
-    · exact .inr (aft_mem h)
-    · exact hd h
-  unfold Shape.nxt at h
-  cases f
-  · have := key S.E.reverse S.O.reverse S.pb h
-    simpa using this
-  · exact List.mem_append.2 (key S.E S.O S.pf h)
 
 theorem hop_mem {S : Shape} {con w} : ∀ {n d x y δ}, S.hop con w n d x = some (y, δ) → y ∈ S.E ++ S.O := by
   intro n; induction n with
