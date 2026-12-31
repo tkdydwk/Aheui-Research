@@ -107,7 +107,7 @@ set_option exponentiation.threshold 2000 in
 theorem soon_pick {A} (hP : Rsv P) (h : Solves wrap64 src) (hc : hangulCount src ≤ 7) (hnn : ∀ r c ch, cellAt (rows src) r c = some ch → isHangul ch = true → opOf ch ≠ .nop) (hok : ∀ k, Okay A (fetch (rows src) k)) :
     ∃ a, a < 6^444 ∧ Soon src a ∧ ∀ v ∈ ba a, P v = false := by
   have cd : Card (fun a : Nat => a < 6^444 ∧ ¬ Soon src a) ((nS + (nX * NB + NA * nK nW)) + 2 * (7 * (4 * 3) * (4060 * 6^378))) :=
-    Card.union (A := fun a => ¬ Early src a) (B := Early src) ((late_card h (Nat.le_trans hc (by decide)) (fun k => .inl (hok k))).sub fun a ha => ⟨ha.1.1, ha.2⟩) ((card_late h hc hnn hok).sub fun a ha => ⟨ha.1.1, ha.2, ha.1.2⟩)
+    Card.union (A := fun a => ¬ Early src a) (B := Early src) ((late_card h (Nat.le_trans hc (by decide)) (fun k => .inl (.inl (hok k)))).sub fun a ha => ⟨ha.1.1, ha.2⟩) ((card_late h hc hnn hok).sub fun a ha => ⟨ha.1.1, ha.2, ha.1.2⟩)
       (fun a _ => (Classical.em (Early src a)).symm)
   exact free_pick hP.fre cd (Nat.lt_of_lt_of_le numPick (Nat.pow_le_pow_right (by decide) hP.left))
 

@@ -33,7 +33,7 @@ theorem two_movers (h : Solves wrap64 src) (hc : hangulCount src ≤ 2^20) (hq :
   · refine theorem_S (t := 0) (by decide) (fun k => ?_) hc h
     rcases fetch_uses src k with e | e
     · rw [e]; exact ⟨fun _ h => (by cases h), fun _ h => (by cases h)⟩
-    · exact ⟨fun i hi => absurd ⟨i, hi ▸ e⟩ hs, fun _ _ => rfl⟩
+    · exact ⟨fun i hi => absurd ⟨i, hi ▸ e⟩ hs, fun _ _ => .inl rfl⟩
 
 /-- 그러므로 `ㅅ`·`ㅆ` 이 적어도 하나는 있다. -/
 theorem need_mover (h : Solves wrap64 src) (hc : hangulCount src ≤ 2^20) : ∃ x, Mover x ∧ Uses src x := by

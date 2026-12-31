@@ -78,8 +78,8 @@ def seval (w : Int → Int) (g : List (List Char)) : Nat → Cfg → Option (Lis
     | .stuck => none
     | .ok o c' => (seval w g n c').map (o ++ ·)
 
-/-- 기본 스택 말고는 고르는 곳이 t 하나뿐이고(큐가 아님), t 로 옮기는 명령도 없다. -/
-def OneStack (t : Nat) (o : Op) : Prop := (∀ j, o = .sel j → j = t) ∧ (∀ j, o = .mov j → t = 0)
+/-- 기본 스택 말고는 고르는 곳이 t 하나뿐이다(큐가 아님). t 가 기본 스택이 아니면, 옮기는 명령은 기본 스택으로 가는 것뿐이다. 이것은 기본 스택에서는 제자리에 다시 넣는 것이고, t 를 고른 뒤에는 버리는 것이다. -/
+def OneStack (t : Nat) (o : Op) : Prop := (∀ j, o = .sel j → j = t) ∧ (∀ j, o = .mov j → t = 0 ∨ j = 0)
 
 structure SView (t : Nat) (m : Mem) (q : Md) (l : List Int) (i : List Char) : Prop where
   sel : m.sel = q.s
@@ -170,17 +170,27 @@ theorem exec_sview {w t g o m q l i} (ht : t ≠ 21) (hk : fetch g q.k = o) (ho 
       · rw [← hj] at b; exact b
       · exact absurd (a.trans hj.symm) hsj
   | mov j =>
-    have ht0 := ho.2 j rfl
-    have hms : ms = 0 := by rcases h5 with h | h <;> omega
     simp only [exec, sstep, hk, act, h3]; cases l with
     | nil => exact ⟨rfl, rfl, hsame _⟩
     | cons a l =>
-      refine ⟨rfl, rfl, rfl, ?_, ?_, rfl, .inr (by simp only [Md.go]; omega)⟩
-      · simp [Mem.push, Mem.set, Md.go, upP]
-      · subst hms
-        by_cases hj : j = 0
-        · subst hj; simp [Mem.push, Mem.set, Md.go, ins]
-        · simp [Mem.push, Mem.set, Md.go, hj, Ne.symm hj]
+      rcases ho.2 j rfl with ht0 | hj
+      · have hms : ms = 0 := by rcases h5 with h | h <;> omega
+        refine ⟨rfl, rfl, rfl, ?_, ?_, rfl, .inr (by simp only [Md.go]; omega)⟩
+        · simp [Mem.push, Mem.set, Md.go, upP]
+        · subst hms
+          by_cases hj : j = 0
+          · subst hj; simp [Mem.push, Mem.set, Md.go, ins]
+          · simp [Mem.push, Mem.set, Md.go, hj, Ne.symm hj]
+      · subst hj
+        refine ⟨rfl, rfl, rfl, by simp [Mem.push, Mem.set, Md.go, upP], ?_, rfl, ?_⟩
+        · by_cases h0 : ms = 0
+          · subst h0; simp [Mem.push, Mem.set, Md.go, ins]
+          · simp [Mem.push, Mem.set, Md.go, h0, Ne.symm h0]
+        · rcases h5 with ⟨a1, a2⟩ | a1
+          · by_cases h0 : t = 0
+            · right; simp only [Md.go]; omega
+            · left; exact ⟨a1, by simp [Mem.push, Mem.set, h0, a1, a2]⟩
+          · exact .inr a1
 
 theorem eval_sview {w t g} (ht : t ≠ 21) (ho : ∀ k, OneStack t (fetch g k)) :
     ∀ n m q l i, SView t m q l i → eval w g n q.k m = seval w g n ⟨q, l, i⟩ := by

@@ -1,3 +1,5 @@
+import Carry
+import Shelf
 import Trash
 import EightTa
 /-! # 8자 풀이가 있다면 어떤 꼴인가
@@ -240,7 +242,7 @@ def CaseA (src : List Char) : Prop := ∃ o c, (o = .add ∨ o = .sub) ∧ (c = 
   Exactly src [o, c, .sel 21, .readNum, .halt, .printChr, .br, .dup]
 
 /-- `밯` 은 있고 `상` 이 없는 8자: 큐가 아닌 두 곳을 번갈아 고르거나, 한 곳으로 옮기고 그곳을 고른다. -/
-def CaseB (src : List Char) : Prop := ∃ o ∈ arith, ∃ i y, i ≠ 21 ∧ ((∃ j, j ≠ i ∧ j ≠ 21 ∧ y = .sel j) ∨ (i ≠ 0 ∧ (y = .mov i ∨ y = .mov 0))) ∧
+def CaseB (src : List Char) : Prop := ∃ o ∈ arith, ∃ i y, i ≠ 21 ∧ ((∃ j, j ≠ i ∧ j ≠ 21 ∧ y = .sel j) ∨ (i ≠ 0 ∧ y = .mov i)) ∧
   Exactly src [.sel i, y, o, .readChr, .halt, .printChr, .br, .dup]
 
 /-- 7자의 명령 (산술은 o) -/
@@ -254,10 +256,10 @@ def CaseC (src : List Char) : Prop :=
 def CaseD (src : List Char) : Prop := ∃ o ∈ [Op.add, .sub, .mul], ∃ o' ∈ arith, o' ≠ o ∧ Exactly src (o' :: L7 o)
 
 /-- 산술 o 와 새 명령 x 하나로 남는 짝.
-  상수와 방 은 `다`·`타` 와 함께일 때만 남는다. `따` 는 홀수인 상수와도 남는다. 망 은 `타`·`자` 와는 남지 않는다. 기본 스택으로 옮기는 `ㅆ`(싸)은 `다` 와만 남는다. 파, 다른 곳을 고르는 `ㅅ`, 쌍 은 무엇과도 남는다. -/
+  상수와 방 은 `다`·`타` 와 함께일 때만 남는다. `따` 는 홀수인 상수와도 남는다. 망 은 `타`·`자` 와는, `파` 와 다른 저장 공간을 고르는 `ㅅ` 은 `자` 와는 남지 않는다. 기본 스택으로 옮기는 `ㅆ`(싸)은 `다` 와만 남는다. 파, 다른 곳을 고르는 `ㅅ`, 쌍 은 무엇과도 남는다. -/
 def Left8 (o x : Op) : Prop :=
-  (∃ n ∈ [0,2,3,4,5,6,7,8,9], x = .push n ∧ (o = .add ∨ o = .sub ∨ o = .mul ∧ n ∈ [3,5,7,9])) ∨ x = .swap ∨ (x = .readNum ∧ (o = .add ∨ o = .sub)) ∨
-    (x = .printNum ∧ o ≠ .cmp ∧ o ≠ .sub) ∨ (∃ j, j ≠ 21 ∧ x = .sel j) ∨ (x = .mov 0 ∧ o = .add) ∨ x = .mov 21
+  (∃ n ∈ [0,2,3,4,5,6,7,8,9], x = .push n ∧ (o = .add ∨ o = .sub ∨ o = .mul ∧ n ∈ [3,5,7,9])) ∨ (x = .swap ∧ o ≠ .cmp) ∨ (x = .readNum ∧ (o = .add ∨ o = .sub)) ∨
+    (x = .printNum ∧ o ≠ .cmp ∧ o ≠ .sub) ∨ (∃ j, j ≠ 21 ∧ x = .sel j ∧ o ≠ .cmp) ∨ (x = .mov 0 ∧ o = .add) ∨ x = .mov 21
 /-- `밯` 과 `상` 이 있고 산술이 하나이고, 다른 명령이 하나 더 있다. -/
 def CaseE (src : List Char) : Prop := ∃ o ∈ arith, ∃ x, Left8 o x ∧ Exactly src (x :: L7 o)
 
@@ -365,24 +367,27 @@ theorem case_b (h : Solves wrap64 src) (h8 : hangulCount src ≤ 8) (hr : Uses s
   have swap := ex.perm (L' := y :: x :: [o, .readChr, .halt, .printChr, .br, .dup]) fun x => by
     simp only [List.mem_cons]; constructor <;> rintro (h | h | h) <;> first | exact .inl h | exact .inr (.inl h) | exact .inr (.inr h)
   -- 고르는 것 하나, 옮기는 것 하나
-  have sm : ∀ i j, (∀ z, Mover z → Uses src z → z = .sel i ∨ z = .mov j) → Uses src (.sel i) → i ≠ 0 ∧ (j = i ∨ j = 0) := by
+  have sm : ∀ i j, (∀ z, Mover z → Uses src z → z = .sel i ∨ z = .mov j) → Uses src (.sel i) → i ≠ 0 ∧ j = i := by
     intro i j hz ui
     have hi : i ≠ 21 := fun e => hq (e ▸ ui)
-    have stk : ∀ src', Solves wrap64 src' → hangulCount src' ≤ 2^20 → (∀ z, Mover z → Uses src' z → z = .sel i ∨ i = 0 ∧ z = .mov j) → False := by
+    have stk : ∀ src', Solves wrap64 src' → hangulCount src' ≤ 2^20 → (∀ z, Mover z → Uses src' z → z = .sel i ∨ i = 0 ∧ z = .mov j ∨ z = .mov 0) → False := by
       intro src' h' hc' hz'
       refine theorem_S (t := i) hi (fun k => ?_) hc' h'
       rcases fetch_uses src' k with e | e
       · rw [e]; exact ⟨fun _ h => (by cases h), fun _ h => (by cases h)⟩
       · refine ⟨fun m hm => ?_, fun m hm => ?_⟩
-        · rcases hz' _ (.inl ⟨m, rfl⟩) (hm ▸ e) with e | ⟨_, e⟩ <;> cases e; rfl
-        · rcases hz' _ (.inr ⟨m, rfl⟩) (hm ▸ e) with e | ⟨e, _⟩
+        · rcases hz' _ (.inl ⟨m, rfl⟩) (hm ▸ e) with e | ⟨_, e⟩ | e <;> cases e; rfl
+        · rcases hz' _ (.inr ⟨m, rfl⟩) (hm ▸ e) with e | ⟨e, _⟩ | e
           · cases e
-          · exact e
+          · exact .inl e
+          · cases e; exact .inr rfl
     apply Classical.byContradiction
     intro hn
     by_cases h0 : i = 0
-    · exact stk src h hc fun z h1 h2 => (hz z h1 h2).imp id fun e => ⟨h0, e⟩
-    have hj : j ≠ i ∧ j ≠ 0 := ⟨fun e => hn ⟨h0, .inl e⟩, fun e => hn ⟨h0, .inr e⟩⟩
+    · exact stk src h hc fun z h1 h2 => (hz z h1 h2).imp id fun e => .inl ⟨h0, e⟩
+    by_cases hj0 : j = 0
+    · subst hj0; exact stk src h hc fun z h1 h2 => (hz z h1 h2).imp id .inr
+    have hj : j ≠ i ∧ j ≠ 0 := ⟨fun e => hn ⟨h0, e⟩, hj0⟩
     have us : ¬ Uses src (.sel j) := fun u => by
       rcases hz _ (.inl ⟨j, rfl⟩) u with e | e <;> cases e; exact hj.1 rfl
     refine stk _ (Trash.solves_tr h hj.2 us) (by rw [Trash.count_tr]; exact hc) fun z h1 h2 => ?_
@@ -392,13 +397,13 @@ theorem case_b (h : Solves wrap64 src) (h8 : hangulCount src ≤ 8) (hr : Uses s
   rcases hx with ⟨i, e⟩ | ⟨i, e⟩ <;> rcases hy with ⟨j, e'⟩ | ⟨j, e'⟩ <;> subst e e'
   · exact ⟨o, ho, i, .sel j, fun e => hq (e ▸ ux), .inl ⟨j, fun e => hxy (e ▸ rfl), fun e => hq (e ▸ uy), rfl⟩, ex⟩
   · obtain ⟨h0, e⟩ := sm i j mv ux
-    exact ⟨o, ho, i, .mov j, fun e => hq (e ▸ ux), .inr ⟨h0, e.imp (fun e => by rw [e]) (fun e => by rw [e])⟩, ex⟩
+    exact ⟨o, ho, i, .mov j, fun e => hq (e ▸ ux), .inr ⟨h0, by rw [e]⟩, ex⟩
   · obtain ⟨h0, e⟩ := sm j i (fun z h1 h2 => (mv z h1 h2).symm) uy
-    exact ⟨o, ho, j, .mov i, fun e => hq (e ▸ uy), .inr ⟨h0, e.imp (fun e => by rw [e]) (fun e => by rw [e])⟩, swap⟩
+    exact ⟨o, ho, j, .mov i, fun e => hq (e ▸ uy), .inr ⟨h0, by rw [e]⟩, swap⟩
   · refine (theorem_S (t := 0) (by decide) (fun k => ?_) hc h).elim
     rcases fetch_uses src k with e | e
     · rw [e]; exact ⟨fun _ h => (by cases h), fun _ h => (by cases h)⟩
-    · refine ⟨fun m hm => ?_, fun _ _ => rfl⟩
+    · refine ⟨fun m hm => ?_, fun _ _ => .inl rfl⟩
       rcases mv _ (.inl ⟨m, rfl⟩) (hm ▸ e) with e | e <;> cases e
 
 theorem case_cde (h : Solves wrap64 src) (h8 : hangulCount src ≤ 8) (hr : Uses src .readChr) (hq : Uses src (.sel 21)) : CaseC src ∨ CaseD src ∨ CaseE src := by
@@ -515,8 +520,26 @@ theorem case_cde (h : Solves wrap64 src) (h8 : hangulCount src ≤ 8) (hr : Uses
                 · rcases List.mem_cons.1 e with e | e
                   · exact .inr e
                   · exact .inl (okL _ (by simp) _ e)
-          | swap => exact .inr (.inl rfl)
-          | sel j => exact .inr (.inr (.inr (.inr (.inl ⟨j, fun e => h2 (by simp [L7, e]), rfl⟩))))
+          | swap =>
+            refine .inr (.inl ⟨rfl, fun e => ?_⟩)
+            subst e
+            refine no_cmp_swap h (Nat.le_trans h8 (by decide)) fun k => ?_
+            rcases fetch_uses src k with e | e
+            · exact .inl e
+            · rcases ex.2 _ e with e | e
+              · exact .inl e
+              · simp only [L7, List.mem_cons, List.not_mem_nil, or_false] at e
+                unfold Ocw; rcases e with e | e | e | e | e | e | e | e <;> simp [e]
+          | sel j =>
+            refine .inr (.inr (.inr (.inr (.inl ⟨j, fun e => h2 (by simp [L7, e]), rfl, fun e => ?_⟩))))
+            subst e
+            refine no_cmp_shelf (j := j) (fun k => ?_) h
+            rcases fetch_uses src k with e | e
+            · exact .inl e
+            · rcases ex.2 _ e with e | e
+              · exact .inl e
+              · simp only [L7, List.mem_cons, List.not_mem_nil, or_false] at e
+                unfold Osh; rcases e with e | e | e | e | e | e | e | e <;> simp [e]
           | mov j =>
             by_cases h0 : j = 0
             · subst h0

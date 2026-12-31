@@ -249,7 +249,7 @@ theorem one_card (ho : ∀ k, OneStack t (fetch (rows src) k)) (hc : hangulCount
 set_option exponentiation.threshold 2000 in
 theorem numbers : nX * 6^219 + 6^225 * nK 1 < 6^444 := by decide +kernel
 
-/-- **정리 S.** 64비트에서, 한글이 2^20 자 이하이고 기본 스택과 스택 t 하나만 고르며(t 는 큐가 아니고, 기본 스택이 아니면 t 로 옮기는 `ㅆ` 이 없다)
+/-- **정리 S.** 64비트에서, 한글이 2^20 자 이하이고 기본 스택과 스택 t 하나만 고르며(t 는 큐가 아니고, 기본 스택이 아니면 t 로 옮기는 `ㅆ` 이 없다. 기본 스택으로 옮기는 `ㅆ` 은 써도 된다)
   큐를 쓰지 않는 코드는 풀이가 아니다. -/
 theorem theorem_S (ht : t ≠ 21) (ho : ∀ k, OneStack t (fetch (rows src) k)) (hc : hangulCount src ≤ 2^20) : ¬ Solves wrap64 src := by
   intro h

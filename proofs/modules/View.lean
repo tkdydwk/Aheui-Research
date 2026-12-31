@@ -38,6 +38,9 @@ def vexec (w : Int → Int) (o : Op) (s : Nat) (l : List Int) (i : List Char) : 
     | a :: l => .ok true [] s (a :: a :: l) i
   | .sel _ => .ok true [] 21 (if s = 21 then l else []) i
   | .push n => .ok true [] s (ins s (n : Int) l) i
+  | .swap => match l with
+    | a :: b :: l => .ok true [] s (b :: a :: l) i
+    | _ => .ok false [] s l i
   | .printNum => match l with
     | [] => .ok false [] s l i
     | a :: l => .ok true (showInt a) s l i
@@ -172,6 +175,8 @@ theorem exec_view {w A o m s l i} (ho : Okay A o) (h : View m s l i) :
 
 /-- 망 까지 쓸 수 있을 때 -/
 def Okn (A : List Op) (o : Op) : Prop := Okay A o ∨ o = .printNum
+/-- 망, 파 와 상수까지 쓸 수 있을 때 -/
+def Okw (A : List Op) (o : Op) : Prop := Okn A o ∨ o = .swap ∨ ∃ n, o = .push n
 /-- 싸 는 빼고 망 은 넣는다. -/
 def Okq (A : List Op) (o : Op) : Prop := Okay' A o ∨ o = .printNum
 
@@ -220,11 +225,32 @@ theorem eval_viewx {w g A} (hok : ∀ k, Okx A (fetch g k)) :
 theorem eval_view {w g A} (hok : ∀ k, Okay A (fetch g k)) :
     ∀ n k m s l i, View m s l i → eval w g n k m = veval w g n k s l i := eval_viewx fun k => .inl (hok k)
 
-theorem eval_viewn {w g A} (hok : ∀ k, Okn A (fetch g k)) : ∀ n k m s l i, View m s l i → eval w g n k m = veval w g n k s l i :=
-  eval_viewx (A := .printNum :: A) fun k => by
-    rcases hok k with h | h
-    · exact .inl (h.mono fun h => List.mem_cons_of_mem _ h)
-    · exact .inr (.inr (.inr ⟨h, by rw [h]; simp⟩))
+theorem exec_vieww {w A o m s l i} (ho : Okw A o) (h : View m s l i) : Sim (exec w o m) (vexec w o s l i) := by
+  rcases ho with (ho | ho) | ho | ⟨n, ho⟩
+  · exact exec_view ho h
+  · exact exec_viewx (A := [.printNum]) (.inr (.inr (.inr ⟨ho, by simp [ho]⟩))) h
+  · subst ho
+    have hs : m.sto m.sel = l := by rw [h.sel]; exact h.sto
+    simp only [exec, vexec, hs]
+    rcases l with _ | ⟨a, _ | ⟨b, l⟩⟩
+    · exact ⟨rfl, rfl, h⟩
+    · exact ⟨rfl, rfl, h⟩
+    · exact ⟨rfl, rfl, by rw [h.sel]; exact view_set h _⟩
+  · exact exec_viewx (A := [.push n]) (.inr (.inl ⟨n, ho, by simp [ho]⟩)) h
+theorem eval_vieww {w g A} (hok : ∀ k, Okw A (fetch g k)) :
+    ∀ n k m s l i, View m s l i → eval w g n k m = veval w g n k s l i := by
+  intro n
+  induction n with
+  | zero => intros; rfl
+  | succ n ih =>
+    intro k m s l i h
+    have hs := exec_vieww (w := w) (hok k) h
+    simp only [eval, veval]
+    cases e1 : exec w (fetch g k) m <;> cases e2 : vexec w (fetch g k) s l i <;> rw [e1, e2] at hs
+    all_goals first | exact hs.elim | rfl | skip
+    obtain ⟨a, b, c⟩ := hs
+    subst a; subst b
+    simp only; rw [ih _ _ _ _ _ c]
 
 /-- 끝까지 가는 실행에서 한 걸음을 떼어 낸다 -/
 theorem veval_ok {w g n k s l i T f o s' l' i'} (e : vexec w (fetch g k) s l i = .ok f o s' l' i') (h : veval w g (n+1) k s l i = some T) :

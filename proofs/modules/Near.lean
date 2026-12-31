@@ -52,7 +52,7 @@ theorem cut_two {T l : List Char} {v a b} (h : T ++ nlv v = a :: b :: l) (hl : 2
   · have := congrArg List.length h; have := nlv_len v; simp only [List.length_append, List.length_cons, List.length_nil] at *; omega
   · simp at h; exact ⟨T, by rw [h.1, h.2.1]⟩
 
-theorem rch_cuts {A g} (hok : ∀ k, Okn A (fetch g k)) {I0 k s l i} (h : Rch g I0 k s l i) : ∃ c o, I0 = c ++ i ∧ Cuts g c o k s l := by
+theorem rch_cuts {A g} (hok : ∀ k, Okw A (fetch g k)) {I0 k s l i} (h : Rch g I0 k s l i) : ∃ c o, I0 = c ++ i ∧ Cuts g c o k s l := by
   induction h with
   | st => exact ⟨[], [], rfl, fun w n T h => ⟨n, T, h, rfl⟩⟩
   | @go k s l i f out s' l' i' _ hi e ih =>
@@ -127,7 +127,7 @@ theorem numNear : nS + (nX * 6^219 + 6^225 * nK nW) + 2 * (2 * (2^20 * (4 * 3) *
 
 set_option exponentiation.threshold 2000 in
 /-- **모든 풀이는 `상` 을 처음 40개의 수 안에서 만난다.** 어떤 입력에서 c 까지 읽고 `상` 을 지나며, c 뒤의 입력을 무엇으로 바꾸어도 그렇다. -/
-theorem near_seln {A} (h : Solves wrap64 src) (hc : hangulCount src ≤ 2^20) (hok : ∀ k, Okn A (fetch (rows src) k)) :
+theorem near_selw {A} (h : Solves wrap64 src) (hc : hangulCount src ≤ 2^20) (hok : ∀ k, Okw A (fetch (rows src) k)) :
     ∃ a c o k r, r ≠ [] ∧ c ++ r = hd9 ++ text (bl 20 0 a) ∧ k.s ≤ 2 ∧ Reach (rows src) k ∧ Cuts (rows src) c o k 21 [] := by
   classical
   apply Classical.byContradiction
@@ -151,7 +151,7 @@ theorem near_seln {A} (h : Solves wrap64 src) (hc : hangulCount src ≤ 2^20) (h
               simpa [List.append_assoc] using c1
             exact (List.append_cancel_right this).symm
         · exact ⟨t, h.symm⟩
-      obtain ⟨n, T, e, hA⟩ := solve_vevaln h hok _ (valid_ba a 1000 (.inl rfl))
+      obtain ⟨n, T, e, hA⟩ := solve_vevalw h hok _ (valid_ba a 1000 (.inl rfl))
       rw [inp1, inp_split ha] at e
       obtain ⟨m, T', e1, e2⟩ := hz _ n T e
       obtain ⟨k', m', q1, q2⟩ := skip_nop _ _ _ k2 e1
@@ -167,6 +167,8 @@ theorem near_seln {A} (h : Solves wrap64 src) (hc : hangulCount src ≤ 2^20) (h
     · exact .inl he
   have cd := Card.union (P := fun a => a < 6^444) ((late_card h hc hok).sub fun a ha => ha) (far_card hc) tot
   exact absurd numNear (Nat.not_lt.2 cd.le)
+theorem near_seln {A} (h : Solves wrap64 src) (hc : hangulCount src ≤ 2^20) (hok : ∀ k, Okn A (fetch (rows src) k)) :
+    ∃ a c o k r, r ≠ [] ∧ c ++ r = hd9 ++ text (bl 20 0 a) ∧ k.s ≤ 2 ∧ Reach (rows src) k ∧ Cuts (rows src) c o k 21 [] := near_selw h hc fun k => .inl (hok k)
 theorem near_sel {A} (h : Solves wrap64 src) (hc : hangulCount src ≤ 2^20) (hok : ∀ k, Okay A (fetch (rows src) k)) :
     ∃ a c o k r, r ≠ [] ∧ c ++ r = hd9 ++ text (bl 20 0 a) ∧ k.s ≤ 2 ∧ Reach (rows src) k ∧ Cuts (rows src) c o k 21 [] := near_seln h hc fun k => .inl (hok k)
 
