@@ -37,12 +37,12 @@ theorem OneDir.exit {g} (h : OneDir g) : Exit1 g := by
   simp only [next, a2, a3, b2, b3, a1, turn, a4, if_true, turnV_dir a5 k.d k'.d k.s k'.s]
 
 /-- 앞으로만 가는 걸음을 m 번 -/
-def go (g : List (List Char)) : Nat → Ctl → Ctl
+def goN (g : List (List Char)) : Nat → Ctl → Ctl
   | 0, k => k
-  | m+1, k => next g (go g m k) true
+  | m+1, k => next g (goN g m k) true
 
 /-- k 에서 앞으로만 가면 `ㅊ` 을 만나기 전에 `P` 인 자리에 닿는다. -/
-def Hits (g : List (List Char)) (P : Ctl → Prop) (k : Ctl) : Prop := ∃ m, P (go g m k) ∧ ∀ j, j < m → fetch g (go g j k) ≠ .br ∧ ¬ P (go g j k)
+def Hits1 (g : List (List Char)) (P : Ctl → Prop) (k : Ctl) : Prop := ∃ m, P (goN g m k) ∧ ∀ j, j < m → fetch g (goN g j k) ≠ .br ∧ ¬ P (goN g j k)
 
 /-- 때 t0 부터 T 까지의 움직임. `ㅊ` 에서만 뒤로 갈 수 있고, `P` 인 자리는 T 에서 처음 만난다. -/
 structure Walk1 (g : List (List Char)) (P : Ctl → Prop) (c : Nat → Ctl) (d : Nat → Bool) (t0 T : Nat) : Prop where
@@ -53,7 +53,7 @@ structure Walk1 (g : List (List Char)) (P : Ctl → Prop) (c : Nat → Ctl) (d :
 
 variable {g : List (List Char)} {P : Ctl → Prop} {c : Nat → Ctl} {d : Nat → Bool} {t0 T : Nat}
 
-theorem Walk1.go (W : Walk1 g P c d t0 T) {t} (h0 : t0 ≤ t) : ∀ j, t + j ≤ T → (∀ i, i < j → fetch g (c (t+i)) ≠ .br) → c (t+j) = go g j (c t) := by
+theorem Walk1.go (W : Walk1 g P c d t0 T) {t} (h0 : t0 ≤ t) : ∀ j, t + j ≤ T → (∀ i, i < j → fetch g (c (t+i)) ≠ .br) → c (t+j) = goN g j (c t) := by
   intro j; induction j with
   | zero => intro _ _; rfl
   | succ j ih =>
@@ -63,9 +63,9 @@ theorem Walk1.go (W : Walk1 g P c d t0 T) {t} (h0 : t0 ≤ t) : ∀ j, t + j ≤
     exact this
 
 /-- 다시 `ㅊ` 을 만난다면, 나간 길은 곧장 `P` 에 닿는 길이 아니다. -/
-theorem Walk1.not_hits (W : Walk1 g P c d t0 T) {t t'} (h0 : t0 ≤ t) (h1 : t < t') (h2 : t' < T) (h3 : fetch g (c t') = .br) : ¬ Hits g P (c (t+1)) := by
+theorem Walk1.not_hits (W : Walk1 g P c d t0 T) {t t'} (h0 : t0 ≤ t) (h1 : t < t') (h2 : t' < T) (h3 : fetch g (c t') = .br) : ¬ Hits1 g P (c (t+1)) := by
   rintro ⟨m, hm, hj⟩
-  have key : ∀ j, j ≤ m → t + 1 + j ≤ T → c (t+1+j) = Aheui.go g j (c (t+1)) := by
+  have key : ∀ j, j ≤ m → t + 1 + j ≤ T → c (t+1+j) = Aheui.goN g j (c (t+1)) := by
     intro j; induction j with
     | zero => intro _ _; rfl
     | succ j ih =>
@@ -81,8 +81,8 @@ theorem Walk1.not_hits (W : Walk1 g P c d t0 T) {t t'} (h0 : t0 ≤ t) (h1 : t <
   · exact W.pre (t+1+m) (by omega) (by omega) (by rw [key m (Nat.le_refl _) (by omega)]; exact hm)
 
 /-- 마지막 `ㅊ` 에서 나간 길은 곧장 `P` 에 닿는다. -/
-theorem Walk1.hits (W : Walk1 g P c d t0 T) {t} (h0 : t0 ≤ t) (h1 : t < T) (h2 : ∀ i, t < i → i < T → fetch g (c i) ≠ .br) : Hits g P (c (t+1)) := by
-  have key : ∀ j, t + 1 + j ≤ T → c (t+1+j) = Aheui.go g j (c (t+1)) := fun j hj => W.go (by omega) j hj (fun i hi => h2 _ (by omega) (by omega))
+theorem Walk1.hits (W : Walk1 g P c d t0 T) {t} (h0 : t0 ≤ t) (h1 : t < T) (h2 : ∀ i, t < i → i < T → fetch g (c i) ≠ .br) : Hits1 g P (c (t+1)) := by
+  have key : ∀ j, t + 1 + j ≤ T → c (t+1+j) = Aheui.goN g j (c (t+1)) := fun j hj => W.go (by omega) j hj (fun i hi => h2 _ (by omega) (by omega))
   refine ⟨T - t - 1, ?_, fun j hj => ?_⟩
   · rw [← key _ (by omega), show t + 1 + (T - t - 1) = T by omega]; exact W.hit
   · rw [← key j (by omega)]; exact ⟨h2 _ (by omega) (by omega), W.pre _ (by omega) (by omega)⟩
@@ -104,7 +104,7 @@ theorem last_of {Q : Nat → Prop} : ∀ {T t}, t < T → Q t → ∃ u, t ≤ u
 theorem fork_one (hE : Exit1 g) (P : Ctl → Prop) : ∃ b : Bool, ∀ c d t0 T, Walk1 g P c d t0 T →
     ∀ t t', t0 ≤ t → t < t' → t' < T → fetch g (c t) = .br → fetch g (c t') = .br → d t = b := by
   classical
-  by_cases h : ∃ k, fetch g k = .br ∧ Hits g P (next g k false)
+  by_cases h : ∃ k, fetch g k = .br ∧ Hits1 g P (next g k false)
   · obtain ⟨k, hk, hh⟩ := h
     refine ⟨true, fun c d t0 T W t t' a1 a2 a3 a4 a5 => ?_⟩
     cases e : d t with

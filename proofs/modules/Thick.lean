@@ -30,7 +30,7 @@ structure Quiet (g : List (List Char)) (I : List Char) (N : Nat) (R : Nat → Co
   go : ∀ n, n < N → qst g (R n) = some (R (n+1))
   out : fetch g (R N).1 = .printChr ∧ (R N).2.2.1 ≠ []
 
-abbrev Out (g : List (List Char)) (x : Conf) (T : List Char) : Prop := ∃ m, veval wrap64 g m x.1 x.2.1 x.2.2.1 x.2.2.2 = some T
+abbrev OutT (g : List (List Char)) (x : Conf) (T : List Char) : Prop := ∃ m, veval wrap64 g m x.1 x.2.1 x.2.2.1 x.2.2.2 = some T
 
 theorem quiet_of {A} (hok : ∀ k, Okay A (fetch g k)) : ∀ n (x : Conf) T, veval wrap64 g n x.1 x.2.1 x.2.2.1 x.2.2.2 = some T → T ≠ [] →
     ∃ (N : Nat) (R : Nat → Conf), R 0 = x ∧ (∀ n, n < N → qst g (R n) = some (R (n+1))) ∧ fetch g (R N).1 = .printChr ∧ (R N).2.2.1 ≠ [] := by
@@ -67,7 +67,7 @@ theorem quiet_of {A} (hok : ∀ k, Okay A (fetch g k)) : ∀ n (x : Conf) T, vev
           · split at e <;> cases e
           · cases e
 
-theorem Quiet.left {I N R T} (Q : Quiet g I N R) (h : Out g (R 0) T) : ∀ n, n ≤ N → Out g (R n) T := by
+theorem Quiet.left {I N R T} (Q : Quiet g I N R) (h : OutT g (R 0) T) : ∀ n, n ≤ N → OutT g (R n) T := by
   intro n; induction n with
   | zero => intro _; exact h
   | succ n ih =>

@@ -94,7 +94,7 @@ theorem end_len {A a N R} (h : Solves wrap64 src) (hok : ∀ k, Okay A (fetch (r
   obtain ⟨n1, T1, e1, a1⟩ := solve_veval h hok _ (valid_pb a 1000 (.inl rfl))
   obtain ⟨n2, T2, e2, a2⟩ := solve_veval h hok _ (valid_pb a (-1000) (.inr rfl))
   have o1 := Q.left (T := T1) ⟨n1, by rw [Q.st]; exact e1⟩ N (Nat.le_refl _)
-  have key : ∀ n, n ≤ N → (R n).2.2.2.length ≤ 4 ∨ ∃ x, (R n).2.2.2 = x ++ fin1 ∧ Out (rows src) ((R n).1, (R n).2.1, (R n).2.2.1, x ++ fin2) T2 := by
+  have key : ∀ n, n ≤ N → (R n).2.2.2.length ≤ 4 ∨ ∃ x, (R n).2.2.2 = x ++ fin1 ∧ OutT (rows src) ((R n).1, (R n).2.1, (R n).2.2.1, x ++ fin2) T2 := by
     intro n; induction n with
     | zero => intro _; right; rw [Q.st]; exact ⟨hd4 ++ text (pb a), ina1 a, n2, by rw [ina2] at e2; exact e2⟩
     | succ n ih =>
@@ -242,7 +242,7 @@ theorem one_word (h : Solves wrap64 src) (hc : hangulCount src ≤ 100) (hok : �
 
 /-- 한쪽으로 나가면 다시는 `ㅊ` 을 만나지 않고 곧장 찍는다. 어느 쪽인지는 코드만으로 정해진다. -/
 theorem one_exit (h : Solves wrap64 src) (hc : hangulCount src ≤ 100) (hok : ∀ k, Okay arith (fetch (rows src) k)) (hd : OneDir (rows src)) :
-    ∃ b, ∀ k, fetch (rows src) k = .br → Hits (rows src) (fun k => fetch (rows src) k = .printChr) (next (rows src) k !b) := by
+    ∃ b, ∀ k, fetch (rows src) k = .br → Hits1 (rows src) (fun k => fetch (rows src) k = .printChr) (next (rows src) k !b) := by
   obtain ⟨_, ⟨a, _, ha⟩, h2⟩ := one_word h hc hok hd
   obtain ⟨N, R, t0, t1, S⟩ := h2 a ha
   have W := walk_of hok S.quiet S.thick
