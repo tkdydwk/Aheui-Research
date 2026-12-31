@@ -383,7 +383,7 @@ theorem no_rank1 (h : Solves wrap64 src) (hc : hangulCount src ≤ 2^20) (hok : 
 /-- 입력에 따라 달라지는 값을 `ㅊ` 이 볼 때 그 값이 늘 한 번뿐이면 풀이가 없다. -/
 theorem no_once (h : Solves wrap64 src) (hc : hangulCount src ≤ 2^20) (hok : ∀ k, Okay [.sub] (fetch (rows src) k))
     (h1 : ∀ k m, Seen (rows src) ⟨k, m, true, none⟩ → fetch (rows src) k = .br → m ≤ 1) : False :=
-  no_rank h hc hok (φ := fun _ => 0) ⟨fun _ => Nat.zero_le _, fun _ _ _ _ _ _ => Nat.le_refl _, fun k m hs hb hm _ => absurd (h1 k m hs hb) (by omega)⟩
+  no_rank h hc hok (φ := fun _ => 0) ⟨fun _ => Nat.zero_le _, fun _ _ _ _ _ _ => Nat.le_refl _, fun k m hs hb hm _ _ => absurd (h1 k m hs hb) (by omega)⟩
 /-- 산술이 `타` 뿐이고 `ㅃ` 이 없으면 풀이가 없다. `ㅊ` 은 몇 개이든, 어디로 돌아가든 된다. -/
 theorem no_dup (h : Solves wrap64 src) (hc : hangulCount src ≤ 2^20) (hok : ∀ k, Okay [.sub] (fetch (rows src) k)) (hd : ∀ k, fetch (rows src) k ≠ .dup) : False := by
   have one : ∀ x, Seen (rows src) x → x.m = 1 := by

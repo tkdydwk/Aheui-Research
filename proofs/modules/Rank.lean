@@ -4,6 +4,7 @@ import OneWord
   * 그 값이 몇 번 잇달아 있는가, * 입력에 따라 달라지는 값인가, * 0 인지 아닌지를 이미 아는가.
   상태마다 수 `φ` 를 매긴다. 저절로 움직이면(`Drift`) `φ` 가 늘지 않고, 달라지는 값을 `ㅊ` 이 처음 볼 때 어느 한쪽으로 나가면 `φ` 가 준다(`Rank`).
   `맣` 에 더는 닿을 수 없는 상태로 나가는 것도 준 것으로 친다. 그 값이 한 번뿐이면 저절로 막히므로 아무 조건도 없다.
+  그 값을 0 아닌 쪽으로만 따라갔을 때 다른 값과 만나기 전에 잃는다면 역시 저절로 막힌다. 그래서 살아남는 자리(`Wins`)에만 조건을 둔다.
   또 두 글자를 찍기 전까지 값이 늘 둘 이상인 실행(`Fat`)은 `맣` 에 닿을 수 없는 상태에서 더 찍지 못한다(`mute`). -/
 namespace Aheui
 variable {g : List (List Char)}
@@ -54,11 +55,20 @@ inductive Seen (g : List (List Char)) : Front → Prop where
   | go {x y} : Seen g x → Drift g x y → Seen g y
   | pay {k m f} : Seen g ⟨k, m, true, none⟩ → fetch g k = .br → 2 ≤ m → Seen g ⟨next g k f, m-1, false, some f⟩
 
+/-- 살아남는다: 자리 k 에서 맨 앞의 값이 m 번 있고 그 값이 0 이 아닐 때, 그 값은 마지막 하나가 `타` 에서 다른 값과 만난다.
+  만나기 전에 모두 잃거나, 그 값을 찍거나, 끝나거나, 끝없이 돌면 살아남지 못한 것이다. -/
+inductive Wins (g : List (List Char)) : Ctl → Nat → Prop where
+  | sub {k} : fetch g k = .sub → Wins g k 1
+  | st {k m} : fetch g k = .nop ∨ fetch g k = .readChr ∨ fetch g k = .sel 21 → Wins g (next g k true) (m+1) → Wins g k (m+1)
+  | du {k m} : fetch g k = .dup → Wins g (next g k true) (m+2) → Wins g k (m+1)
+  | po {k m} : fetch g k = .pop ∨ fetch g k = .br → Wins g (next g k true) (m+1) → Wins g k (m+2)
+  | s2 {k m} : fetch g k = .sub → Wins g (next g k true) (m+1) → Wins g k (m+3)
+
 /-- 갈림길의 깊이가 2 이하이다. -/
 structure Rank (g : List (List Char)) (φ : Front → Nat) : Prop where
   le : ∀ x, φ x ≤ 2
   fw : ∀ x y, Seen g x → fetch g x.k ≠ .printChr → Drift g x y → Can g y → φ y ≤ φ x
-  br : ∀ k m, Seen g ⟨k, m, true, none⟩ → fetch g k = .br → 2 ≤ m → Can g ⟨k, m, true, none⟩ →
+  br : ∀ k m, Seen g ⟨k, m, true, none⟩ → fetch g k = .br → 2 ≤ m → Can g ⟨k, m, true, none⟩ → Wins g k m →
     ∃ f, Can g ⟨next g k f, m-1, false, some f⟩ → φ ⟨next g k f, m-1, false, some f⟩ < φ ⟨k, m, true, none⟩
 
 /-! ### 자리만 보는 갈림길
@@ -114,7 +124,7 @@ theorem Rank1.up {φ} (K : Rank1 g φ) : Rank g fun x => φ x.k where
     · cases f
       · exact absurd (hf rfl) hb
       · exact K.fw _ hr.reach hb hp h0.1 hc1
-  br k m hr hb _ hc := by
+  br k m hr hb _ hc _ := by
     obtain ⟨f, h⟩ := (K.br k hr.reach hb hc.pos).2
     exact ⟨f, fun h' => h h'.pos⟩
 

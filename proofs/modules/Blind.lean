@@ -4,6 +4,7 @@ import Rank
   고른 묶음마다 입력이 다르지만, 큐의 값은 모두 상수이거나 ±x + c (x 는 자유로운 글자 하나)이다. 명령이 하는 일은 이 꼴만 보고 정해진다.
   * 자유로운 글자 하나를 잃거나 둘을 합치면, 답이 다른 두 입력이 같은 상태가 되어 모순이다.
   * 입력에 따라 길이 갈리는 것은 `ㅊ` 이 자유로운 글자를 볼 때뿐이다. 그 글자가 한 번뿐이면 `ㅊ` 이 그것을 잃으므로 모순이다(`loseZ`).
+    여러 번 있어도, 0 아닌 쪽으로 따라가다 다른 값과 만나기 전에 다 잃으면 모순이다(`wins`).
     여러 번 있으면 `φ` 가 주는 쪽을 고르고 그 글자의 묶음을 고정한다. 그러면 다시 한 길이 되고, 남은 것이 다음 `ㅊ` 에서 어느 쪽으로 갈지도 안다.
     그래서 한 글자를 찍을 때까지 많아야 두 묶음, 둘째 글자까지 많아야 네 묶음이 고정된다.
   * 고정되지 않은 묶음이 남고, 거기에 -1000 을 넣어도 둘째 글자까지 똑같이 찍는다. `-9` 와 `-1` 이 같을 수는 없다. -/
@@ -365,6 +366,98 @@ theorem loseZ (G : Goal Ac) (hne : ∃ σ, Picks fx σ) (I : Inv fx 1 D i0) (R :
   rw [maps_eq (x := xl E a) (x' := xl E b) (fun j hj => a4 j (fun h => h2.1 (h ▸ hj)))] at e1
   exact clash G R a1 a2 a3 (fun j hj => a4 j (by omega)) e1 (ev b z2)
 
+theorem chr_code {v : Int} {c : Char} (hc : c.toNat ≠ 0xFFFD) (h : chr v = c) : v = c.toNat := by
+  unfold chr at h; split at h
+  · rename_i hv
+    rw [← h, show (Char.ofNat v.toNat).toNat = v.toNat by unfold Char.ofNat; rw [dif_pos hv.2]; rfl]; omega
+  · rw [← h] at hc; exact absurd (by decide) hc
+
+/-- 맨 앞의 값만 다르고 그 값이 둘 다 0 이 아닌 두 실행을 나란히 돌린다. 답이 달라야 하므로 그 값은 살아남는다. -/
+theorem wins (hok : ∀ k, Okay [.sub] (fetch g k)) (G : Goal Ac) {a b} (ha : Picks (fun _ => none) a) (hb : Picks (fun _ => none) b) (hd : Diff a b) {va vb : Int} (hv : va ≠ vb) (za : va ≠ 0) (zb : vb ≠ 0) (hP : P.length ≤ 1) :
+    ∀ n n' k m L i T T', Fat g P (k, 21, List.replicate (m+1) va ++ L, i) → veval wrap64 g n k 21 (List.replicate (m+1) va ++ L) i = some T → veval wrap64 g n' k 21 (List.replicate (m+1) vb ++ L) i = some T' →
+      Ac a (P ++ T) → Ac b (P ++ T') → Wins g k (m+1) := by
+  intro n; induction n with
+  | zero => intro n' k m L i T T' _ h; cases h
+  | succ n ih =>
+    intro n' k m L i T T' F h h' ga gb
+    cases n' with
+    | zero => cases h'
+    | succ n' =>
+    -- 같은 상태가 되면 모순이다
+    have same : ∀ {f l i'}, vexec wrap64 (fetch g k) 21 (List.replicate (m+1) va ++ L) i = .ok f [] 21 l i' → vexec wrap64 (fetch g k) 21 (List.replicate (m+1) vb ++ L) i = .ok f [] 21 l i' → False := fun e e' => by
+      obtain ⟨T1, a1, rfl⟩ := veval_ok e h
+      obtain ⟨T2, b1, rfl⟩ := veval_ok e' h'
+      have := veval_det _ _ _ _ _ _ _ _ a1 b1; subst this
+      exact G.apart ha hb hd ga gb
+    have go : ∀ {m' L' i'}, vexec wrap64 (fetch g k) 21 (List.replicate (m+1) va ++ L) i = .ok true [] 21 (List.replicate (m'+1) va ++ L') i' → vexec wrap64 (fetch g k) 21 (List.replicate (m+1) vb ++ L) i = .ok true [] 21 (List.replicate (m'+1) vb ++ L') i' →
+        Wins g (next g k true) (m'+1) := fun e e' => by
+      obtain ⟨T1, a1, rfl⟩ := veval_ok e h
+      obtain ⟨T2, b1, rfl⟩ := veval_ok e' h'
+      exact ih _ _ _ _ _ _ _ (by have := F.step e; rwa [List.append_nil] at this) a1 b1 ga gb
+    rcases hok k with q | q | q | q | q | q | q | q | ⟨q, _⟩
+    · exact .st (.inl q) (go (by rw [q]; rfl) (by rw [q]; rfl))
+    · simp only [veval, q, vexec, Option.some.injEq] at h; subst h
+      obtain ⟨r, hr⟩ := G.nine ha ga
+      rw [List.append_nil] at hr; rw [hr] at hP; simp at hP
+    · -- 찍는 값은 정해져 있다
+      exfalso
+      obtain ⟨T1, _, rfl⟩ := veval_ok (f := true) (o := [chr va]) (s' := 21) (l' := List.replicate m va ++ L) (i' := i) (by rw [q]; rfl) h
+      obtain ⟨T2, _, rfl⟩ := veval_ok (f := true) (o := [chr vb]) (s' := 21) (l' := List.replicate m vb ++ L) (i' := i) (by rw [q]; rfl) h'
+      obtain ⟨r, hr⟩ := G.nine ha ga
+      obtain ⟨r', hr'⟩ := G.nine hb gb
+      rcases P with _ | ⟨x, _ | ⟨y, P⟩⟩
+      · simp only [List.nil_append, List.cons_append, List.cons.injEq] at hr hr'
+        exact hv ((chr_code (by decide) hr.1).trans (chr_code (by decide) hr'.1).symm)
+      · simp only [List.nil_append, List.cons_append, List.cons.injEq] at hr hr'
+        exact hv ((chr_code (by decide) hr.2.1).trans (chr_code (by decide) hr'.2.1).symm)
+      · simp at hP
+    · cases m with
+      | zero => exact (same (f := true) (l := L) (i' := i) (by rw [q]; rfl) (by rw [q]; rfl)).elim
+      | succ m => exact .po (.inl q) (go (by rw [q]; rfl) (by rw [q]; rfl))
+    · have e : ∀ {v : Int}, v ≠ 0 → ∀ l, vexec wrap64 (fetch g k) 21 (v :: l) i = .ok true [] 21 l i := fun h l => by
+        rw [q]; show VEff.ok (decide _) _ _ _ _ = _; rw [decide_eq_true h]
+      cases m with
+      | zero => exact (same (e za L) (e zb L)).elim
+      | succ m => exact .po (.inr q) (go (e za _) (e zb _))
+    · cases i with
+      | nil => exact .st (.inr (.inl q)) (go (L' := L ++ [-1]) (i' := []) (by rw [q]; simp [vexec, ins]) (by rw [q]; simp [vexec, ins]))
+      | cons c r => exact .st (.inr (.inl q)) (go (L' := L ++ [(c.toNat : Int)]) (i' := r) (by rw [q]; simp [vexec, ins]) (by rw [q]; simp [vexec, ins]))
+    · exact .du q (go (m' := m+1) (L' := L) (i' := i) (by rw [q]; rfl) (by rw [q]; rfl))
+    · exact .st (.inr (.inr q)) (go (by rw [q]; rfl) (by rw [q]; rfl))
+    · have q : fetch g k = .sub := by simpa using q
+      match m with
+      | 0 => exact .sub q
+      | 1 =>
+        refine (same (f := true) (l := L ++ [0]) (i' := i) ?_ ?_).elim
+        · rw [q]; show VEff.ok true [] 21 (L ++ [wrap64 (va - va)]) i = _; rw [Int.sub_self]; rfl
+        · rw [q]; show VEff.ok true [] 21 (L ++ [wrap64 (vb - vb)]) i = _; rw [Int.sub_self]; rfl
+      | m+2 =>
+        refine .s2 q (go (L' := L ++ [0]) (i' := i) ?_ ?_)
+        · rw [q]; show VEff.ok true [] 21 ((List.replicate (m+1) va ++ L) ++ [wrap64 (va - va)]) i = _; rw [Int.sub_self, List.append_assoc]; rfl
+        · rw [q]; show VEff.ok true [] 21 ((List.replicate (m+1) vb ++ L) ++ [wrap64 (vb - vb)]) i = _; rw [Int.sub_self, List.append_assoc]; rfl
+
+/-- `ㅊ` 이 보는 자유로운 글자는 살아남는다. -/
+theorem wins_fr (hok : ∀ k, Okay [.sub] (fetch g k)) (G : Goal Ac) (hne : ∃ σ, Picks fx σ) (I : Inv fx m D i0) (R : Runs E Ac g fx k m D i0 P) (F : Fats E g fx k m D i0 P) (hP : P.length ≤ 1) {i p c L} (hD : D = .fr i p c :: L) : Wins g k m := by
+  obtain ⟨σ, hσ⟩ := hne
+  obtain ⟨h1, h3, hp⟩ := I.live hD
+  have h2 := I.nd; rw [hD, ids_fr, List.nodup_cons] at h2
+  obtain ⟨a, b, a1, a2, a3, ⟨z1, z2⟩, a4⟩ := pair1' (E := E) hσ h1 (Z := fun v => wrap64 (p * v + c) = 0) fun s s' _ _ z z' => by
+    have r1 := xl_rng (E := E) (σ := s) (i := i); have r2 := xl_rng (E := E) (σ := s') (i := i)
+    simp only at z z'; unfold wrap64 at z z'
+    rcases hp with rfl | rfl <;> omega
+  obtain ⟨n, T, ra, ga⟩ := R a (.inl a1)
+  obtain ⟨n', T', rb, gb⟩ := R b (.inl a2)
+  have Fa := F a a1
+  obtain ⟨m, rfl⟩ : ∃ m', m = m' + 1 := ⟨m - 1, by have := I.hm; omega⟩
+  have q : ∀ σ, Qx (xl E σ) (m+1) D = List.replicate (m+1) (wrap64 (p * xl E σ i + c)) ++ L.map (Dat.val (xl E σ)) := fun σ => by rw [hD]; rfl
+  rw [q, maps_eq (x := xl E a) (x' := xl E b) (fun j hj => a4 j (fun h => h2.1 (h ▸ hj))), drop_same fun j hj => a4 j (by omega)] at ra Fa
+  rw [q] at rb
+  by_cases hv : wrap64 (p * xl E a i + c) = wrap64 (p * xl E b i + c)
+  · rw [hv] at ra
+    have := veval_det _ _ _ _ _ _ _ _ ra rb; subst this
+    exact (G.apart (fam0 a1) (fam0 a2) a3 ga gb).elim
+  · exact wins hok G (fam0 a1) (fam0 a2) a3 hv z1 z2 hP _ _ _ _ _ _ _ _ Fa ra rb ga gb
+
 /-- 고를 수 있는 입력이 모두 같은 쪽으로 나가면 그쪽은 0 이 아닌 쪽이고, 한 길로 움직인다. -/
 theorem br_same (hne : ∃ σ, Picks fx σ) (I : Inv fx (m+2) D i0) (e : fetch g k = .br) {i p c r} (hD : D = .fr i p c :: r) {f}
     (h : ∀ σ, Picks fx σ → decide (wrap64 (p * xl E σ i + c) ≠ 0) = f) : f = true ∧ Inv fx (m+1) D i0 ∧ Eff E fx (fetch g k) (m+2) D i0 f (m+1) D i0 ∧ Kn E fx (some f) D := by
@@ -378,12 +471,6 @@ theorem br_same (hne : ∃ σ, Picks fx σ) (I : Inv fx (m+2) D i0) (e : fetch g
   · obtain ⟨a, a1, a2⟩ := cover (E := E) hσ h1
     have := h a a1; rw [a2] at this
     rw [e]; show VEff.ok (decide (wrap64 (p * xl E σ i + c) ≠ 0)) _ _ _ _ = _; rw [this]; rfl
-
-theorem chr_code {v : Int} {c : Char} (hc : c.toNat ≠ 0xFFFD) (h : chr v = c) : v = c.toNat := by
-  unfold chr at h; split at h
-  · rename_i hv
-    rw [← h, show (Char.ofNat v.toNat).toNat = v.toNat by unfold Char.ofNat; rw [dif_pos hv.2]; rfl]; omega
-  · rw [← h] at hc; exact absurd (by decide) hc
 
 /-- 찍는 값은 상수이고, 지금까지 찍은 것에 따라 45(`-`)나 57(`9`)이다. -/
 theorem print_val (G : Goal Ac) (hne : ∃ σ, Picks fx σ) (I : Inv fx m D i0) (R : Runs E Ac g fx k m D i0 P) (hP : P.length ≤ 1) (e : fetch g k = .printChr) (hD : D ≠ []) :
@@ -558,7 +645,7 @@ theorem late {φ : Front → Nat} (hok : ∀ k, Okay [.sub] (fetch g k)) (K : Ra
           exact same f (.inr rfl) h
         | none =>
         rw [hf] at hr hc hN
-        obtain ⟨b, hlt⟩ := K.br k _ hr hb (by omega) hc
+        obtain ⟨b, hlt⟩ := K.br k _ hr hb (by omega) hc (wins_fr hok G ⟨σ, hσ⟩ I R F hP hD)
         by_cases hex : ∃ a, Picks fx a ∧ decide (wrap64 (p * xl E a i + c) ≠ 0) = b
         · -- `φ` 가 주는 쪽으로 가는 입력이 있으면 그 글자의 묶음을 고정한다
           obtain ⟨a, ha, hv⟩ := hex
