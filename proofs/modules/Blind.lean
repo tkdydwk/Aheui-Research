@@ -366,12 +366,6 @@ theorem loseZ (G : Goal Ac) (hne : ∃ σ, Picks fx σ) (I : Inv fx 1 D i0) (R :
   rw [maps_eq (x := xl E a) (x' := xl E b) (fun j hj => a4 j (fun h => h2.1 (h ▸ hj)))] at e1
   exact clash G R a1 a2 a3 (fun j hj => a4 j (by omega)) e1 (ev b z2)
 
-theorem chr_code {v : Int} {c : Char} (hc : c.toNat ≠ 0xFFFD) (h : chr v = c) : v = c.toNat := by
-  unfold chr at h; split at h
-  · rename_i hv
-    rw [← h, show (Char.ofNat v.toNat).toNat = v.toNat by unfold Char.ofNat; rw [dif_pos hv.2]; rfl]; omega
-  · rw [← h] at hc; exact absurd (by decide) hc
-
 /-- 맨 앞의 값만 다르고 그 값이 둘 다 0 이 아닌 두 실행을 나란히 돌린다. 답이 달라야 하므로 그 값은 살아남는다. -/
 theorem wins (hok : ∀ k, Okay' [.sub] (fetch g k)) (G : Goal Ac) {a b} (ha : Picks (fun _ => none) a) (hb : Picks (fun _ => none) b) (hd : Diff a b) {va vb : Int} (hv : va ≠ vb) (za : va ≠ 0) (zb : vb ≠ 0) (hP : P.length ≤ 1) :
     ∀ n n' k m L i T T', Fat g P (k, 21, List.replicate (m+1) va ++ L, i) → veval wrap64 g n k 21 (List.replicate (m+1) va ++ L) i = some T → veval wrap64 g n' k 21 (List.replicate (m+1) vb ++ L) i = some T' →

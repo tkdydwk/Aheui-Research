@@ -287,25 +287,14 @@ theorem veval_det {w g} : ∀ n n' k s l i a b, veval w g n k s l i = some a →
         rw [ih _ _ _ _ _ _ _ h1 h2]
 
 
-theorem chr_six {v : Int} (h : v ≠ 54) : chr v ≠ '6' := by
-  unfold chr; split
+/-- 찍힌 글자로 값을 안다. -/
+theorem chr_code {v : Int} {c : Char} (hc : c.toNat ≠ 0xFFFD) (h : chr v = c) : v = c.toNat := by
+  unfold chr at h; split at h
   · rename_i hv
-    intro e
-    have : (Char.ofNat v.toNat).toNat = ('6' : Char).toNat := by rw [e]
-    rw [toNat_ofNat hv.2] at this
-    have e6 : ('6' : Char).toNat = 54 := rfl
-    omega
-  · decide
-
-theorem chr_two {v : Int} (h : v ≠ 50) : chr v ≠ '2' := by
-  unfold chr; split
-  · rename_i hv
-    intro e
-    have : (Char.ofNat v.toNat).toNat = ('2' : Char).toNat := by rw [e]
-    rw [toNat_ofNat hv.2] at this
-    have e6 : ('2' : Char).toNat = 50 := rfl
-    omega
-  · decide
+    rw [← h, show (Char.ofNat v.toNat).toNat = v.toNat by unfold Char.ofNat; rw [dif_pos hv.2]; rfl]; omega
+  · rw [← h] at hc; exact absurd (by decide) hc
+theorem chr_six {v : Int} (h : v ≠ 54) : chr v ≠ '6' := fun e => h (chr_code (by decide) e)
+theorem chr_two {v : Int} (h : v ≠ 50) : chr v ≠ '2' := fun e => h (chr_code (by decide) e)
 
 theorem ins_all {Q : Int → Prop} {s : Nat} {v : Int} {l : List Int} (hv : Q v) (hl : ∀ x ∈ l, Q x) :
     ∀ x ∈ ins s v l, Q x := by

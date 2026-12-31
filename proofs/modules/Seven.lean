@@ -1,4 +1,5 @@
 import Once
+import Twos
 /-! # 7자 풀이의 모양 (64비트) -/
 namespace Aheui
 
@@ -10,11 +11,33 @@ theorem nice_wrap64 : Nice wrap64 := by
   · intro v h1 h2; unfold wrap64; omega
   · intro v h; unfold wrap64; omega
 
+/-- 64비트로 줄여도 그대로이다. -/
+theorem Vq.wrap {a b} (h : Vq a b) : Vq (wrap64 a) (wrap64 b) := by
+  have wr : ∀ v, ∃ t : Int, wrap64 v = v + 2 ^ 64 * t := fun v => ⟨-((v + 9223372036854775808) / 18446744073709551616), by unfold wrap64; omega⟩
+  rcases h with ⟨rfl, rfl⟩ | ⟨i, p, q, rfl, rfl⟩
+  · exact .inl ⟨by decide, by decide⟩
+  · by_cases hi : 64 ≤ i
+    · have z : ∀ x : Int, wrap64 (2 ^ i * x) = 0 := fun x => by
+        obtain ⟨j, rfl⟩ : ∃ j, i = 64 + j := ⟨i - 64, by omega⟩
+        rw [Int.pow_add, Int.mul_assoc]
+        generalize 2 ^ j * x = y
+        unfold wrap64; omega
+      exact .inl ⟨z _, z _⟩
+    · have key : ∀ x : Int, ∃ y, wrap64 (2 ^ i * (2 * x + 1)) = 2 ^ i * (2 * y + 1) := fun x => by
+        obtain ⟨t, e⟩ := wr (2 ^ i * (2 * x + 1))
+        obtain ⟨j, hj⟩ : ∃ j, 64 = i + (j + 1) := ⟨63 - i, by omega⟩
+        refine ⟨x + 2 ^ j * t, ?_⟩
+        rw [e, hj, Int.pow_add, Int.pow_succ, Int.mul_assoc, ← Int.mul_add]
+        congr 1
+        rw [Int.mul_comm (2 ^ j) 2, Int.mul_assoc]; omega
+      obtain ⟨y, h1⟩ := key p; obtain ⟨z, h2⟩ := key q
+      exact .inr ⟨i, y, z, h1, h2⟩
+
 variable {w : Int → Int} {src : List Char}
 
 /-- **7자 풀이의 모양.** 한글 7자 이하의 풀이가 `상`(큐)을 쓴다면, 그 7자는 정확히
   ㅎ, 맣, 밯, ㅊ, ㅃ, 상 과 산술 하나이고, 그 산술은 다·타 가운데 하나다. -/
-theorem seven_shape (W : Nice w) (h : Solves w src) (h7 : hangulCount src ≤ 7) (hq : Uses src (.sel 21)) :
+theorem seven_shape (W : Nice w) (V : ∀ {a b}, Vq a b → Vq (w a) (w b)) (h : Solves w src) (h7 : hangulCount src ≤ 7) (hq : Uses src (.sel 21)) :
     ∃ o, (o = .add ∨ o = .sub) ∧
       (∀ x ∈ [.halt, .printChr, .readChr, .br, .dup, .sel 21, o], Uses src x) ∧
       (∀ x, Uses src x → x = .nop ∨ x ∈ [.halt, .printChr, .readChr, .br, .dup, .sel 21, o]) := by
@@ -62,7 +85,9 @@ theorem seven_shape (W : Nice w) (h : Solves w src) (h7 : hangulCount src ≤ 7)
   simp only [arith, List.mem_cons, List.not_mem_nil, or_false] at ho
   rcases ho with e | e | e | e | e | e <;> subst e
   · simp
-  · exact absurd h (no_mul W.small W.four src fun k => .inl (ok _ (by simp) k))
+  · exact absurd h (no_mul_any V fun k => by
+      have := ok [.mul] (by simp) k; unfold Okay at this; unfold Omu
+      rcases this with e | e | e | e | e | e | e | e | ⟨e, _⟩ | e <;> first | (rw [e]; simp; done) | (rw [List.mem_singleton.1 e]; simp))
   · simp
   all_goals exact absurd h (no_shrink W.small src fun k => .inl (ok _ (by simp) k))
 

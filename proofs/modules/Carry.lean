@@ -294,7 +294,7 @@ theorem cut_in {B} (h : Solves wrap64 src) (hc : hangulCount src ≤ 2^20) (hok 
 /-- 그 뒤에 M 과 pd 를 넣으면, 남은 출력에는 음수가 넉넉히 있고 M 이 맨 나중에 있다. -/
 theorem use_in [Base] {B rl c o k} (h : Solves wrap64 src) (hokw : ∀ k, Okw B (fetch (rows src) k)) (pA : Pre A) (h2 : c ++ rl = hd9 ++ text A) (hcut : Cuts (rows src) c o k 21 [])
     (P : Pad M pd) (hb : ∀ {v} L T, L.Pairwise (· ≤ ·) → (∀ x ∈ M, x ∈ L) → T ++ nlv v = text L → Base.P T) :
-    ∃ n T, veval wrap64 (rows src) n k 21 [] (rl ++ (text M ++ (text (pd.take (900 - M.length - A.length)) ++ text [zz true]))) = some T ∧ Nd 9 T ∧ ∀ c ∈ T, c ≠ chr 0 ∧ c ≠ chr 1 := by
+    ∃ n T, veval wrap64 (rows src) n k 21 [] (rl ++ (text M ++ (text (pd.take (900 - M.length - A.length)) ++ text [zz true]))) = some T ∧ Nd 9 T ∧ (∀ c ∈ T, c ≠ chr 0 ∧ c ≠ chr 1) ∧ ∃ v, (o ++ T) ++ nlv v = text (sort (xs6 M pd A true)) := by
   have R : ∀ e, ∃ n T v x L, veval wrap64 (rows src) n k 21 [] (rl ++ (text M ++ (text (pd.take (900 - M.length - A.length)) ++ text [zz e]))) = some T ∧
       (o ++ T) ++ nlv v = text (x :: L) ∧ sort (xs6 M pd A e) = x :: L := fun e => by
     obtain ⟨n, T, a1, a2⟩ := solve_vevalw h hokw _ (xs6_valid (e := e) P pA)
@@ -355,7 +355,7 @@ theorem use_in [Base] {B rl c o k} (h : Solves wrap64 src) (hokw : ∀ k, Okw B 
     have : (pd.take 10).Sublist (pd.take (900 - M.length - A.length)) := (List.take_prefix_take_left (by have := pA.len; have := P.lm; omega)).sublist
     exact this.trans ((List.sublist_append_left _ _).trans ((List.sublist_append_right _ _).trans (List.sublist_append_right _ _)))
   have hN := nd_text (v := v) ⟨by have := P.lm; intro e; rw [e] at this; simp at this, fun v hv => (P.rm v hv).1⟩ hb (x :: L) (o ++ T) b1 q1 (fun y hy => (vx y ((q2 y).1 hy)).1) fun y hy => (q2 _).2 (by simp [xs6, hy])
-  refine ⟨n, T, b0, ?_, fun c hc => ?_⟩
+  refine ⟨n, T, b0, ?_, fun c hc => ?_, v, by rw [b1, b2]⟩
   -- 한 글자를 덜어도 넉넉하다
   · have hN := hN.le hcnt
     rcases o with _ | ⟨u, _ | ⟨z, o⟩⟩

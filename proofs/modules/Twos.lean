@@ -1,10 +1,9 @@
-import Tape
+import View
 /-! # 산술이 `따` 뿐이면 1 과 3 을 구별하지 못한다
   `ㅊ` 은 0 인지만 본다. 곱이 0 이 되는 것은 2 가 모두 64 번 넘게 곱해졌을 때뿐이다. 그래서 값마다 2 로 몇 번 나누어지는지만 같으면 어떤 코드도 똑같이 움직인다.
   입력 `2⏎13⏎30⏎` 과 `2⏎31⏎10⏎` 은 어디서부터 읽어도, 글자로 읽든 수로 읽든, 2 로 나누어지는 횟수가 같다. 그런데 정답은 `13⏎30⏎` 과 `10⏎31⏎` 이라서 둘째 글자가 `3` 과 `0` 이다. 하나는 홀수이고 하나는 짝수이다.
   저장 공간을 어떻게 쓰든, 상수나 `파`, `방`, `망` 을 쓰든 상관이 없다. -/
 namespace Aheui
-open Wall
 
 /-- 2 로 나누어지는 횟수가 같다. -/
 def Vq (a b : Int) : Prop := (a = 0 ∧ b = 0) ∨ ∃ (i : Nat) (p q : Int), a = 2 ^ i * (2 * p + 1) ∧ b = 2 ^ i * (2 * q + 1)
@@ -62,27 +61,6 @@ theorem Vq.mul {a b c d} (h : Vq a b) (h' : Vq c d) : Vq (a * c) (b * d) := by
           simp only [Int.add_mul, Int.mul_add, Int.mul_one, Int.one_mul, Int.mul_assoc, Int.mul_left_comm x 2 y]; omega
         rw [Int.pow_add, ← e]; simp only [Int.mul_assoc, Int.mul_left_comm]
       exact .inr ⟨i + j, _, _, key p r, key q s⟩
-/-- 64비트로 줄여도 그대로이다. -/
-theorem Vq.wrap {a b} (h : Vq a b) : Vq (wrap64 a) (wrap64 b) := by
-  have wr : ∀ v, ∃ t : Int, wrap64 v = v + 2 ^ 64 * t := fun v => ⟨-((v + 9223372036854775808) / 18446744073709551616), by unfold wrap64; omega⟩
-  rcases h with ⟨rfl, rfl⟩ | ⟨i, p, q, rfl, rfl⟩
-  · exact .inl ⟨by decide, by decide⟩
-  · by_cases hi : 64 ≤ i
-    · have z : ∀ x : Int, wrap64 (2 ^ i * x) = 0 := fun x => by
-        obtain ⟨j, rfl⟩ : ∃ j, i = 64 + j := ⟨i - 64, by omega⟩
-        rw [Int.pow_add, Int.mul_assoc]
-        generalize 2 ^ j * x = y
-        unfold wrap64; omega
-      exact .inl ⟨z _, z _⟩
-    · have key : ∀ x : Int, ∃ y, wrap64 (2 ^ i * (2 * x + 1)) = 2 ^ i * (2 * y + 1) := fun x => by
-        obtain ⟨t, e⟩ := wr (2 ^ i * (2 * x + 1))
-        obtain ⟨j, hj⟩ : ∃ j, 64 = i + (j + 1) := ⟨63 - i, by omega⟩
-        refine ⟨x + 2 ^ j * t, ?_⟩
-        rw [e, hj, Int.pow_add, Int.pow_succ, Int.mul_assoc, ← Int.mul_add]
-        congr 1
-        rw [Int.mul_comm (2 ^ j) 2, Int.mul_assoc]; omega
-      obtain ⟨y, h1⟩ := key p; obtain ⟨z, h2⟩ := key q
-      exact .inr ⟨i, y, z, h1, h2⟩
 /-- 작은 수에서 확인하는 꼴 -/
 def vqb (a b : Int) : Bool := (a == 0 && b == 0) || (List.range 8).any fun i => a % 2 ^ (i+1) == 2 ^ i && b % 2 ^ (i+1) == 2 ^ i
 theorem vq_of {a b} (h : vqb a b = true) : Vq a b := by
@@ -181,7 +159,10 @@ theorem Ms.push {m m' i a b} (h : Ms m m') (hv : Vq a b) : Ms (m.push i a) (m'.p
 
 theorem Ms.push' {m m' i i' a b} (h : Ms m m') (e : i = i') (hv : Vq a b) : Ms (m.push i a) (m'.push i' b) := e ▸ h.push hv
 
-theorem exec_ms {o m m'} (ho : Omu o) (h : Ms m m') : match exec wrap64 o m, exec wrap64 o m' with
+variable {w : Int → Int} (hw : ∀ {a b}, Vq a b → Vq (w a) (w b))
+include hw
+
+theorem exec_ms {o m m'} (ho : Omu o) (h : Ms m m') : match exec w o m, exec w o m' with
     | .halt, .halt => True
     | .stuck, .stuck => True
     | .ok f s m1, .ok f' s' m1' => f = f' ∧ Pc s s' ∧ Ms m1 m1'
@@ -208,7 +189,7 @@ theorem exec_ms {o m m'} (ho : Omu o) (h : Ms m m') : match exec wrap64 o m, exe
     · rw [e, e']; exact ⟨rfl, .e, h⟩
     · rcases one q2 with ⟨e2, e2'⟩ | ⟨c, l', d, r', e2, e2', q3, q4⟩
       · rw [e, e', e2, e2']; exact ⟨rfl, .e, h⟩
-      · rw [e, e', e2, e2']; exact ⟨rfl, .e, h.set (LV.ins (q3.mul q1).wrap q4)⟩
+      · rw [e, e', e2, e2']; exact ⟨rfl, .e, h.set (LV.ins (hw (q3.mul q1)) q4)⟩
   | br =>
     simp only [exec]; rw [← hs]
     rcases one st with ⟨e, e'⟩ | ⟨a, l, b, r, e, e', q1, q2⟩
@@ -260,6 +241,7 @@ theorem exec_ms {o m m'} (ho : Omu o) (h : Ms m m') : match exec wrap64 o m, exe
     · rw [e, e']; exact ⟨rfl, .e, h⟩
     · rw [e, e']; exact ⟨rfl, .e, (h.set q2).push q1⟩
 
+omit hw
 /-! ### 정답은 그럴 수 없다 -/
 
 /-- 수를 찍으면 마지막 글자의 홀짝이 그 수의 홀짝이다. -/
@@ -342,16 +324,17 @@ theorem lf_step {s s' x y} (h : Lf (s ++ x) (s' ++ y)) (p : Pc s s') : Lf x y :=
       · simp only [List.nil_append, List.cons.injEq] at h1; exact absurd h1.1 n1
       · simp only [List.cons_append, List.cons.injEq] at h1; exact absurd h1.1 (n2 z (by simp))
 
-theorem lock {g : List (List Char)} (hok : ∀ k, Omu (fetch g k)) : ∀ n n' k m m' T T', Ms m m' → Lf T T' → eval wrap64 g n k m = some T → eval wrap64 g n' k m' = some T' → False := by
+include hw in
+theorem lock {g : List (List Char)} (hok : ∀ k, Omu (fetch g k)) : ∀ n n' k m m' T T', Ms m m' → Lf T T' → eval w g n k m = some T → eval w g n' k m' = some T' → False := by
   intro n; induction n with
   | zero => intro n' k m m' T T' _ _ h; cases h
   | succ n ih =>
     intro n' k m m' T T' hm hl h h'
     rcases n' with _ | n'
     · cases h'
-    have st := exec_ms (hok k) hm
+    have st := exec_ms hw (hok k) hm
     simp only [eval] at h h'
-    cases e1 : exec wrap64 (fetch g k) m <;> cases e2 : exec wrap64 (fetch g k) m' <;> rw [e1, e2] at st <;> rw [e1] at h <;> rw [e2] at h'
+    cases e1 : exec w (fetch g k) m <;> cases e2 : exec w (fetch g k) m' <;> rw [e1, e2] at st <;> rw [e1] at h <;> rw [e2] at h'
     all_goals first | exact st.elim | skip
     · cases h; obtain ⟨u, v, _, _, r⟩ := hl; simp at r
     · cases h
@@ -360,11 +343,12 @@ theorem lock {g : List (List Char)} (hok : ∀ k, Omu (fetch g k)) : ∀ n n' k 
       obtain ⟨y, b1, rfl⟩ := Option.map_eq_some_iff.1 h'
       exact ih _ _ _ _ _ _ hm' (lf_step hl p) a1 b1
 
-/-- **산술이 `따` 하나뿐이면, 다른 명령을 무엇이든 얼마든지 써도 풀이가 아니다.** 상수, `방`, `망`, `파`, 모든 `ㅅ` 과 `ㅆ` 을 다 쓸 수 있다. 글자 수에도 배치에도 조건이 없다. -/
-theorem no_mul_any {src : List Char} (hok : ∀ k, Omu (fetch (rows src) k)) : ¬ Solves wrap64 src := fun h => by
+include hw in
+/-- **산술이 `따` 하나뿐이면, 다른 명령을 무엇이든 얼마든지 써도 풀이가 아니다.** 상수, `방`, `망`, `파`, 모든 `ㅅ` 과 `ㅆ` 을 다 쓸 수 있다. 글자 수에도 배치에도 조건이 없다. w 는 2 로 나누어지는 횟수를 지키면 된다(무한 정밀도와 64비트). -/
+theorem no_mul_any {src : List Char} (hok : ∀ k, Omu (fetch (rows src) k)) : ¬ Solves w src := fun h => by
   obtain ⟨n, T, e, a⟩ := h [13, 30] (by unfold Valid; decide)
   obtain ⟨n', T', e', a'⟩ := h [31, 10] (by unfold Valid; decide)
-  refine lock hok n n' start (mem0 [13, 30]) (mem0 [31, 10]) T T' ⟨rfl, fun _ => trivial, .inl ⟨rfl, rfl⟩, ?_⟩ ?_ e e'
+  refine lock hw hok n n' start (mem0 [13, 30]) (mem0 [31, 10]) T T' ⟨rfl, fun _ => trivial, .inl ⟨rfl, rfl⟩, ?_⟩ ?_ e e'
   · show (inputText [13, 30], inputText [31, 10]) ∈ ips; decide
   · have s1 : text (sort [13, 30]) = ['1', '3', '\n', '3', '0'] ++ ['\n'] := by decide
     have s2 : text (sort [31, 10]) = ['1', '0', '\n', '3', '1'] ++ ['\n'] := by decide
@@ -376,119 +360,5 @@ theorem no_mul_any {src : List Char} (hok : ∀ k, Omu (fetch (rows src) k)) : �
     obtain ⟨u, hu, rfl⟩ := key a; obtain ⟨v, hv, rfl⟩ := key a'
     exact ⟨u, v, hu, hv, .inl ⟨rfl, rfl⟩⟩
 
-
-/-! ### `밯` 과 `망` 이 없고 모두 짝수이면 홀수 글자를 찍을 수 없다 -/
-
-/-- 수로만 읽는 입력 `2⏎10⏎12⏎` 의 남은 것 -/
-def ev3 : List (List Char) := ["2\n10\n12\n".toList, "10\n12\n".toList, "12\n".toList, []]
-/-- `밯` `망` 과 `나` `자`, 홀수 상수는 쓰지 않는다. -/
-def Oev (o : Op) : Prop := o ≠ .readChr ∧ o ≠ .printNum ∧ o ≠ .div ∧ o ≠ .cmp ∧ ∀ n, o = .push n → n % 2 = 0
-
-theorem even_no {g : List (List Char)} (hok : ∀ k, Oev (fetch g k)) : ∀ n k m T, (∀ s, ∀ v ∈ m.sto s, v % 2 = 0) → m.last % 2 = 0 → m.inp ∈ ev3 → eval wrap64 g n k m = some T → '1' ∉ T := by
-  intro n; induction n with
-  | zero => intro k m T _ _ _ h; cases h
-  | succ n ih =>
-    intro k m T hs hl hi h
-    have go : ∀ {f o m'}, exec wrap64 (fetch g k) m = .ok f o m' → '1' ∉ o → (∀ s, ∀ v ∈ m'.sto s, v % 2 = 0) → m'.last % 2 = 0 → m'.inp ∈ ev3 → '1' ∉ T := fun e h0 h1 h2 h3 => by
-      simp only [eval, e] at h
-      obtain ⟨x, e2, e3⟩ := Option.map_eq_some_iff.1 h
-      rw [← e3]; exact fun hm => (List.mem_append.1 hm).elim h0 (ih _ _ _ h1 h2 h3 e2)
-    have n0 : ('1' : Char) ∉ ([] : List Char) := by simp
-    have st : ∀ {m : Mem} {i l}, (∀ s, ∀ v ∈ m.sto s, v % 2 = 0) → (∀ v ∈ l, v % 2 = 0) → ∀ s, ∀ v ∈ (m.set i l).sto s, v % 2 = 0 := fun {m i l} h1 h2 s v hv => by
-      have hv : v ∈ (if s = i then l else m.sto s) := hv
-      split at hv
-      · exact h2 v hv
-      · exact h1 s v hv
-    have insr : ∀ {i v l}, v % 2 = 0 → (∀ x ∈ l, x % 2 = 0) → ∀ x ∈ ins i v l, x % 2 = 0 := fun {i v l} h1 h2 x hx => by
-      rcases in_ins.1 hx with q | q
-      · rw [q]; exact h1
-      · exact h2 x q
-    have psh : ∀ {m : Mem} {i v}, (∀ s, ∀ v ∈ m.sto s, v % 2 = 0) → m.last % 2 = 0 → v % 2 = 0 → (∀ s, ∀ x ∈ (m.push i v).sto s, x % 2 = 0) ∧ (m.push i v).last % 2 = 0 := fun {m i v} h1 h2 h3 =>
-      ⟨st h1 (insr h3 (h1 i)), by show (if i = 27 then v else m.last) % 2 = 0; split; exact h3; exact h2⟩
-    have wr : ∀ v : Int, v % 2 = 0 → wrap64 v % 2 = 0 := fun v h => by unfold wrap64; omega
-    have two : ∀ f : Int → Int → Option Int, exec wrap64 (fetch g k) m = bin f m → (∀ a b v, a % 2 = 0 → b % 2 = 0 → f b a = some v → v % 2 = 0) → '1' ∉ T := fun f e hf => by
-      rcases hc : m.sto m.sel with _ | ⟨a, _ | ⟨b, l⟩⟩
-      · exact go (f := false) (by rw [e]; simp only [bin, hc]) n0 hs hl hi
-      · exact go (f := false) (by rw [e]; simp only [bin, hc]) n0 hs hl hi
-      · cases hv : f b a with
-        | none => simp only [eval, e, bin, hc, hv] at h; cases h
-        | some v =>
-          have hm := fun x hx => hs m.sel x (hc ▸ hx)
-          exact go (f := true) (m' := m.set m.sel (ins m.sel v l)) (by rw [e]; simp only [bin, hc, hv]) n0 (st hs (insr (hf a b v (hm a (by simp)) (hm b (by simp)) hv) fun x hx => hm x (by simp [hx]))) hl hi
-    have O := hok k
-    unfold Oev at O
-    cases e : fetch g k <;> rw [e] at O go two
-    case readChr => exact absurd rfl O.1
-    case printNum => exact absurd rfl O.2.1
-    case div => exact absurd rfl O.2.2.1
-    case cmp => exact absurd rfl O.2.2.2.1
-    case nop => exact go (f := true) rfl n0 hs hl hi
-    case halt => simp only [eval, e, exec] at h; cases h; exact n0
-    case add => exact two (fun b a => some (wrap64 (b + a))) rfl fun a b v ha hb h => by cases h; exact wr _ (by omega)
-    case sub => exact two (fun b a => some (wrap64 (b - a))) rfl fun a b v ha hb h => by cases h; exact wr _ (by omega)
-    case mul => exact two (fun b a => some (wrap64 (b * a))) rfl fun a b v ha hb h => by cases h; exact wr _ (by rw [Int.mul_emod, hb]; simp)
-    case mod => exact two (fun b a => if a = 0 then none else some (wrap64 (b.fmod a))) rfl fun a b v ha hb h => by
-                  have h : (if a = 0 then none else some (wrap64 (b.fmod a))) = some v := h
-                  split at h
-                  · cases h
-                  · cases h; refine wr _ ?_
-                    rw [Int.fmod_def]
-                    have : (a * b.fdiv a) % 2 = 0 := by rw [Int.mul_emod, ha]; simp
-                    omega
-    case push n => have := psh (i := m.sel) (v := (n : Int)) hs hl (by have := O.2.2.2.2 n rfl; omega); exact go (f := true) rfl n0 this.1 this.2 hi
-    case sel i => exact go (f := true) (m' := { m with sel := i }) rfl n0 hs hl hi
-    case readNum =>
-      have key : ∀ i ∈ ev3, match parseNum i with | none => True | some (v, r) => v % 2 = 0 ∧ r ∈ ev3 := by
-        intro i hi
-        simp only [ev3, List.mem_cons, List.not_mem_nil, or_false] at hi
-        rcases hi with r | r | r | r <;> subst r
-        · exact ⟨by decide, by decide⟩
-        · exact ⟨by decide, by decide⟩
-        · exact ⟨by decide, by decide⟩
-        · trivial
-      have := key _ hi
-      rcases hp : parseNum m.inp with _ | ⟨v, r⟩ <;> rw [hp] at this
-      · simp only [eval, e, exec, hp] at h; cases h
-      · have p := psh (m := { m with inp := r }) (i := m.sel) (v := v) hs hl this.1
-        exact go (f := true) (m' := { m with inp := r }.push m.sel v) (by simp only [exec, hp]) n0 p.1 p.2 this.2
-    all_goals rcases hc : m.sto m.sel with _ | ⟨a, l⟩
-    case br.nil | pop.nil | printChr.nil | dup.nil | swap.nil | mov.nil => exact go (f := false) (by simp only [exec, hc]) n0 hs hl hi
-    all_goals
-      have hm := fun x hx => hs m.sel x (hc ▸ hx)
-      have ha := hm a (by simp)
-      have hr : ∀ x ∈ l, x % 2 = 0 := fun x hx => hm x (by simp [hx])
-    case br.cons => exact go (f := decide (a ≠ 0)) (m' := m.set m.sel l) (by simp only [exec, hc]) n0 (st hs hr) hl hi
-    case pop.cons => exact go (f := true) (m' := m.set m.sel l) (by simp only [exec, hc]) n0 (st hs hr) hl hi
-    case printChr.cons =>
-      refine go (f := true) (o := [chr a]) (m' := m.set m.sel l) (by simp only [exec, hc]) (fun q => ?_) (st hs hr) hl hi
-      have := chr_code (v := a) (c := '1') (by decide) (List.mem_singleton.1 q).symm
-      have z : (('1' : Char).toNat : Int) = 49 := by decide
-      omega
-    case dup.cons =>
-      refine go (f := true) (m' := m.set m.sel ((if m.sel = 27 then m.last else a) :: a :: l)) (by simp only [exec, hc]) n0 (st hs fun x hx => ?_) hl hi
-      rcases List.mem_cons.1 hx with q | q
-      · split at q
-        · rw [q]; exact hl
-        · rw [q]; exact ha
-      · exact hm x q
-    case mov.cons i =>
-      have p := psh (m := m.set m.sel l) (i := i) (v := a) (st hs hr) hl ha
-      exact go (f := true) (m' := (m.set m.sel l).push i a) (by simp only [exec, hc]) n0 p.1 p.2 hi
-    case swap.cons =>
-      rcases l with _ | ⟨b, l⟩
-      · exact go (f := false) (by simp only [exec, hc]) n0 hs hl hi
-      · refine go (f := true) (m' := m.set m.sel (b :: a :: l)) (by simp only [exec, hc]) n0 (st hs fun x hx => hm x ?_) hl hi
-        simp only [List.mem_cons] at hx ⊢; rcases hx with q | q | q <;> simp [q]
-
-/-- **`밯` 과 `망` 을 쓰지 않고 산술이 `다`·`타`·`따`·`라` 이고 상수가 짝수이면, 다른 명령을 무엇이든 써도 풀이가 아니다.** 글자 수에도 배치에도 조건이 없다. -/
-theorem no_even {src : List Char} (hok : ∀ k, Oev (fetch (rows src) k)) : ¬ Solves wrap64 src := fun h => by
-  obtain ⟨n, T, e, a⟩ := h [10, 12] (by unfold Valid; decide)
-  refine even_no hok n start (mem0 [10, 12]) T (fun s v h => by cases h) (by decide) (by decide) e ?_
-  have hs : text (sort [10, 12]) = "10\n12".toList ++ ['\n'] := by decide
-  rcases a with a | a <;> rw [hs] at a
-  · rw [a]; decide
-  · rw [List.append_cancel_right a]; decide
-
 end Aheui
 #print axioms Aheui.no_mul_any
-#print axioms Aheui.no_even

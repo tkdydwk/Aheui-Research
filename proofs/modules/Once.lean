@@ -495,48 +495,6 @@ theorem look_shrink (hw : ∀ v, -1000 ≤ v → v ≤ 1000 → w v = v) :
   · cases hv
     exact weak (fun _ => by split <;> omega) (fun _ => by split <;> omega)
 
-theorem four_mul {b a : Int} (hb : 2 ∣ b) (ha : 2 ∣ a) : (4 : Int) ∣ b * a := Int.mul_dvd_mul hb ha
-
-/-- `따`: 표적 앞뒤가 짝수여서 곱하면 4의 배수가 된다. -/
-theorem look_mul (hw : ∀ v, -1000 ≤ v → v ≤ 1000 → w v = v) (h4 : ∀ v, (4 : Int) ∣ v → 4 ∣ w v) :
-    Look w [.mul, .push 0, .push 2, .push 4, .push 6, .push 8, .readNum] (fun v => 4 ∣ v ∨ v = 2 ∨ v = 6 ∨ v = 10 ∨ v = 50)
-      (fun v => 4 ∣ v ∨ v = 1 ∨ v = -1 ∨ v = 2 ∨ v = -2 ∨ v = 6 ∨ v = -6 ∨ v = 10 ∨ v = -10 ∨ v = 50 ∨ v = -50)
-      (fun v => 4 ∣ v ∨ v = 1 ∨ v = -1 ∨ v = 2 ∨ v = -2 ∨ v = 6 ∨ v = -6 ∨ v = 10 ∨ v = -10) := by
-  refine ⟨by decide, by decide, by decide, by decide, by decide, by decide, fun v h => by omega, fun v h => by omega, fun n hn => by simp at hn; omega, fun _ => by decide, fun h => by simp at h, ?_⟩
-  intro o ho f hf b a v hv
-  simp only [List.mem_cons, List.not_mem_nil, or_false] at ho
-  rcases ho with e | e | e | e | e | e | e <;> subst e <;> cases hf
-  cases hv
-  have ev : 2 ∣ b → 2 ∣ a → (4 : Int) ∣ w (b * a) := fun h1 h2 => h4 _ (four_mul h1 h2)
-  have l4 : (4 : Int) ∣ b → (4 : Int) ∣ w (b * a) := fun h => h4 _ (Int.dvd_trans h (Int.dvd_mul_right b a))
-  have r4 : (4 : Int) ∣ a → (4 : Int) ∣ w (b * a) := fun h => h4 _ (Int.dvd_trans h (Int.dvd_mul_left b a))
-  have one : ∀ x, -1000 ≤ x → x ≤ 1000 → (a = 1 ∨ a = -1) → b = x → w (b * a) = x ∨ w (b * a) = -x := by
-    intro x h1 h2 h3 h4; subst h4
-    rcases h3 with h | h <;> subst h
-    · left; rw [Int.mul_one]; exact hw _ h1 h2
-    · right; rw [show b * -1 = -b by omega]; exact hw _ (by omega) (by omega)
-  have one' : ∀ x, -1000 ≤ x → x ≤ 1000 → (b = 1 ∨ b = -1) → a = x → w (b * a) = x ∨ w (b * a) = -x := by
-    intro x h1 h2 h3 h4; subst h4
-    rcases h3 with h | h <;> subst h
-    · left; rw [Int.one_mul]; exact hw _ h1 h2
-    · right; rw [show -1 * a = -a by omega]; exact hw _ (by omega) (by omega)
-  simp only [Tg]
-  refine ⟨fun h1 h2 => .inl (ev (by omega) (by omega)), fun h1 h2 => ?_, fun h1 h2 => ?_, fun h1 h2 => ?_,
-    fun h1 h2 => .inl (ev (by omega) (by omega)), fun h1 h2 => ?_, fun h1 h2 => .inl (.inl (ev (by omega) (by omega)))⟩
-  iterate 2  -- D 끼리, Z 끼리 곱하는 두 목표는 증명이 같다
-    · by_cases h : 4 ∣ b
-      · exact .inl (l4 h)
-      by_cases h' : 4 ∣ a
-      · exact .inl (r4 h')
-      by_cases ha : a = 1 ∨ a = -1
-      · have := one b (by omega) (by omega) ha rfl; omega
-      by_cases hb : b = 1 ∨ b = -1
-      · have := one' a (by omega) (by omega) hb rfl; omega
-      · exact .inl (ev (by omega) (by omega))
-  · have := ev (by omega) (by omega); exact ⟨.inl this, .inl this⟩
-  · by_cases ha : a = 1 ∨ a = -1
-    · have := one b (by omega) (by omega) ha rfl; omega
-    · exact .inl (.inl (ev (by omega) (by omega)))
 
 /-- `자` 와 망: 비교의 결과는 0 과 1 뿐이라 `6` 을 찍을 수 없다. -/
 theorem look_cmp : Look w [.cmp, .printNum] (fun v => v = -1 ∨ v = 0 ∨ v = 1 ∨ v = 10 ∨ v = 50) (fun v => v = -1 ∨ v = 0 ∨ v = 1 ∨ v = 10 ∨ v = 50) (fun v => v = -1 ∨ v = 0 ∨ v = 1 ∨ v = 10) := by
@@ -551,11 +509,6 @@ theorem look_cmp : Look w [.cmp, .printNum] (fun v => v = -1 ∨ v = 0 ∨ v = 1
 
 /-! ### 정리 -/
 
-/-- **산술이 `따` 하나뿐이면 글자가 몇 개든 풀이가 아니다.** 나머지는 ㅇ ㅎ 맣 마 ㅊ 밯 ㅃ 상 싸 , 짝수인 상수(0 2 4 6 8), 방 이다. -/
-theorem no_mul (hw : ∀ v, -1000 ≤ v → v ≤ 1000 → w v = v) (h4 : ∀ v, (4 : Int) ∣ v → 4 ∣ w v)
-    (src : List Char) (hok : ∀ k, Okx [.mul, .push 0, .push 2, .push 4, .push 6, .push 8, .readNum] (fetch (rows src) k)) : ¬ Solves w src :=
-  no_look (look_mul hw h4) src hok
-
 /-- **산술이 `나`·`라`·`자` 뿐이면(섞어 써도) 글자가 몇 개든 풀이가 아니다.** 나머지는 ㅇ ㅎ 맣 마 ㅊ 밯 ㅃ 상 싸, 상수, 방 이다. -/
 theorem no_shrink (hw : ∀ v, -1000 ≤ v → v ≤ 1000 → w v = v)
     (src : List Char) (hok : ∀ k, Okx [.div, .mod, .cmp, .push 0, .push 1, .push 2, .push 3, .push 4, .push 5, .push 6, .push 7, .push 8, .push 9, .readNum] (fetch (rows src) k)) : ¬ Solves w src :=
@@ -566,5 +519,4 @@ theorem no_cmp_num (src : List Char) (hok : ∀ k, Okx [.cmp, .printNum] (fetch 
   no_look look_cmp src hok
 
 end Aheui
-#print axioms Aheui.no_mul
 #print axioms Aheui.no_shrink

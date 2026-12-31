@@ -198,12 +198,6 @@ theorem lose (I : Inv W F j L i0) (R : Runs W g F k j L i0 P) {i p c r} (hL : L 
   rw [map_same (y' := fl y i) (fun x hx => (fl_ne (y := y) (fun h : x = i => hr (h ▸ hx))).symm) fun x hx => I.lt x (by rw [hL]; exact List.mem_cons_of_mem _ hx)] at e1
   exact clash R hy (U_fl hy h3) h1 (by rw [fl_at]; cases y i <;> decide) (fun x hx _ => (fl_ne (by omega)).symm) e1 (e _ (U_fl hy h3) true) (Nat.le_refl _)
 
-theorem chr_code {v : Int} {c : Char} (hc : c.toNat ≠ 0xFFFD) (h : chr v = c) : v = c.toNat := by
-  unfold chr at h; split at h
-  · rename_i hv
-    rw [← h, show (Char.ofNat v.toNat).toNat = v.toNat by unfold Char.ofNat; rw [dif_pos hv.2]; rfl]; omega
-  · rw [← h] at hc; exact absurd (by decide) hc
-
 theorem fr_val {y e i p c} (h : W.Fr i) : (Da.fr i p c).val W y e = p * (W.v i + bit (y i)) + c := by
   show p * _ + c = _; rw [(W.free h).2.2.2]
 

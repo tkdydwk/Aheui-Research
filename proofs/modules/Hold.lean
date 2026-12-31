@@ -616,7 +616,7 @@ theorem no_mod_swap {src : List Char} (h : Solves wrap64 src) (hc : hangulCount 
     exact this d hd
   have hsd := (padd_ok d hd).2.2.2
   letI := b9 d
-  obtain ⟨n, T, b0, hN, hT⟩ := use_in h hokw pA h2 hcut (pad9 hd) fun {v} L T hp hm e => by
+  obtain ⟨n, T, b0, hN, hT, _⟩ := use_in h hokw pA h2 hcut (pad9 hd) fun {v} L T hp hm e => by
     -- d 가 9 보다 먼저 있다
     have m9 := hm 9 (by simp); have md := hm ((d.toNat : Int) - 48) (by simp)
     obtain ⟨p, q, rfl⟩ := List.append_of_mem md
