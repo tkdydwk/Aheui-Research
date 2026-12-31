@@ -9,12 +9,25 @@ variable {g : List (List Char)} {E : Env} {xp ρ τ : Nat → Ctl} {c0 : Bool} {
 
 theorem beq_eq {a b : Nat} (h : Nat.beq a b = true) : a = b := Nat.eq_of_beq_eq_true h
 theorem bne_ne {a b : Nat} (h : Nat.beq a b = false) : a ≠ b := Nat.ne_of_beq_eq_false h
+theorem an_i {a b : Bool} (h : an(a, b) = true) : a = true ∧ b = true := by cases a; exact absurd (show false = true from h) (by decide); exact ⟨rfl, h⟩
+theorem or_i {a b : Bool} (h : or(a, b) = true) : a = true ∨ b = true := by cases a; exact .inr h; exact .inl rfl
+theorem mp_eq {α β} {f : α → β} : ∀ {l : List α}, mp f l = l.map f
+  | [] => rfl
+  | a :: l => congrArg (f a :: ·) (mp_eq (l := l))
+theorem mp_mem {α β} {f : α → β} {l : List α} {y} (h : y ∈ mp f l) : ∃ x, x ∈ l ∧ f x = y := List.mem_map.1 (mp_eq (l := l) ▸ h)
+theorem al_i {α} {k : α → Bool} : ∀ {l : List α}, al k l = true → ∀ x ∈ l, k x = true
+  | a :: l, h, x, hx => by
+    obtain ⟨h1, h2⟩ := an_i (b := al k l) h
+    rcases List.mem_cons.1 hx with rfl | hx
+    · exact h1
+    · exact al_i h2 x hx
+theorem ble {a b : Nat} (h : Nat.ble a b = true) : a ≤ b := Nat.le_of_ble_eq_true h
 theorem look_mem {α} {k} : ∀ {l : List (Nat × α)} {e}, look k l = some e → (k, e) ∈ l
   | (a, x) :: l, e, h => by
-    unfold look at h
+    change ib(Nat.beq a k, some x, look k l) = some e at h
     cases hb : Nat.beq a k <;> rw [hb] at h
     · exact List.mem_cons_of_mem _ (look_mem h)
-    · simp at h; rw [← h, beq_eq hb]; exact List.mem_cons_self ..
+    · cases h; rw [beq_eq hb]; exact List.mem_cons_self ..
 
 /-- 실제 값의 종류 -/
 def act (c0 k : Bool) : Bool := bif k then !c0 else c0
@@ -59,45 +72,43 @@ theorem EvS.sc {ne x e t u} (h : EvS g ne ρ τ c0 x e) (hq : τ t = τ u) : EvS
 theorem Sat.sp (h : Sat g E xp c0 K ρ τ S) {p q} (hq : ρ p = ρ q) : Sat g E xp c0 K ρ τ (S.sp p q) where
   xp := h.xp
   ev a e he := by
-    obtain ⟨⟨a', e'⟩, h1, h2⟩ := List.mem_map.1 he
+    obtain ⟨⟨a', e'⟩, h1, h2⟩ := mp_mem he
     cases h2; rw [rho_rp hq]; exact (h.ev _ _ h1).sp hq
   gt t u he := by
-    obtain ⟨⟨a', e'⟩, h1, h2⟩ := List.mem_map.1 he
+    obtain ⟨⟨a', e'⟩, h1, h2⟩ := mp_mem he
     cases h2; rw [rho_rp hq]; exact h.gt _ _ h1
   cx := by
-    rw [← h.cx]; show (S.cx.map (rp p q)).map ρ = _
-    rw [List.map_map]; exact List.map_congr_left fun x _ => rho_rp hq
+    rw [← h.cx]; show (mp (rp p q) S.cx).map ρ = _
+    rw [mp_eq, List.map_map]; exact List.map_congr_left fun x _ => rho_rp hq
 theorem Sat.sc (h : Sat g E xp c0 K ρ τ S) {t u} (hq : τ t = τ u) : Sat g E xp c0 K ρ τ (S.sc t u) where
   xp := h.xp
   ev a e he := by
-    obtain ⟨⟨a', e'⟩, h1, h2⟩ := List.mem_map.1 he
+    obtain ⟨⟨a', e'⟩, h1, h2⟩ := mp_mem he
     cases h2; exact (h.ev _ _ h1).sc hq
   gt x y he := by
-    obtain ⟨⟨a', e'⟩, h1, h2⟩ := List.mem_map.1 he
+    obtain ⟨⟨a', e'⟩, h1, h2⟩ := mp_mem he
     cases h2; rw [rho_rp (ρ := τ) hq]; exact h.gt _ _ h1
   cx := h.cx
 
-theorem dup2_spec : ∀ {l : List (Nat × Ev)} {e e' r}, dup2 l = some (e, e', r) → (∃ a, (a, e) ∈ l ∧ (a, e') ∈ l) ∧ ∀ x ∈ r, x ∈ l
+theorem dup2_spec {k} : ∀ {l : List (Nat × Ev)} {e e' r}, dup2 k l = some (e, e', r) → (k, e) ∈ l ∧ (k, e') ∈ l ∧ ∀ x ∈ r, x ∈ l
   | (a, x) :: l, e, e', r, h => by
     unfold dup2 at h
-    cases hl : look a l with
-    | some y =>
-      rw [hl] at h; simp only [Option.some.injEq, Prod.mk.injEq] at h
-      obtain ⟨rfl, rfl, rfl⟩ := h
-      exact ⟨⟨a, List.mem_cons_self .., List.mem_cons_of_mem _ (look_mem hl)⟩, fun x hx => List.mem_cons_of_mem _ hx⟩
-    | none =>
-      rw [hl] at h; simp only at h
-      cases hd : dup2 l with
+    cases hb : Nat.beq a k <;> rw [hb] at h <;> simp only at h
+    · cases hd : dup2 k l with
       | none => rw [hd] at h; cases h
       | some w =>
         obtain ⟨u, v, w⟩ := w
-        rw [hd] at h; simp only [Option.some.injEq, Prod.mk.injEq] at h
-        obtain ⟨rfl, rfl, rfl⟩ := h
-        obtain ⟨⟨b, h1, h2⟩, h3⟩ := dup2_spec hd
-        refine ⟨⟨b, List.mem_cons_of_mem _ h1, List.mem_cons_of_mem _ h2⟩, fun x hx => ?_⟩
+        rw [hd] at h; cases h
+        obtain ⟨h1, h2, h3⟩ := dup2_spec hd
+        refine ⟨List.mem_cons_of_mem _ h1, List.mem_cons_of_mem _ h2, fun x hx => ?_⟩
         rcases List.mem_cons.1 hx with rfl | hx
         · exact List.mem_cons_self ..
         · exact List.mem_cons_of_mem _ (h3 x hx)
+    · cases hl : look k l with
+      | none => rw [hl] at h; cases h
+      | some y =>
+        rw [hl] at h; cases h
+        exact ⟨by rw [beq_eq hb]; exact List.mem_cons_self .., List.mem_cons_of_mem _ (look_mem hl), fun x hx => List.mem_cons_of_mem _ hx⟩
 
 /-- 같은 자리의 두 사건은 같다. -/
 def EqE (ρ τ : Nat → Ctl) : Ev → Ev → Prop
@@ -136,44 +147,53 @@ theorem unify_ok (hE : EnvS g E xp) : ∀ n l S, Sat g E xp c0 K ρ τ S → (�
   | succ n ih =>
     intro l S h hl
     cases l with
+    | nil => exact ⟨S, by unfold unify; rfl, h⟩
     | cons x r =>
       obtain ⟨p, q⟩ := x
       have hpq := hl _ (List.mem_cons_self ..)
       have hr : ∀ x ∈ r, ρ x.1 = ρ x.2 := fun x hx => hl x (List.mem_cons_of_mem _ hx)
       unfold unify
-      cases hb : Nat.beq p q
-      · have hne := bne_ne hb
-        have hm : ρ (Nat.max p q) = ρ (Nat.min p q) := by
-          rcases Nat.le_total p q with h | h
-          · rw [show Nat.max p q = q from Nat.max_eq_right h, show Nat.min p q = p from Nat.min_eq_left h]; exact hpq.symm
-          · rw [show Nat.max p q = p from Nat.max_eq_left h, show Nat.min p q = q from Nat.min_eq_right h]; exact hpq
-        simp only [cond_false]
-        cases hb2 : Nat.blt (Nat.max p q) E.ne
-        · simp only [cond_false]
-          refine ih _ _ (h.sp hm) fun x hx => ?_
-          obtain ⟨y, h1, rfl⟩ := List.mem_map.1 hx
-          simp only; rw [rho_rp hm, rho_rp hm]; exact hr y h1
+      simp only
+      cases hb : Nat.beq p q <;> simp only
+      · obtain ⟨lo, hlo⟩ : ∃ lo, lo = ib(Nat.ble p q, p, q) := ⟨_, rfl⟩
+        obtain ⟨hi, hhi⟩ : ∃ hi, hi = ib(Nat.ble p q, q, p) := ⟨_, rfl⟩
+        rw [← hlo, ← hhi]
+        have hm : ρ hi = ρ lo ∧ lo ≤ hi ∧ (p = lo ∧ q = hi ∨ p = hi ∧ q = lo) := by
+          cases hc : Nat.ble p q <;> rw [hc] at hlo hhi <;> simp only at hlo hhi <;> subst hlo <;> subst hhi
+          · have : ¬ hi ≤ lo := fun h => by rw [Nat.ble_eq_true_of_le h] at hc; cases hc
+            exact ⟨hpq, by omega, .inr ⟨rfl, rfl⟩⟩
+          · exact ⟨hpq.symm, ble hc, .inl ⟨rfl, rfl⟩⟩
+        obtain ⟨hm, hle, hm'⟩ := hm
+        cases hb2 : Nat.ble (Nat.succ hi) E.ne <;> simp only
+        · have h1 := h.sp hm
+          have h2 : ∀ x ∈ mp (fun x => (rp hi lo x.1, rp hi lo x.2)) r, ρ x.1 = ρ x.2 := fun x hx => by
+            obtain ⟨y, h1, rfl⟩ := mp_mem hx
+            simp only; rw [rho_rp hm, rho_rp hm]; exact hr y h1
+          cases hd : dup2 lo (S.sp hi lo).ev with
+          | none => exact ih _ _ h1 h2
+          | some w =>
+            obtain ⟨e, e', l⟩ := w
+            obtain ⟨d1, d2, d3⟩ := dup2_spec hd
+            have hs : Sat g E xp c0 K ρ τ ⟨l, (S.sp hi lo).gt, (S.sp hi lo).dn, (S.sp hi lo).cx, (S.sp hi lo).nx⟩ := ⟨h1.xp, fun p e he => h1.ev p e (d3 _ he), h1.gt, h1.cx⟩
+            have q := same_ev hE h.xp (h1.ev _ _ d1) (h1.ev _ _ d2)
+            cases e <;> cases e' <;> simp only [EqE] at q <;> simp only
+            · subst q; rename_i f
+              rw [show Nat.beq f f = true from Nat.beq_refl f]; exact ih _ _ hs h2
+            · exact ih _ _ (hs.sc q.1) (fun x hx => by
+                rcases List.mem_cons.1 hx with rfl | hx
+                · exact q.2
+                · exact h2 x hx)
+            · exact ih _ _ (hs.sc q.1) (fun x hx => by
+                rcases List.mem_cons.1 hx with rfl | hx
+                · exact q.2.1
+                · rcases List.mem_cons.1 hx with rfl | hx
+                  · exact q.2.2
+                  · exact h2 x hx)
         · exfalso
-          have hlt : Nat.max p q < E.ne := by simpa [Nat.blt] using hb2
-          have h1 : p < E.ne := Nat.lt_of_le_of_lt (Nat.le_max_left ..) hlt
-          have h2 : q < E.ne := Nat.lt_of_le_of_lt (Nat.le_max_right ..) hlt
-          exact hne (hE.inj _ _ h1 h2 (by rw [← h.xp _ h1, ← h.xp _ h2]; exact hpq))
-      · simp only [cond_true]; exact ih _ _ h hr
-    | nil =>
-      unfold unify
-      cases hd : dup2 S.ev with
-      | none => exact ⟨S, rfl, h⟩
-      | some w =>
-        obtain ⟨e, e', r⟩ := w
-        obtain ⟨⟨a, h1, h2⟩, h3⟩ := dup2_spec hd
-        have hs : Sat g E xp c0 K ρ τ ⟨r, S.gt, S.dn, S.cx, S.nx⟩ := ⟨h.xp, fun p e he => h.ev p e (h3 _ he), h.gt, h.cx⟩
-        have q := same_ev hE h.xp (h.ev _ _ h1) (h.ev _ _ h2)
-        cases e <;> cases e' <;> simp only [EqE] at q <;> simp only
-        · subst q; rename_i f
-          have : Nat.beq f f = true := Nat.beq_refl f
-          rw [this]; exact ih _ _ hs (fun _ h => nomatch h)
-        · exact ih _ _ (hs.sc q.1) (fun x hx => by simp at hx; subst hx; exact q.2)
-        · exact ih _ _ (hs.sc q.1) (fun x hx => by simp at hx; rcases hx with rfl | rfl; exact q.2.1; exact q.2.2)
+          have hlt := ble hb2
+          have := hE.inj hi lo hlt (by omega) (by rw [← h.xp _ hlt, ← h.xp lo (by omega)]; exact hm)
+          exact bne_ne hb (by omega)
+      · exact ih _ _ h hr
 theorem uni_ok (hE : EnvS g E xp) {l} (h : Sat g E xp c0 K ρ τ S) (hl : ∀ x ∈ l, ρ x.1 = ρ x.2) : ∃ S' ∈ uni E l S, Sat g E xp c0 K ρ τ S' := by
   obtain ⟨S', h1, h2⟩ := unify_ok hE 40 l S h hl
   exact ⟨S', by unfold uni; rw [h1]; exact List.mem_singleton.2 rfl, h2⟩
@@ -183,34 +203,38 @@ theorem uni_ok (hE : EnvS g E xp) {l} (h : Sat g E xp c0 K ρ τ S) (hl : ∀ x 
 def upd (ρ : Nat → Ctl) (n : Nat) (v : Ctl) : Nat → Ctl := fun i => if i = n then v else ρ i
 theorem upd_at {n v} : upd ρ n v n = v := if_pos rfl
 theorem upd_ne {n v i} (h : i ≠ n) : upd ρ n v i = ρ i := if_neg h
-theorem nb {a n : Nat} (h : (!Nat.beq a n) = true) : a ≠ n := bne_ne (by simpa using h)
-theorem has_mem {k} : ∀ {l : List Nat}, k ∈ l → has k l = true
-  | a :: l, h => by
-    unfold has
-    rcases List.mem_cons.1 h with rfl | h
-    · rw [Nat.beq_refl]; rfl
-    · rw [has_mem h, Bool.or_true]
-theorem Sat.up (h : Sat g E xp c0 K ρ τ S) {n} (hf : S.free n = true) (hn : E.ne ≤ n) (v w) : Sat g E xp c0 K (upd ρ n v) (upd τ n w) S := by
-  unfold St.free at hf
-  simp only [Bool.and_eq_true, List.all_eq_true] at hf
-  obtain ⟨⟨f1, f2⟩, f3⟩ := hf
+/-- 번호가 모두 n 보다 작다. -/
+def Ev.lt (n : Nat) : Ev → Prop
+  | .d _ => True
+  | .o t q => t < n ∧ q < n
+  | .p t a b => t < n ∧ a < n ∧ b < n
+theorem free_ev {n p e} (hf : S.free n = true) (h : (p, e) ∈ S.ev) : p < n ∧ e.lt n := by
+  obtain ⟨h1, h2⟩ := an_i (al_i (an_i hf).1 _ h)
+  refine ⟨ble h1, ?_⟩
+  cases e with
+  | d f => trivial
+  | o t q => obtain ⟨a, b⟩ := an_i h2; exact ⟨ble a, ble b⟩
+  | p t q r => obtain ⟨a, b⟩ := an_i h2; obtain ⟨b, c⟩ := an_i b; exact ⟨ble a, ble b, ble c⟩
+theorem free_gt {n t u} (hf : S.free n = true) (h : (t, u) ∈ S.gt) : t < n ∧ u < n := by
+  obtain ⟨h1, h2⟩ := an_i (al_i (an_i (an_i hf).2).1 _ h); exact ⟨ble h1, ble h2⟩
+theorem free_cx {n t} (hf : S.free n = true) (h : t ∈ S.cx) : t < n := ble (al_i (an_i (an_i hf).2).2 _ h)
+theorem Sat.up (h : Sat g E xp c0 K ρ τ S) {n m} (hf : S.free m = true) (hm : m ≤ n) (hn : E.ne ≤ n) (v w) : Sat g E xp c0 K (upd ρ n v) (upd τ n w) S := by
   refine ⟨fun f hf => by rw [upd_ne (by omega)]; exact h.xp f hf, fun p e he => ?_, fun t u he => ?_, ?_⟩
-  · obtain ⟨a, b⟩ := f1 _ he
-    rw [upd_ne (nb a)]
+  · obtain ⟨a, b⟩ := free_ev hf he
+    rw [upd_ne (by omega)]
     have := h.ev p e he
     cases e with
     | d f => exact ⟨this.1, by rw [upd_ne (by have := this.1; omega)]; exact this.2⟩
     | o t q =>
-      simp only [Ev.free, Bool.and_eq_true] at b
-      simp only [EvS]; rw [upd_ne (nb b.1), upd_ne (nb b.2)]; exact this
+      simp only [Ev.lt] at b
+      simp only [EvS]; rw [upd_ne (by omega), upd_ne (by omega)]; exact this
     | p t q r =>
-      simp only [Ev.free, Bool.and_eq_true] at b
-      simp only [EvS]; rw [upd_ne (nb b.1.1), upd_ne (nb b.1.2), upd_ne (nb b.2)]; exact this
-  · obtain ⟨a, b⟩ := f2 _ he
-    rw [upd_ne (nb a), upd_ne (nb b)]; exact h.gt t u he
+      simp only [Ev.lt] at b
+      simp only [EvS]; rw [upd_ne (by omega), upd_ne (by omega), upd_ne (by omega)]; exact this
+  · obtain ⟨a, b⟩ := free_gt hf he
+    rw [upd_ne (by omega), upd_ne (by omega)]; exact h.gt t u he
   · rw [← h.cx]
-    refine List.map_congr_left fun x hx => upd_ne fun e => ?_
-    subst e; rw [has_mem hx] at f3; cases f3
+    exact List.map_congr_left fun x hx => upd_ne (by have := free_cx hf hx; omega)
 theorem Sat.put (h : Sat g E xp c0 K ρ τ S) {p e n} (he : EvS g E.ne ρ τ c0 (ρ p) e) : Sat g E xp c0 K ρ τ (S.put p e n) :=
   ⟨h.xp, fun a x hx => by
     rcases List.mem_cons.1 hx with hx | hx
@@ -329,29 +353,34 @@ def SrcS (E : Env) (ρ τ : Nat → Ctl) (c0 : Bool) (g : List (List Char)) (p :
   | .x f => p = f ∧ f < E.ne
   | .o t => fetch g (τ t) = .sub ∧ ρ p = next g (τ t) true
   | .p t a b => Pl g (τ t) ∧ ρ a = ex g c0 (τ t) ∧ ρ b = ex g (!c0) (τ t) ∧ (p = a ∨ p = b)
-theorem srcL_ok {p s} : ∀ {l : List (Nat × Ev)}, (∀ a e, (a, e) ∈ l → EvS g E.ne ρ τ c0 (ρ a) e) → srcL p l = some s → SrcS E ρ τ c0 g p s
-  | (_, .d _) :: l, hl, h => by unfold srcL at h; exact srcL_ok (fun a e he => hl a e (List.mem_cons_of_mem _ he)) h
-  | (x, .o t q) :: l, hl, h => by
-    unfold srcL at h
+theorem srcL_mem {p s} : ∀ {l : List (Nat × Ev)}, srcL p l = some s → ∃ x e, (x, e) ∈ l ∧ match s with | .x _ => False | .o t => e = .o t p | .p t a b => e = .p t a b ∧ (p = a ∨ p = b)
+  | (x, .d f) :: l, h => by obtain ⟨y, e, a, b⟩ := srcL_mem (l := l) h; exact ⟨y, e, List.mem_cons_of_mem _ a, b⟩
+  | (x, .o t q) :: l, h => by
+    change ib(Nat.beq q p, some (.o t), srcL p l) = _ at h
     cases hb : Nat.beq q p <;> rw [hb] at h
-    · exact srcL_ok (fun a e he => hl a e (List.mem_cons_of_mem _ he)) h
-    · simp at h; subst h; have := hl _ _ (List.mem_cons_self ..)
-      exact ⟨this.1.2, by rw [← beq_eq hb]; exact this.2⟩
-  | (x, .p t a b) :: l, hl, h => by
-    unfold srcL at h
-    cases hb : (Nat.beq a p || Nat.beq b p) <;> rw [hb] at h
-    · exact srcL_ok (fun a e he => hl a e (List.mem_cons_of_mem _ he)) h
-    · simp only [cond_true, Option.some.injEq] at h; subst h; have := hl _ _ (List.mem_cons_self ..)
-      refine ⟨this.1.2, this.2.1, this.2.2, ?_⟩
-      rcases Bool.or_eq_true _ _ ▸ hb with hb | hb
-      · exact .inl (beq_eq hb).symm
-      · exact .inr (beq_eq hb).symm
-theorem blt_lt {a b : Nat} (h : Nat.blt a b = true) : a < b := by simpa [Nat.blt] using h
+    · obtain ⟨y, e, a, b⟩ := srcL_mem h; exact ⟨y, e, List.mem_cons_of_mem _ a, b⟩
+    · cases h; exact ⟨x, _, List.mem_cons_self .., by rw [beq_eq hb]⟩
+  | (x, .p t a b) :: l, h => by
+    change ib(Nat.beq a p, some (.p t a b), ib(Nat.beq b p, some (.p t a b), srcL p l)) = _ at h
+    cases hb : Nat.beq a p <;> rw [hb] at h
+    · cases hb' : Nat.beq b p <;> rw [hb'] at h
+      · obtain ⟨y, e, a, b⟩ := srcL_mem h; exact ⟨y, e, List.mem_cons_of_mem _ a, b⟩
+      · cases h; exact ⟨x, _, List.mem_cons_self .., rfl, .inr (beq_eq hb').symm⟩
+    · cases h; exact ⟨x, _, List.mem_cons_self .., rfl, .inl (beq_eq hb).symm⟩
+theorem src_mem {p s} (h : src E S p = some s) : (s = .x p ∧ p < E.ne) ∨ srcL p S.ev = some s := by
+  unfold src at h
+  cases hb : Nat.ble (Nat.succ p) E.ne <;> rw [hb] at h
+  · exact .inr h
+  · cases h; exact .inl ⟨rfl, ble hb⟩
 theorem src_ok {p s} (h : Sat g E xp c0 K ρ τ S) (hs : src E S p = some s) : SrcS E ρ τ c0 g p s := by
-  unfold src at hs
-  cases hb : Nat.blt p E.ne <;> rw [hb] at hs
-  · exact srcL_ok h.ev hs
-  · simp only [cond_true, Option.some.injEq] at hs; subst hs; exact ⟨rfl, blt_lt hb⟩
+  rcases src_mem hs with ⟨rfl, h1⟩ | h1
+  · exact ⟨rfl, h1⟩
+  · obtain ⟨x, e, a, b⟩ := srcL_mem h1
+    have q := h.ev _ _ a
+    cases s with
+    | x => exact b.elim
+    | o t => subst b; exact ⟨q.1.2, q.2⟩
+    | p t a b => obtain ⟨rfl, b⟩ := b; exact ⟨q.1.2, q.2.1, q.2.2, b⟩
 
 /-- 그 명령에 거꾸로 이르는 자리 Z -/
 def Back (g : List (List Char)) (s : Src) (E : Env) (xp ρ τ : Nat → Ctl) (c0 : Bool) (p : Nat) (Z : Ctl) : Prop :=
@@ -389,16 +418,20 @@ theorem back (hE : EnvS g E xp) (h : Sat g E xp c0 K ρ τ S) {p s} (hs : SrcS E
       · right; left; rw [h5, h5, Bool.not_not]; exact ⟨hz, h2, h3⟩
       · right; right; exact ⟨hz, by rw [h2, h3]; exact h5 _ _, h6 _ _, by rw [h6 c0 c]; exact h7, by rw [h2, h5 c0 c]; exact h8⟩
 
-theorem mem_go {x : St} {l l' : List St} {b : Bool} (h : x ∈ l') (hb : b = false) : x ∈ l ++ bif b then [] else l' := by
+theorem mem_go {x : St} {l l' : List St} {b : Bool} (h : x ∈ l') (hb : b = false) : x ∈ l ++ ib(b, [], l') := by
   subst hb; exact List.mem_append_right _ h
 theorem beq_ne {t z : Nat} (h : τ t ≠ τ z) : Nat.beq t z = false := by
   cases hb : Nat.beq t z
   · rfl
   · exact absurd (by rw [beq_eq hb]) h
 
-theorem altB_ok (hE : EnvS g E xp) (h : Sat g E xp c0 K ρ τ S) {p u s Z} (hf : S.free S.nx = true) (hf1 : S.free (S.nx + 1) = true) (hn : E.ne ≤ S.nx)
-    (hpn : p ≠ S.nx ∧ p ≠ S.nx + 1) (hun : u ≠ S.nx ∧ u ≠ S.nx + 1) (hs : ∀ (t a b), s = .p t a b → a ≠ S.nx ∧ a ≠ S.nx + 1 ∧ b ≠ S.nx ∧ b ≠ S.nx + 1 ∧ t ≠ S.nx ∧ t ≠ S.nx + 1)
-    (hs' : ∀ t, s = .o t → t ≠ S.nx ∧ t ≠ S.nx + 1)
+/-- 명령의 번호가 모두 n 보다 작다. -/
+def Src.lt (n : Nat) : Src → Prop
+  | .x _ => True
+  | .o t => t < n
+  | .p t a b => t < n ∧ a < n ∧ b < n
+theorem altB_ok (hE : EnvS g E xp) (h : Sat g E xp c0 K ρ τ S) {p u s Z} (hf : S.free S.nx = true) (hn : E.ne ≤ S.nx)
+    (hpn : p < S.nx) (hun : u < S.nx) (hs : s.lt S.nx)
     (hB : Back g s E xp ρ τ c0 p Z) (hc : Clean g (ρ u) Z) : ∀ o, (∀ e', o = some e' → EvS g E.ne ρ τ c0 (ρ u) e') →
     ∃ S' ∈ altB E S p u s o, ∃ ρ' τ', Sat g E xp c0 K ρ' τ' S' := by
   intro o ho
@@ -417,7 +450,7 @@ theorem altB_ok (hE : EnvS g E xp) (h : Sat g E xp c0 K ρ τ S) {p u s Z} (hf :
   | o t =>
     obtain ⟨h1, h2⟩ := hB
     have key : ∀ {ρ τ : Nat → Ctl} {S z q}, Sat g E xp c0 K ρ τ S → τ z = Z → ρ q = next g Z true → (ρ p = next g Z true ∨ (τ t ≠ Z ∧ Gt g (τ t) (next g Z true) ∧ Gt g Z (ρ p))) →
-        ∃ S' ∈ (uni E [(p, q)] S ++ bif Nat.beq t z then [] else [S.gts t q z p]), ∃ ρ' τ', Sat g E xp c0 K ρ' τ' S' := by
+        ∃ S' ∈ goO E p t z q S, ∃ ρ' τ', Sat g E xp c0 K ρ' τ' S' := by
       intro ρ τ S z q h hz hq h2
       rcases h2 with h2 | ⟨h2, h3, h4⟩
       · obtain ⟨S', a, b⟩ := uni_ok hE h (l := [(p, q)]) (fun x hx => by simp at hx; subst hx; exact h2.trans hq.symm)
@@ -425,10 +458,10 @@ theorem altB_ok (hE : EnvS g E xp) (h : Sat g E xp c0 K ρ τ S) {p u s Z} (hf :
       · exact ⟨_, mem_go (List.mem_singleton.2 rfl) (beq_ne (τ := τ) (by rw [hz]; exact h2)), _, _, h.gts (by rw [hq]; exact h3) (by rw [hz]; exact h4)⟩
     cases o with
     | none =>
-      have h' := h.up hf hn (next g Z true) Z
+      have h' := h.up hf (Nat.le_refl _) hn (next g Z true) Z
       refine key (h'.put (p := u) (e := .o S.nx S.nx) (n := S.nx + 1) ?_) upd_at upd_at ?_
-      · rw [upd_ne hun.1]; simp only [EvS, upd_at]; exact ⟨⟨hc, h1⟩, trivial⟩
-      · rw [upd_ne hpn.1, upd_ne (hs' t rfl).1]; exact h2
+      · rw [upd_ne (by omega)]; simp only [EvS, upd_at]; exact ⟨⟨hc, h1⟩, trivial⟩
+      · rw [upd_ne (by omega), upd_ne (by simp only [Src.lt] at hs; omega)]; exact h2
     | some e' =>
       have he := ho _ rfl
       cases e' with
@@ -439,7 +472,7 @@ theorem altB_ok (hE : EnvS g E xp) (h : Sat g E xp c0 K ρ τ S) {p u s Z} (hf :
     obtain ⟨h1, h2⟩ := hB
     have key : ∀ {ρ τ : Nat → Ctl} {S z a' b'}, Sat g E xp c0 K ρ τ S → τ z = Z → ρ a' = ex g c0 Z → ρ b' = ex g (!c0) Z → ((ρ a = ex g c0 Z ∧ ρ b = ex g (!c0) Z) ∨ (τ t ≠ Z ∧ ρ a = ex g (!c0) Z ∧ ρ b = ex g c0 Z) ∨
       (τ t ≠ Z ∧ ρ a = ρ b ∧ ex g c0 Z = ex g (!c0) Z ∧ Gt g (τ t) (ex g c0 Z) ∧ Gt g Z (ρ a))) →
-        ∃ S' ∈ (uni E [(a, a'), (b, b')] S ++ bif Nat.beq t z then [] else uni E [(a, b'), (b, a')] S ++ uni E [(a, b), (a', b')] (S.gts t a' z a)), ∃ ρ' τ', Sat g E xp c0 K ρ' τ' S' := by
+        ∃ S' ∈ goP E t a b z a' b' S, ∃ ρ' τ', Sat g E xp c0 K ρ' τ' S' := by
       intro ρ τ S z a' b' h hz ha hb h2
       rcases h2 with ⟨h2, h3⟩ | ⟨h2, h3, h4⟩ | ⟨h2, h3, h4, h5, h6⟩
       · obtain ⟨S', x, y⟩ := uni_ok hE h (l := [(a, a'), (b, b')]) (fun x hx => by simp at hx; rcases hx with rfl | rfl; exact h2.trans ha.symm; exact h3.trans hb.symm)
@@ -451,13 +484,13 @@ theorem altB_ok (hE : EnvS g E xp) (h : Sat g E xp c0 K ρ τ S) {p u s Z} (hf :
         exact ⟨S', mem_go (List.mem_append_right _ x) (beq_ne (τ := τ) (by rw [hz]; exact h2)), _, _, y⟩
     cases o with
     | none =>
-      obtain ⟨a1, a2, b1, b2, t1, t2⟩ := hs t a b rfl
-      have h' := (h.up hf hn (ex g c0 Z) Z).up hf1 (by omega) (ex g (!c0) Z) Z
-      have e : ∀ {ρ : Nat → Ctl} {v w x}, x ≠ S.nx → x ≠ S.nx + 1 → upd (upd ρ S.nx v) (S.nx + 1) w x = ρ x := fun h1 h2 => by rw [upd_ne h2, upd_ne h1]
+      obtain ⟨t1, a1, b1⟩ := hs
+      have h' := (h.up hf (Nat.le_refl _) hn (ex g c0 Z) Z).up (n := S.nx + 1) hf (by omega) (by omega) (ex g (!c0) Z) Z
+      have e : ∀ {ρ : Nat → Ctl} {v w x}, x < S.nx → upd (upd ρ S.nx v) (S.nx + 1) w x = ρ x := fun h1 => by rw [upd_ne (by omega), upd_ne (by omega)]
       have e0 : ∀ {ρ : Nat → Ctl} {v w}, upd (upd ρ S.nx v) (S.nx + 1) w S.nx = v := by intros; rw [upd_ne (by omega), upd_at]
       refine key (h'.put (p := u) (e := .p S.nx S.nx (S.nx + 1)) (n := S.nx + 2) ?_) e0 e0 upd_at ?_
-      · rw [e hun.1 hun.2]; simp only [EvS, upd_at, e0]; exact ⟨⟨hc, h1⟩, trivial, trivial⟩
-      · rw [e a1 a2, e b1 b2, e t1 t2]; exact h2
+      · rw [e hun]; simp only [EvS, upd_at, e0]; exact ⟨⟨hc, h1⟩, trivial, trivial⟩
+      · rw [e a1, e b1, e t1]; exact h2
     | some e' =>
       have he := ho _ rfl
       cases e' with
@@ -465,87 +498,45 @@ theorem altB_ok (hE : EnvS g E xp) (h : Sat g E xp c0 K ρ τ S) {p u s Z} (hf :
       | o t' a => have := he.1.1.det hc (idle_sub he.1.2) (idle_pl h1); rw [← this] at h1; exact absurd he.1.2 (pl_ne h1).2
       | p z q r => have := he.1.1.det hc (idle_pl he.1.2) (idle_pl h1); exact key h this (by rw [← this]; exact he.2.1) (by rw [← this]; exact he.2.2) h2
 
-theorem free_ev {n p e} (hf : S.free n = true) (h : (p, e) ∈ S.ev) : p ≠ n ∧ e.free n = true := by
-  unfold St.free at hf; simp only [Bool.and_eq_true, List.all_eq_true] at hf
-  have := hf.1.1 _ h; exact ⟨nb this.1, this.2⟩
-theorem free_gt {n t u} (hf : S.free n = true) (h : (t, u) ∈ S.gt) : t ≠ n ∧ u ≠ n := by
-  unfold St.free at hf; simp only [Bool.and_eq_true, List.all_eq_true] at hf
-  have := hf.1.2 _ h; exact ⟨nb this.1, nb this.2⟩
-theorem srcL_mem {p s} : ∀ {l : List (Nat × Ev)}, srcL p l = some s → ∃ x e, (x, e) ∈ l ∧ match s with | .x _ => False | .o t => ∃ q, e = .o t q | .p t a b => e = .p t a b
-  | (x, .d _) :: l, h => by unfold srcL at h; obtain ⟨y, e, a, b⟩ := srcL_mem h; exact ⟨y, e, List.mem_cons_of_mem _ a, b⟩
-  | (x, .o t q) :: l, h => by
-    unfold srcL at h
-    cases hb : Nat.beq q p <;> rw [hb] at h
-    · obtain ⟨y, e, a, b⟩ := srcL_mem h; exact ⟨y, e, List.mem_cons_of_mem _ a, b⟩
-    · simp at h; subst h; exact ⟨x, _, List.mem_cons_self .., q, rfl⟩
-  | (x, .p t a b) :: l, h => by
-    unfold srcL at h
-    cases hb : (Nat.beq a p || Nat.beq b p) <;> rw [hb] at h
-    · obtain ⟨y, e, a, b⟩ := srcL_mem h; exact ⟨y, e, List.mem_cons_of_mem _ a, b⟩
-    · simp only [cond_true, Option.some.injEq] at h; subst h; exact ⟨x, _, List.mem_cons_self .., rfl⟩
-theorem src_mem {p s} (h : src E S p = some s) : (∃ f, s = .x f) ∨ srcL p S.ev = some s := by
-  unfold src at h
-  cases hb : Nat.blt p E.ne <;> rw [hb] at h
-  · exact .inr h
-  · simp only [cond_true, Option.some.injEq] at h; exact .inl ⟨p, h.symm⟩
-
-theorem rev_ok (hE : EnvS g E xp) (h : Sat g E xp c0 K ρ τ S) (hf : S.free S.nx = true) (hf1 : S.free (S.nx + 1) = true) (hn : E.ne ≤ S.nx)
-    {p e s u} (he : (p, e) ∈ S.ev) (hg : gate E S e = some u) (hs : src E S p = some s) : ∃ S' ∈ rev E S p e s u, ∃ ρ' τ', Sat g E xp c0 K ρ' τ' S' := by
+theorem rev_ok (hE : EnvS g E xp) (h : Sat g E xp c0 K ρ τ S) (hF : fresh E S = true)
+    {p e s u} (he : (p, e) ∈ S.ev) (hg : gate E S e = some u) (hs : src E S p = some s) : ∃ S' ∈ rev E ⟨S.ev, S.gt, p :: S.dn, S.cx, S.nx⟩ p e s u, ∃ ρ' τ', Sat g E xp c0 K ρ' τ' S' := by
+  obtain ⟨hn, hf⟩ := an_i hF
+  have hn := ble hn
   have h0 : Sat g E xp c0 K ρ τ ⟨S.ev, S.gt, p :: S.dn, S.cx, S.nx⟩ := ⟨h.xp, h.ev, h.gt, h.cx⟩
   obtain ⟨A, a1, a2, a3⟩ := EvS.gate hE h he hg
   obtain ⟨r, c, d, s', b1, b2, b3⟩ := back hE h (src_ok h hs)
-  have hu : ∀ n, S.free n = true → E.ne ≤ n → u ≠ n := by
-    intro n h1 h2
+  have hu : u < S.nx := by
     cases e with
     | d f => have := (hE.gd _ _ hg).1; omega
-    | o t q => exact (free_gt h1 (look_mem hg)).2
-    | p t q r => exact (free_gt h1 (look_mem hg)).2
-  have key : ∀ o, (∀ e', o = some e' → EvS g E.ne ρ τ c0 (ρ u) e') → ∃ S' ∈ altA E ⟨S.ev, S.gt, p :: S.dn, S.cx, S.nx⟩ u e o ++ altB E ⟨S.ev, S.gt, p :: S.dn, S.cx, S.nx⟩ p u s o, ∃ ρ' τ', Sat g E xp c0 K ρ' τ' S' := by
-    intro o ho
+    | o t q => exact (free_gt hf (look_mem hg)).2
+    | p t q r => exact (free_gt hf (look_mem hg)).2
+  have hsl : s.lt S.nx := by
+    rcases src_mem hs with ⟨rfl, _⟩ | w
+    · trivial
+    · obtain ⟨x, e, w1, w2⟩ := srcL_mem w
+      have := (free_ev hf w1).2
+      cases s with
+      | x => trivial
+      | o t => subst w2; exact this.1
+      | p t a b => obtain ⟨rfl, _⟩ := w2; exact this
+  unfold rev
+  cases hb : Nat.beq u p
+  · have ho : ∀ e', look u S.ev = some e' → EvS g E.ne ρ τ c0 (ρ u) e' := fun e' he' => h.ev _ _ (look_mem he')
     rw [b2] at a1
     rcases retrace b1 a1 a2 with q | ⟨q1, q2⟩
-    · obtain ⟨S', x, y⟩ := altA_ok hE h0 (a3 _ q) o ho
+    · obtain ⟨S', x, y⟩ := altA_ok hE h0 (a3 _ q) _ ho
       exact ⟨S', List.mem_append_left _ x, _, _, y⟩
-    · obtain ⟨S', x, y⟩ := altB_ok hE h0 (p := p) (u := u) (s := s) hf hf1 hn ⟨(free_ev hf he).1, (free_ev hf1 he).1⟩ ⟨hu _ hf hn, hu _ hf1 (by show E.ne ≤ S.nx + 1; omega)⟩
-        (fun t a b e => by
-          subst e
-          rcases src_mem hs with ⟨_, w⟩ | w
-          · cases w
-          · obtain ⟨x, e, w1, w2⟩ := srcL_mem w
-            simp only at w2; subst w2
-            have q1 := (free_ev hf w1).2; have q2 := (free_ev hf1 w1).2
-            simp only [Ev.free, Bool.and_eq_true] at q1 q2
-            exact ⟨nb q1.1.2, nb q2.1.2, nb q1.2, nb q2.2, nb q1.1.1, nb q2.1.1⟩)
-        (fun t e => by
-          subst e
-          rcases src_mem hs with ⟨_, w⟩ | w
-          · cases w
-          · obtain ⟨x, e, w1, q, w2⟩ := srcL_mem w
-            subst w2
-            have q1 := (free_ev hf w1).2; have q2 := (free_ev hf1 w1).2
-            simp only [Ev.free, Bool.and_eq_true] at q1 q2
-            exact ⟨nb q1.1, nb q2.1⟩) (b3 q1) q2 o ho
+    · obtain ⟨S', x, y⟩ := altB_ok hE h0 (p := p) (u := u) (s := s) hf hn (free_ev hf he).1 hu hsl (b3 q1) q2 _ ho
       exact ⟨S', List.mem_append_right _ x, y⟩
-  unfold rev
-  simp only
-  cases hb : Nat.beq u p
-  · simp only [cond_false]
-    cases hl : look u S.ev with
-    | none => exact key none (fun _ h => nomatch h)
-    | some o =>
-      simp only
-      cases ho : o.eqb e
-      · exact key (some o) (fun e' he' => by cases he'; exact h.ev _ _ (look_mem hl))
-      · exact ⟨_, List.mem_singleton.2 rfl, _, _, h0⟩
   · exact ⟨_, List.mem_singleton.2 rfl, _, _, h0⟩
 
 theorem bad_ok {p e s u} : ∀ {l}, bad E S l = some (p, e, s, u) → (p, e) ∈ l ∧ gate E S e = some u ∧ src E S p = some s
   | (x, y) :: l, h => by
     unfold bad at h
     have hd : bad E S l = some (p, e, s, u) → (p, e) ∈ (x, y) :: l ∧ gate E S e = some u ∧ src E S p = some s := fun h => by
-      have := bad_ok h; exact ⟨List.mem_cons_of_mem _ this.1, this.2⟩
+      have := bad_ok (l := l) h; exact ⟨List.mem_cons_of_mem _ this.1, this.2⟩
     cases hb : has x S.dn <;> rw [hb] at h
-    · simp only [cond_false] at h
+    · simp only at h
       cases h1 : gate E S y with
       | none => rw [h1] at h; exact hd h
       | some u' =>
@@ -559,18 +550,18 @@ theorem bad_ok {p e s u} : ∀ {l}, bad E S l = some (p, e, s, u) → (p, e) ∈
     · exact hd h
 
 theorem settle_ok (hE : EnvS g E xp) {k} : ∀ n S ρ τ, settle E k n S = true → Sat g E xp c0 K ρ τ S → ∃ S' ρ' τ', Sat g E xp c0 K ρ' τ' S' ∧ k S' = true
-  | 0, _, _, _, h, _ => by unfold settle at h; cases h
+  | 0, _, _, _, h, _ => by cases h
   | n+1, S, ρ, τ, h, hS => by
-    unfold settle at h
+    change settle1 E k (settle E k n) S (bad E S S.ev) = true at h
     cases hb : bad E S S.ev with
     | none => rw [hb] at h; exact ⟨S, ρ, τ, hS, h⟩
     | some w =>
       obtain ⟨p, e, s, u⟩ := w
-      rw [hb] at h; simp only [Bool.and_eq_true] at h
-      obtain ⟨⟨⟨h1, h2⟩, h3⟩, h4⟩ := h
+      rw [hb] at h
+      obtain ⟨h1, h4⟩ := an_i h
       obtain ⟨b1, b2, b3⟩ := bad_ok hb
-      obtain ⟨S', x, ρ', τ', y⟩ := rev_ok hE hS h1 h2 (Nat.le_of_ble_eq_true h3) b1 b2 b3
-      exact settle_ok hE n S' ρ' τ' (List.all_eq_true.1 h4 S' x) y
+      obtain ⟨S', x, ρ', τ', y⟩ := rev_ok hE hS h1 b1 b2 b3
+      exact settle_ok hE n S' ρ' τ' (al_i h4 S' x) y
 
 /-! ### 맴돌기 -/
 
@@ -589,12 +580,12 @@ theorem ring_ok (h : Sat g E xp c0 K ρ τ S) {cv k j m z p} (hs : Wall.S g cv k
   cases hL : ringL S 40 [(p, j)] [] with
   | none => rw [hL] at hr; cases hr
   | some L =>
-    rw [hL] at hr; simp only [Bool.and_eq_true] at hr
-    obtain ⟨hr, h0⟩ := hr
+    rw [hL] at hr
+    obtain ⟨hr, h0⟩ := an_i hr
     have go : ∀ {q i}, le' L q i = true → ∃ t' μ', (∃ p, look p L = some μ' ∧ Clean g (ρ p) t' ∧ ¬ Idle g t') ∧ Clean g (ρ q) t' ∧ μ' ≤ i := by
       intro q i hq
       obtain ⟨i', a, b⟩ := le_ok hq
-      have := List.all_eq_true.1 hr _ (look_mem a)
+      have := al_i hr _ (look_mem a)
       simp only [a] at this
       cases he : look q S.ev with
       | none => rw [he] at this; cases this
@@ -602,7 +593,7 @@ theorem ring_ok (h : Sat g E xp c0 K ρ τ S) {cv k j m z p} (hs : Wall.S g cv k
     obtain ⟨t0, μ0, a, b, c⟩ := go h0
     refine hs.ringP (P := fun t μ => ∃ p, look p L = some μ ∧ Clean g (ρ p) t ∧ ¬ Idle g t) ?_ a (hp ▸ b) c
     rintro t μ ⟨q, a, b, c⟩
-    have hq := List.all_eq_true.1 hr _ (look_mem a)
+    have hq := al_i hr _ (look_mem a)
     simp only [a] at hq
     cases he : look q S.ev with
     | none => rw [he] at hq; cases hq
@@ -615,11 +606,11 @@ theorem ring_ok (h : Sat g E xp c0 K ρ τ S) {cv k j m z p} (hs : Wall.S g cv k
         rw [he] at hq; left; rw [c']; exact ⟨b', go hq⟩
       | o t' f =>
         obtain rfl := b.det ev.1.1 c (idle_sub ev.1.2)
-        rw [he] at hq; simp only [Bool.and_eq_true] at hq
-        right; left; rw [← ev.2]; exact ⟨ev.1.2, Nat.le_of_ble_eq_true hq.1, go hq.2⟩
+        rw [he] at hq; have hq := an_i hq
+        right; left; rw [← ev.2]; exact ⟨ev.1.2, ble hq.1, go hq.2⟩
       | p t' f f' =>
         obtain rfl := b.det ev.1.1 c (idle_pl ev.1.2)
-        rw [he] at hq; simp only [Bool.and_eq_true] at hq
+        rw [he] at hq; have hq := an_i hq
         right; right; refine ⟨ev.1.2, fun c => ?_⟩
         have : ex g c (τ t') = ρ f ∨ ex g c (τ t') = ρ f' := by rw [ev.2.1, ev.2.2]; cases c <;> cases c0 <;> simp
         rcases this with h | h <;> rw [h]
@@ -630,10 +621,10 @@ theorem ring_ok (h : Sat g E xp c0 K ρ τ S) {cv k j m z p} (hs : Wall.S g cv k
 
 theorem seen_ok {f j} : ∀ {l : List (Nat × Nat)}, seen f j l = true → ∃ i, (f, i) ∈ l ∧ i ≤ j
   | (e, i) :: l, h => by
-    unfold seen at h
-    rcases Bool.or_eq_true _ _ ▸ h with h | h
-    · rw [Bool.and_eq_true] at h
-      exact ⟨i, by rw [beq_eq h.1]; exact List.mem_cons_self .., Nat.le_of_ble_eq_true h.2⟩
+    change or(an(Nat.beq e f, Nat.ble i j), seen f j l) = true at h
+    rcases or_i h with h | h
+    · have h := an_i h
+      exact ⟨i, by rw [beq_eq h.1]; exact List.mem_cons_self .., ble h.2⟩
     · obtain ⟨i, a, b⟩ := seen_ok h; exact ⟨i, List.mem_cons_of_mem _ a, b⟩
 def vw (xp : Nat → Ctl) (vis : List (Nat × Nat)) : List (Ctl × Nat) := vis.map fun e => (xp e.1, e.2)
 /-- 되풀이의 자리에 대한 가정 -/
@@ -647,38 +638,47 @@ theorem Hs.mono {w w'} (hw : w' ≤ w) : ∀ {zs bs}, Hs g w zs bs → Hs g w' z
 theorem hyp_ok {q a w} : ∀ {zs bs}, hyp q a zs bs = true → Hs g w (zs.map ρ) bs → ∀ w' t, w' ≤ w → Wk g w' (ρ q) t → t + 4 ≤ a
   | z :: zs, b :: bs, h, hs, w', t, hw, wk => by
     unfold hyp at h
-    rcases Bool.or_eq_true _ _ ▸ h with h | h
-    · rw [Bool.and_eq_true] at h
-      have := hs.1 w' t hw (by rw [beq_eq h.1]; exact wk); have := Nat.le_of_ble_eq_true h.2; omega
+    rcases or_i h with h | h
+    · have h := an_i h
+      have := hs.1 w' t hw (by rw [beq_eq h.1]; exact wk); have := ble h.2; omega
     · exact hyp_ok h hs.2 w' t hw wk
 
 theorem act_eq (c0 cv : Bool) : ∃ k, act c0 k = cv := by cases c0 <;> cases cv <;> first | exact ⟨false, rfl⟩ | exact ⟨true, rfl⟩
 
+theorem exB_i {k : Nat → Bool} : ∀ {n}, exB k n = true → ∀ f, f < n → k f = true
+  | n+1, h, f, hf => by
+    obtain ⟨h1, h2⟩ := an_i (a := exB k n) h
+    rcases Nat.lt_succ_iff_lt_or_eq.1 hf with hf | rfl
+    · exact exB_i h1 f hf
+    · exact h2
+
 theorem run_ok (hE : EnvS g E xp) {G : Nat} : ∀ n S j c vis a bs ρ τ k zs m z t w, run E (G+4) n S j c vis a bs = true → Sat g E xp c0 (k :: zs) ρ τ S →
     Wall.S g (act c0 c) k j m z → V g (act c0 c) (vw xp vis) k j → Wk g w z t → (∀ w' ≤ w, ∀ z t, Wk g w' z t → t ≤ G) → Hs g w zs bs → m + t + 4 ≤ a := by
   intro n; induction n with
-  | zero => intro S j c vis a bs ρ τ k zs m z t w h; unfold run at h; cases h
+  | zero => intro S j c vis a bs ρ τ k zs m z t w h; cases h
   | succ n ih =>
     intro S j c vis a bs ρ τ k zs m z t w h hS hs hv hw H Hz
-    unfold run at h
+    change step E (G+4) (run E (G+4) n) S j c vis a bs S.cx = true at h
     have hcx := hS.cx
     cases hc : S.cx with
     | nil => rw [hc] at h; cases h
     | cons p zn =>
-      rw [hc] at h hcx; simp only at h
+      rw [hc] at h hcx
+      change runE E (G+4) (run E (G+4) n) S p zn j c vis a bs (look p S.ev) = true at h
       simp only [List.map_cons, List.cons.injEq] at hcx
       obtain ⟨hp, hz⟩ := hcx
+      have hat : ∀ q, Sat g E xp c0 (ρ q :: zs) ρ τ (S.wc (q :: zn)) := fun q => ⟨hS.xp, hS.ev, hS.gt, by simp [St.wc, hz]⟩
       -- 값 하나를 다 다룬 뒤
-      have fin : ∀ q a, z = ρ q → (Nat.ble (G+4) a || (Nat.ble 4 a && (hyp q a zn bs || (run E (G+4) n (S.push q) 0 false [] a (a :: bs) && run E (G+4) n (S.push q) 0 true [] a (a :: bs))))) = true → t + 4 ≤ a := by
+      have fin : ∀ q a, z = ρ q → fin (G+4) (run E (G+4) n) S zn bs q a = true → t + 4 ≤ a := by
         intro q a hq h
-        rcases Bool.or_eq_true _ _ ▸ h with h | h
-        · have := Nat.le_of_ble_eq_true h; have := H w (Nat.le_refl _) _ _ hw; omega
-        rw [Bool.and_eq_true] at h
-        have h4 := Nat.le_of_ble_eq_true h.1
-        rcases Bool.or_eq_true _ _ ▸ h.2 with h | h
+        rcases or_i h with h | h
+        · have := ble h; have := H w (Nat.le_refl _) _ _ hw; omega
+        obtain ⟨h4, h⟩ := an_i h
+        have h4 := ble h4
+        rcases or_i h with h | h
         · exact hyp_ok h (hz ▸ Hz) w t (Nat.le_refl _) (hq ▸ hw)
-        rw [Bool.and_eq_true] at h
-        have hS' : Sat g E xp c0 (ρ q :: ρ q :: zs) ρ τ (S.push q) := ⟨hS.xp, hS.ev, hS.gt, by unfold St.push; rw [hc]; simp [hz]⟩
+        have h := an_i h
+        have hS' : Sat g E xp c0 (ρ q :: ρ q :: zs) ρ τ (S.wc (q :: q :: zn)) := ⟨hS.xp, hS.ev, hS.gt, by simp [St.wc, hz]⟩
         have : ∀ w', w' ≤ w → ∀ t, Wk g w' (ρ q) t → t + 4 ≤ a := by
           intro w'
           induction w' using Nat.strongRecOn with
@@ -688,13 +688,10 @@ theorem run_ok (hE : EnvS g E xp) {G : Nat} : ∀ n S j c vis a bs ρ τ k zs m 
             | z => omega
             | @s w1 cv _ m' z' t' s1 wk =>
               obtain ⟨cr, rfl⟩ := act_eq c0 cv
-              have hh : run E (G+4) n (S.push q) 0 cr [] a (a :: bs) = true := by cases cr; exact h.1; exact h.2
+              have hh : run E (G+4) n (S.wc (q :: q :: zn)) 0 cr [] a (a :: bs) = true := by cases cr; exact h.1; exact h.2
               exact ih _ _ _ _ _ _ _ _ _ _ _ _ _ w1 hh hS' s1 (fun _ _ h => nomatch h) wk (fun w'' h'' => H w'' (by omega))
                 ⟨fun w'' t'' h1 h2 => ih' w'' (by omega) (by omega) t'' h2, Hz.mono (by omega)⟩
         exact this w (Nat.le_refl _) t (hq ▸ hw)
-      rcases Bool.or_eq_true _ _ ▸ h with h | h
-      · exact (ring_ok hS hs hp h).elim
-      have hat : ∀ q, Sat g E xp c0 (ρ q :: zs) ρ τ (S.at q) := fun q => ⟨hS.xp, hS.ev, hS.gt, by unfold St.at; rw [hc]; simp [hz]⟩
       cases hl : look p S.ev with
       | some e =>
         rw [hl] at h
@@ -702,15 +699,15 @@ theorem run_ok (hE : EnvS g E xp) {G : Nat} : ∀ n S j c vis a bs ρ τ k zs m 
         rw [hp] at ev
         cases e with
         | d f =>
-          simp only at h
           obtain ⟨hf, hd⟩ := ev
           obtain ⟨s', v', no⟩ := hs.dd hv hd
-          rcases Bool.or_eq_true _ _ ▸ h with h | h
+          rcases or_i h with h | h
           · obtain ⟨i, h1, h2⟩ := seen_ok h
             have := no i (List.mem_map.2 ⟨(f, i), h1, by rw [hS.xp _ hf]⟩); omega
-          · exact ih _ _ _ _ _ _ _ _ _ _ _ _ _ w h (hat f) s' (by unfold vw at v' ⊢; rw [List.map_cons, ← hS.xp _ hf]; exact v') hw H Hz
+          · rcases or_i h with h | h
+            · exact (ring_ok hS hs hp h).elim
+            exact ih _ _ _ _ _ _ _ _ _ _ _ _ _ w h (hat f) s' (by unfold vw at v' ⊢; rw [List.map_cons, ← hS.xp _ hf]; exact v') hw H Hz
         | o t' q =>
-          simp only at h
           obtain ⟨o, hq⟩ := ev
           rcases j with _ | _ | j
           · obtain ⟨rfl, hz'⟩ := hs.o0 o
@@ -724,9 +721,8 @@ theorem run_ok (hE : EnvS g E xp) {G : Nat} : ∀ n S j c vis a bs ρ τ k zs m 
               have := ih _ _ _ _ _ _ _ _ _ _ _ _ _ w h (hat q) (hq ▸ s') (hq ▸ v') hw H Hz
               omega
         | p t' q0 q1 =>
-          simp only at h
           obtain ⟨o, h0, h1⟩ := ev
-          have hq : ρ (bif c then q1 else q0) = ex g (act c0 c) (τ t') := by cases c; exact h0; exact h1
+          have hq : ρ ib(c, q1, q0) = ex g (act c0 c) (τ t') := by cases c; exact h0; exact h1
           cases j with
           | zero =>
             obtain ⟨rfl, hz'⟩ := hs.p0 o
@@ -735,29 +731,28 @@ theorem run_ok (hE : EnvS g E xp) {G : Nat} : ∀ n S j c vis a bs ρ τ k zs m 
             obtain ⟨s', v'⟩ := hs.p1 hv o
             exact ih _ _ _ _ _ _ _ _ _ _ _ _ _ w h (hat _) (hq ▸ s') (hq ▸ v') hw H Hz
       | none =>
-        rw [hl] at h; simp only [Bool.and_eq_true] at h
-        obtain ⟨⟨⟨⟨⟨f0, f1⟩, f2⟩, hO⟩, hP⟩, hD⟩ := h
-        have f2 := Nat.le_of_ble_eq_true f2
-        have hpc : p ∈ S.cx := by rw [hc]; exact List.mem_cons_self ..
-        have pn : ∀ n, S.free n = true → p ≠ n := by
-          intro n hn e; subst e
-          unfold St.free at hn; rw [has_mem hpc] at hn; simp at hn
-        have e : ∀ {ρ : Nat → Ctl} {v w}, upd (upd ρ S.nx v) (S.nx + 1) w p = ρ p := by intros; rw [upd_ne (pn _ f1), upd_ne (pn _ f0)]
+        rw [hl] at h
+        obtain ⟨hF, h⟩ := an_i h
+        obtain ⟨hO, h⟩ := an_i h
+        obtain ⟨hP, hD⟩ := an_i h
+        obtain ⟨f2, f0⟩ := an_i hF
+        have f2 := ble f2
+        have pn : p < S.nx := free_cx f0 (by rw [hc]; exact List.mem_cons_self ..)
+        have e : ∀ {ρ : Nat → Ctl} {v w}, upd (upd ρ S.nx v) (S.nx + 1) w p = ρ p := by intros; rw [upd_ne (by omega), upd_ne (by omega)]
         have e0 : ∀ {ρ : Nat → Ctl} {v w}, upd (upd ρ S.nx v) (S.nx + 1) w S.nx = v := by intros; rw [upd_ne (by omega), upd_at]
         obtain ⟨t', c1, c2 | c2 | c2⟩ := hs.ev
         · obtain ⟨f, hf, hx⟩ := hE.ex _ _ _ _ _ (hs.dup c1 c2).1 c2
           have hd : Dr g k (ρ f) := ⟨t', c1, c2, by rw [hx, hS.xp _ hf]⟩
-          have hD := List.all_eq_true.1 hD f (List.mem_range.2 hf)
-          rcases Bool.or_eq_true _ _ ▸ hD with h | h
+          rcases or_i (exB_i hD f hf) with h | h
           · obtain ⟨i, h1, h2⟩ := seen_ok h
             have := (hs.dd hv hd).2.2 i (List.mem_map.2 ⟨(f, i), h1, by rw [hS.xp _ hf]⟩); omega
           · obtain ⟨S', ρ', τ', x, y⟩ := settle_ok hE _ _ ρ τ h (hS.put (p := p) (e := .d f) (by rw [hp]; exact ⟨hf, hd⟩))
             exact ih _ _ _ _ _ _ _ _ _ _ _ _ _ w y x hs hv hw H Hz
-        · have h' := hS.up f0 f2 (next g t' true) t'
+        · have h' := hS.up f0 (Nat.le_refl _) f2 (next g t' true) t'
           obtain ⟨S', ρ', τ', x, y⟩ := settle_ok hE _ _ _ _ hO (h'.put (p := p) (e := .o S.nx S.nx) (by
-            rw [upd_ne (pn _ f0), hp]; simp only [EvS, upd_at]; exact ⟨⟨c1, c2⟩, trivial⟩))
+            rw [upd_ne (by omega), hp]; simp only [EvS, upd_at]; exact ⟨⟨c1, c2⟩, trivial⟩))
           exact ih _ _ _ _ _ _ _ _ _ _ _ _ _ w y x hs hv hw H Hz
-        · have h' := (hS.up f0 f2 (ex g c0 t') t').up f1 (by omega) (ex g (!c0) t') t'
+        · have h' := (hS.up f0 (Nat.le_refl _) f2 (ex g c0 t') t').up (n := S.nx + 1) f0 (by omega) (by omega) (ex g (!c0) t') t'
           obtain ⟨S', ρ', τ', x, y⟩ := settle_ok hE _ _ _ _ hP (h'.put (p := p) (e := .p S.nx S.nx (S.nx + 1)) (by
             rw [e, hp]; simp only [EvS, upd_at, e0]; exact ⟨⟨c1, c2⟩, trivial, trivial⟩))
           exact ih _ _ _ _ _ _ _ _ _ _ _ _ _ w y x hs hv hw H Hz
