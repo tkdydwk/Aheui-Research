@@ -11,7 +11,7 @@ abbrev ina (a : Nat) : List Char := inputText (pb a ++ [1000])
 
 /-- 값이 모자라지 않으면 `ㅊ` 말고는 뒤집히지 않는다. -/
 theorem fwd_of {A o s l i f s' l' i'} (ho : Okay A o) (hl : o ≠ .nop → 2 ≤ l.length) (hb : o ≠ .br) (h : vexec wrap64 o s l i = .ok f [] s' l' i') : f = true := by
-  rcases ho with e | e | e | e | e | e | e | e | ⟨_, e⟩
+  rcases ho with e | e | e | e | e | e | e | e | ⟨_, e⟩ | e
   · subst e; cases h; rfl
   · subst e; cases h
   · subst e; cases l <;> cases h; simp at hl
@@ -34,6 +34,9 @@ theorem fwd_of {A o s l i f s' l' i'} (ho : Okay A o) (hl : o ≠ .nop → 2 ≤
       · simp at h2
       · simp at h2
       · exact absurd rfl (hn a b l)
+  · subst e; cases l <;> cases h
+    · simp at hl
+    · rfl
 theorem nopr_of {s l i f s' l' i'} (hl : 2 ≤ l.length) (h : vexec wrap64 .printChr s l i = .ok f [] s' l' i') : False := by
   cases l with
   | nil => simp at hl

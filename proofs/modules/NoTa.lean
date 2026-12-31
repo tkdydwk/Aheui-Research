@@ -261,9 +261,9 @@ def RN (src : List Char) (a b : Nat) (c : TN) : Prop := ∃ σ i n T, Picks (fun
   veval wrap64 (rows src) n c.2.1 21 c.2.2.1 i = some T ∧ Accept (xsR (a % 6^20 + 6^20 * b) σ) (ob c.1 ++ T)
 def nN : Nat := 2 * (2^20 * (4 * 3) * ((2^64 + 1) * (4056 * (230 * (230 * (230 * (230 * 230)))))))
 
-theorem run_of (h : Solves wrap64 src) (hok : ∀ k, Okay [.sub] (fetch (rows src) k)) {a c o k r} (hcr : c ++ r = hd9 ++ text (bl 20 0 a)) (hcut : Cuts (rows src) c o k 21 [])
+theorem run_of (h : Solves wrap64 src) (hok : ∀ k, Okay' [.sub] (fetch (rows src) k)) {a c o k r} (hcr : c ++ r = hd9 ++ text (bl 20 0 a)) (hcut : Cuts (rows src) c o k 21 [])
     (b) {σ} (hσ : PickA (fun _ => none) σ) : ∃ n T, veval wrap64 (rows src) n k 21 [] (r ++ (text (bl 60 20 b) ++ full (text fil) σ)) = some T ∧ Accept (xsR (a % 6^20 + 6^20 * b) σ) (o ++ T) := by
-  obtain ⟨n, T, a1, a2⟩ := solve_veval h hok _ (xsR_valid (X := a % 6^20 + 6^20 * b) hσ)
+  obtain ⟨n, T, a1, a2⟩ := solve_veval h (fun k => (hok k).up) _ (xsR_valid (X := a % 6^20 + 6^20 * b) hσ)
   rw [xsR_inp hσ, ← hcr, List.append_assoc] at a1
   obtain ⟨n', T', b1, rfl⟩ := hcut _ n T a1
   exact ⟨n', T', b1, a2⟩
@@ -273,7 +273,7 @@ theorem full_len {σ} (h : Picks (fun _ => none) σ) : (full (text fil) σ).leng
   have := fil_ok.2.2
   simp only [full, List.length_append, l 0 (by omega), l 1 (by omega), l 2 (by omega), l 3 (by omega), l 4 (by omega)]; omega
 
-theorem thin_few (h : Solves wrap64 src) (hc : hangulCount src ≤ 2^20) (hok : ∀ k, Okay [.sub] (fetch (rows src) k)) {a c o k r} (hcr : c ++ r = hd9 ++ text (bl 20 0 a)) (hk : k.s ≤ 2)
+theorem thin_few (h : Solves wrap64 src) (hc : hangulCount src ≤ 2^20) (hok : ∀ k, Okay' [.sub] (fetch (rows src) k)) {a c o k r} (hcr : c ++ r = hd9 ++ text (bl 20 0 a)) (hk : k.s ≤ 2)
     (hcut : Cuts (rows src) c o k 21 []) : Card (fun b => b < 6^60 ∧ Thin (rows src) k o r b) nN := by
   have ct : ∀ γ < 5, Card (fun t => t ∈ tw γ) 230 := fun γ hγ => (Card.list (tw γ)).mono (Nat.le_of_eq (tw_len γ hγ))
   have cv : Card (VN src) nN := card_bool.prod (((card_lk src).mono (Nat.mul_le_mul_right _ hc)).prod (card_1.prod ((Card.nat 4056).prod
@@ -282,7 +282,7 @@ theorem thin_few (h : Solves wrap64 src) (hc : hangulCount src ≤ 2^20) (hok : 
   · rintro b ⟨_, σ, p, y, hσ, hg, hp, hl, hn, hq⟩
     obtain ⟨n, T, e, ha⟩ := run_of h hok hcr hcut b (.inl hσ)
     obtain ⟨m, T', e', rfl⟩ := hg.left e
-    obtain ⟨⟨g1, g2, g3⟩, g4⟩ := hg.good hok ⟨rfl, (fun _ h => nomatch h), hk⟩
+    obtain ⟨⟨g1, g2, g3⟩, g4⟩ := hg.good (fun k => (hok k).up) ⟨rfl, (fun _ h => nomatch h), hk⟩
     have hs : y.2.2.2 <:+ full (text fil) σ :=
       List.suffix_of_suffix_length_le g4 ((List.suffix_append _ _).trans (List.suffix_append _ _)) hl
     obtain ⟨s, hs'⟩ : ∃ s, o ++ p = ob s := by
@@ -322,8 +322,8 @@ theorem fam_ex : ∃ σ, Picks (fun _ => none) σ := by
   exact ⟨fun γ => if h : γ < 5 then (this γ h).choose else [], fun γ hγ => ⟨by simp only [hγ, dif_pos]; exact (this γ hγ).choose_spec, fun _ h => nomatch h⟩⟩
 
 /-- **산술이 `타` 뿐이고 갈림길의 깊이가 2 이하이면 풀이가 없다.** `ㅊ` 의 수와 모음, 바퀴 수에 조건이 없고, 한글은 2^20 자까지 된다. -/
-theorem no_rank (h : Solves wrap64 src) (hc : hangulCount src ≤ 2^20) (hok : ∀ k, Okay [.sub] (fetch (rows src) k)) {φ} (K : Rank (rows src) φ) : False := by
-  obtain ⟨a, c, o, k, r, _, hcr, hk, hrk, hcut⟩ := near_sel h hc hok
+theorem no_rank (h : Solves wrap64 src) (hc : hangulCount src ≤ 2^20) (hok : ∀ k, Okay' [.sub] (fetch (rows src) k)) {φ} (K : Rank (rows src) φ) : False := by
+  obtain ⟨a, c, o, k, r, _, hcr, hk, hrk, hcut⟩ := near_sel h hc (fun k => (hok k).up)
   obtain ⟨b, hb⟩ : ∃ b, ¬ Thin (rows src) k o r b := by
     apply Classical.byContradiction; intro hno
     have cd : Card (fun b : Nat => b < 6^60) nN := (thin_few h hc hok hcr hk hcut).sub fun b hb => ⟨hb, Classical.byContradiction fun h => hno ⟨b, h⟩⟩
@@ -334,7 +334,7 @@ theorem no_rank (h : Solves wrap64 src) (hc : hangulCount src ≤ 2^20) (hok : �
   have G := goal_of (X := a % 6^20 + 6^20 * b)
   obtain ⟨n, T, e, ha⟩ := run (.inl hσ)
   have hw : ∃ k0 l0 p0, ∀ w', Goes (rows src) (k, 21, [], (r ++ text (bl 60 20 b)) ++ w') p0 (k0, 21, l0, w') := by
-    rcases walk_on hok (full (text fil) σ) n k [] (r ++ text (bl 60 20 b)) T (by rw [List.append_assoc]; exact e) with w | w
+    rcases walk_on (fun k => (hok k).up) (full (text fil) σ) n k [] (r ++ text (bl 60 20 b)) T (by rw [List.append_assoc]; exact e) with w | w
     · exact w
     · obtain ⟨m, hm⟩ := w (full (text fil) (put σ 0 (big1 0)))
       obtain ⟨m', T', e', ha'⟩ := run hσ'
@@ -354,8 +354,8 @@ theorem no_rank (h : Solves wrap64 src) (hc : hangulCount src ≤ 2^20) (hok : �
     apply Classical.byContradiction; intro hlt
     rw [hqx] at hg
     have g := hw (full (text fil) σ); rw [List.append_assoc] at g
-    have G0 := (g.good hok ⟨rfl, (fun _ h => nomatch h), hk⟩).1
-    exact hb ⟨σ, p0 ++ p, y, hσ, g.trans hg, by rw [← List.append_assoc]; exact hp, (hg.good hok G0).2.length_le, hn, by omega⟩
+    have G0 := (g.good (fun k => (hok k).up) ⟨rfl, (fun _ h => nomatch h), hk⟩).1
+    exact hb ⟨σ, p0 ++ p, y, hσ, g.trans hg, by rw [← List.append_assoc]; exact hp, (hg.good (fun k => (hok k).up) G0).2.length_le, hn, by omega⟩
   have ho : (o ++ p0).length ≤ 1 := by
     obtain ⟨_, T, _, a1⟩ := R σ (.inl hσ)
     obtain ⟨_, T', _, a2⟩ := R _ hσ'
@@ -378,14 +378,14 @@ theorem no_rank (h : Solves wrap64 src) (hc : hangulCount src ≤ 2^20) (hok : �
   exact Blind.late hok K G 5 n _ k0 1 _ 0 _ σ T none rfl I R F .no (.st hr0) ho (fun _ => by have := K.le ⟨k0, 1, Blind.frt (l0.map .con), none⟩; show 0 + φ _ ≤ _; omega) hσ a1
 
 /-- 자리만 보아도 갈림길의 깊이가 2 이하이면 풀이가 없다. -/
-theorem no_rank1 (h : Solves wrap64 src) (hc : hangulCount src ≤ 2^20) (hok : ∀ k, Okay [.sub] (fetch (rows src) k)) {φ} (K : Rank1 (rows src) φ) : False := no_rank h hc hok K.up
+theorem no_rank1 (h : Solves wrap64 src) (hc : hangulCount src ≤ 2^20) (hok : ∀ k, Okay' [.sub] (fetch (rows src) k)) {φ} (K : Rank1 (rows src) φ) : False := no_rank h hc hok K.up
 
 /-- 입력에 따라 달라지는 값을 `ㅊ` 이 볼 때 그 값이 늘 한 번뿐이면 풀이가 없다. -/
-theorem no_once (h : Solves wrap64 src) (hc : hangulCount src ≤ 2^20) (hok : ∀ k, Okay [.sub] (fetch (rows src) k))
+theorem no_once (h : Solves wrap64 src) (hc : hangulCount src ≤ 2^20) (hok : ∀ k, Okay' [.sub] (fetch (rows src) k))
     (h1 : ∀ k m, Seen (rows src) ⟨k, m, true, none⟩ → fetch (rows src) k = .br → m ≤ 1) : False :=
   no_rank h hc hok (φ := fun _ => 0) ⟨fun _ => Nat.zero_le _, fun _ _ _ _ _ _ => Nat.le_refl _, fun k m hs hb hm _ _ => absurd (h1 k m hs hb) (by omega)⟩
 /-- 산술이 `타` 뿐이고 `ㅃ` 이 없으면 풀이가 없다. `ㅊ` 은 몇 개이든, 어디로 돌아가든 된다. -/
-theorem no_dup (h : Solves wrap64 src) (hc : hangulCount src ≤ 2^20) (hok : ∀ k, Okay [.sub] (fetch (rows src) k)) (hd : ∀ k, fetch (rows src) k ≠ .dup) : False := by
+theorem no_dup (h : Solves wrap64 src) (hc : hangulCount src ≤ 2^20) (hok : ∀ k, Okay' [.sub] (fetch (rows src) k)) (hd : ∀ k, fetch (rows src) k ≠ .dup) : False := by
   have one : ∀ x, Seen (rows src) x → x.m = 1 := by
     intro x hx; induction hx with
     | st _ => rfl
@@ -433,7 +433,7 @@ theorem rank_hits {g} (hE : ∀ k, Reach g k → fetch g k = .br → Can1 g k �
     · simp only [if_neg h, if_pos (hf h')]; decide
 
 /-- 산술이 `타` 뿐이고, 갈 수 있는 `ㅊ` 마다 한쪽이 곧장 `맣` 에 닿으면 풀이가 없다. -/
-theorem no_hits (h : Solves wrap64 src) (hc : hangulCount src ≤ 2^20) (hok : ∀ k, Okay [.sub] (fetch (rows src) k))
+theorem no_hits (h : Solves wrap64 src) (hc : hangulCount src ≤ 2^20) (hok : ∀ k, Okay' [.sub] (fetch (rows src) k))
     (hE : ∀ k, Reach (rows src) k → fetch (rows src) k = .br → Can1 (rows src) k → ∃ f, Can1 (rows src) (next (rows src) k f) → Hits1 (rows src) (Pr (rows src)) (next (rows src) k f)) : False :=
   no_rank1 h hc hok (rank_hits hE)
 

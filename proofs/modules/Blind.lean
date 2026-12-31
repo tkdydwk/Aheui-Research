@@ -185,7 +185,7 @@ def Step (E : List Char) (g : List (List Char)) (fx : Nat → Option (List Int))
     ((fetch g k ≠ .nop ∧ ∀ x, (Qx x m D).length < 2) ∨ ∃ c', Kn E fx c' D' ∧ fetch g k ≠ .printChr ∧ Drift g ⟨k, m, frt D, c⟩ ⟨next g k f, m', frt D', c'⟩)
 
 /-- 모든 입력이 한 가지로 움직이거나, `ㅊ` 이 자유로운 글자를 보거나, 찍는다. -/
-theorem stepx (G : Goal Ac) (hne : ∃ σ, Picks fx σ) (hok : Okay [.sub] (fetch g k)) (I : Inv fx m D i0) (R : Runs E Ac g fx k m D i0 P) (hP : P.length ≤ 1) {c0} (K : Kn E fx c0 D) :
+theorem stepx (G : Goal Ac) (hne : ∃ σ, Picks fx σ) (hok : Okay' [.sub] (fetch g k)) (I : Inv fx m D i0) (R : Runs E Ac g fx k m D i0 P) (hP : P.length ≤ 1) {c0} (K : Kn E fx c0 D) :
     Step E g fx k c0 m D i0 ∨ (fetch g k = .br ∧ ∃ i p c r, D = .fr i p c :: r) ∨ (fetch g k = .printChr ∧ D ≠ []) := by
   have short : ∀ {f}, Eff E fx (fetch g k) m D i0 f m D i0 → fetch g k ≠ .nop → (∀ x, (Qx x m D).length < 2) → Step E g fx k c0 m D i0 := fun {f} e h h' =>
     ⟨f, m, D, i0, I, e, .inl ⟨h, h'⟩⟩
@@ -373,7 +373,7 @@ theorem chr_code {v : Int} {c : Char} (hc : c.toNat ≠ 0xFFFD) (h : chr v = c) 
   · rw [← h] at hc; exact absurd (by decide) hc
 
 /-- 맨 앞의 값만 다르고 그 값이 둘 다 0 이 아닌 두 실행을 나란히 돌린다. 답이 달라야 하므로 그 값은 살아남는다. -/
-theorem wins (hok : ∀ k, Okay [.sub] (fetch g k)) (G : Goal Ac) {a b} (ha : Picks (fun _ => none) a) (hb : Picks (fun _ => none) b) (hd : Diff a b) {va vb : Int} (hv : va ≠ vb) (za : va ≠ 0) (zb : vb ≠ 0) (hP : P.length ≤ 1) :
+theorem wins (hok : ∀ k, Okay' [.sub] (fetch g k)) (G : Goal Ac) {a b} (ha : Picks (fun _ => none) a) (hb : Picks (fun _ => none) b) (hd : Diff a b) {va vb : Int} (hv : va ≠ vb) (za : va ≠ 0) (zb : vb ≠ 0) (hP : P.length ≤ 1) :
     ∀ n n' k m L i T T', Fat g P (k, 21, List.replicate (m+1) va ++ L, i) → veval wrap64 g n k 21 (List.replicate (m+1) va ++ L) i = some T → veval wrap64 g n' k 21 (List.replicate (m+1) vb ++ L) i = some T' →
       Ac a (P ++ T) → Ac b (P ++ T') → Wins g k (m+1) := by
   intro n; induction n with
@@ -437,7 +437,7 @@ theorem wins (hok : ∀ k, Okay [.sub] (fetch g k)) (G : Goal Ac) {a b} (ha : Pi
         · rw [q]; show VEff.ok true [] 21 ((List.replicate (m+1) vb ++ L) ++ [wrap64 (vb - vb)]) i = _; rw [Int.sub_self, List.append_assoc]; rfl
 
 /-- `ㅊ` 이 보는 자유로운 글자는 살아남는다. -/
-theorem wins_fr (hok : ∀ k, Okay [.sub] (fetch g k)) (G : Goal Ac) (hne : ∃ σ, Picks fx σ) (I : Inv fx m D i0) (R : Runs E Ac g fx k m D i0 P) (F : Fats E g fx k m D i0 P) (hP : P.length ≤ 1) {i p c L} (hD : D = .fr i p c :: L) : Wins g k m := by
+theorem wins_fr (hok : ∀ k, Okay' [.sub] (fetch g k)) (G : Goal Ac) (hne : ∃ σ, Picks fx σ) (I : Inv fx m D i0) (R : Runs E Ac g fx k m D i0 P) (F : Fats E g fx k m D i0 P) (hP : P.length ≤ 1) {i p c L} (hD : D = .fr i p c :: L) : Wins g k m := by
   obtain ⟨σ, hσ⟩ := hne
   obtain ⟨h1, h3, hp⟩ := I.live hD
   have h2 := I.nd; rw [hD, ids_fr, List.nodup_cons] at h2
@@ -596,7 +596,7 @@ theorem fix_val (I : Inv fx m D i0) {a γ σ} (ha : Picks fx a) (hσ : PickA (se
 
 /-! ### 두 글자까지 찍는다 -/
 
-theorem late {φ : Front → Nat} (hok : ∀ k, Okay [.sub] (fetch g k)) (K : Rank g φ) (G : Goal Ac) :
+theorem late {φ : Front → Nat} (hok : ∀ k, Okay' [.sub] (fetch g k)) (K : Rank g φ) (G : Goal Ac) :
     ∀ u n fx k m D i0 P σ T c0, nf fx + u = 5 → Inv fx m D i0 → Runs E Ac g fx k m D i0 P → Fats E g fx k m D i0 P → Kn E fx c0 D → Seen g ⟨k, m, frt D, c0⟩ → P.length ≤ 1 →
       (Can g ⟨k, m, frt D, c0⟩ → nf fx + φ ⟨k, m, frt D, c0⟩ ≤ 2 * (P.length + 1)) → Picks fx σ → veval wrap64 g n k 21 (Qx (xl E σ) m D) ((full E σ).drop i0) = some T → False := by
   have deadend : ∀ {fx k m D i0 P σ n T c0}, Inv fx m D i0 → Kn E fx c0 D → Runs E Ac g fx k m D i0 P → Fats E g fx k m D i0 P → P.length ≤ 1 → Picks fx σ →

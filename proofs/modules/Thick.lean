@@ -52,7 +52,7 @@ theorem quiet_of {A} (hok : ∀ k, Okay A (fetch g k)) : ∀ n (x : Conf) T, vev
         | succ j => exact r1 j (by omega)
       | cons a o =>
         refine ⟨0, fun _ => x, rfl, fun j hj => absurd hj (by omega), ?_⟩
-        rcases hok x.1 with h | h | h | h | h | h | h | h | ⟨_, h⟩
+        rcases hok x.1 with h | h | h | h | h | h | h | h | ⟨_, h⟩ | h
         · rw [h] at e; cases e
         · rw [h] at e; cases e
         · refine ⟨h, fun h0 => ?_⟩; rw [h, h0] at e; cases e
@@ -66,6 +66,7 @@ theorem quiet_of {A} (hok : ∀ k, Okay A (fetch g k)) : ∀ n (x : Conf) T, vev
           split at e
           · split at e <;> cases e
           · cases e
+        · rw [h] at e; unfold vexec at e; simp only at e; split at e <;> cases e
 
 theorem Quiet.left {I N R T} (Q : Quiet g I N R) (h : OutT g (R 0) T) : ∀ n, n ≤ N → OutT g (R n) T := by
   intro n; induction n with
@@ -104,7 +105,7 @@ theorem Gst.step {A I x y} (hok : ∀ k, Okay A (fetch g k)) (G : Gst I x) (h : 
       rcases mem_ins hx with e | e
       · exact e ▸ h1
       · exact h2 x e
-    rcases hok k with h | h | h | h | h | h | h | h | ⟨_, h⟩
+    rcases hok k with h | h | h | h | h | h | h | h | ⟨_, h⟩ | h
     · rw [h] at e; cases e; exact ⟨g1, g2⟩
     · rw [h] at e; cases e
     · rw [h] at e; cases l <;> cases e; exact ⟨g1, g2⟩
@@ -136,6 +137,12 @@ theorem Gst.step {A I x y} (hok : ∀ k, Okay A (fetch g k)) (G : Gst I x) (h : 
         · rename_i hv; cases e
           exact ⟨g1, ins_vb (bin_vb hp hv) fun x hx => g2 x (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ hx))⟩
       · cases e; exact ⟨g1, g2⟩
+    · rw [h] at e; cases l <;> cases e
+      · exact ⟨g1, g2⟩
+      · refine ⟨g1, fun v hv => ?_⟩
+        split at hv
+        · exact g2 v hv
+        · exact g2 v (List.mem_cons_of_mem _ hv)
   exact ⟨key.1, key.2, by simp only; rw [hk]; exact next_s g3, hi⟩
 theorem Quiet.good {A I N R} (hok : ∀ k, Okay A (fetch g k)) (Q : Quiet g I N R) : ∀ n, n ≤ N → Gst I (R n) := by
   intro n; induction n with

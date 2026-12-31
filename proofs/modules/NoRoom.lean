@@ -1,5 +1,6 @@
 import Tight
 import NoTa
+import Trash
 /-! # 산술이 `타` 뿐이고 서로 다른 값이 읽은 글자보다 많아지지 않으면 풀이가 없다
   입력은 `near_sel` 의 앞부분, 자리마다 2 를 고를 수 있는 세 자리 수 100개(`num`), 채움 수, 맨 뒤의 두 수(-1000 과 11, 또는 -600 과 100)의 차례이다.
   가운데의 100개에는 자유로운 글자가 300개, 상수(줄바꿈)가 100개뿐이다. -/
@@ -250,9 +251,53 @@ theorem head_cut {c r : List Char} {L} (hv : ∀ v ∈ L, -999 ≤ v ∧ v ≤ -
 
 variable {src : List Char}
 
+/-- src 는 어떤 풀이에서 싸 를 `마` 로 바꾼 것이다. 싸 가 없는 풀이는 바꿀 것이 없으므로 그 자신이다(`Solves.m`). -/
+def SolM (src : List Char) : Prop := ∃ s0, Solves wrap64 s0 ∧ src = s0.map (Trash.tr 0)
+theorem Solves.m (h : Solves wrap64 src) {A} (hok : ∀ k, Okay' A (fetch (rows src) k)) : SolM src := by
+  refine ⟨src, h, ?_⟩
+  have : ∀ c ∈ src, Trash.tr 0 c = c := fun c hc => by
+    refine if_neg fun hm => ?_
+    obtain ⟨p, ch, a, b⟩ := hasop_of_uses (src := src) (o := .mov 0) (by decide) ⟨c, hc, hm⟩
+    have := hok ⟨p.1, p.2, .up, 1⟩
+    unfold fetch at this; simp only [a, b] at this
+    rcases this with e | e | e | e | e | e | e | e | ⟨_, e⟩ <;> first | (cases e; done) | (simp [arith] at e)
+  exact ((List.map_congr_left this).trans (List.map_id src)).symm
+/-- 큐를 고른 뒤에는 싸 와 `마` 가 같다. -/
+theorem veval_tr {s0 : List Char} {A} (hok : ∀ k, Okay A (fetch (rows s0) k)) : ∀ n k l i, veval wrap64 (rows (s0.map (Trash.tr 0))) n k 21 l i = veval wrap64 (rows s0) n k 21 l i := by
+  intro n; induction n with
+  | zero => intros; rfl
+  | succ n ih =>
+    intro k l i
+    have e1 : vexec wrap64 (fetch (rows (s0.map (Trash.tr 0))) k) 21 l i = vexec wrap64 (fetch (rows s0) k) 21 l i := by
+      rw [Trash.fetch_tr]; split
+      · rename_i e; rw [e]; cases l <;> rfl
+      · rfl
+    simp only [veval, e1]
+    cases e : vexec wrap64 (fetch (rows s0) k) 21 l i with
+    | halt => rfl
+    | stuck => rfl
+    | ok f o s l' i' =>
+      obtain rfl := st_21 (hok k) e
+      simp only [Trash.next_tr, ih]
+theorem reach_tr {s0 : List Char} {k} (h : Reach (rows s0) k) : Reach (rows (s0.map (Trash.tr 0))) k := by
+  induction h with
+  | st => exact .st
+  | go _ hp ih =>
+    rw [← Trash.next_tr 0]; refine .go ih ?_
+    rw [Trash.fetch_tr]; split
+    · exact ⟨by decide, fun _ => ⟨by decide, by decide, by decide⟩⟩
+    · exact hp
+
 /-- **산술이 `타` 뿐이고, 큐에 있는 서로 다른 값이 읽은 글자보다 많아지지 않으면 풀이가 없다.** `ㅊ` 의 수와 모음, 배치에 조건이 없고, 한글은 2^20 자까지 된다. -/
-theorem no_room (h : Solves wrap64 src) (hc : hangulCount src ≤ 2^20) (hok : ∀ k, Okay [.sub] (fetch (rows src) k)) {B Φ} (K : Room (rows src) B Φ) (hB : B ≤ 130) : False := by
-  obtain ⟨a, c, o, k, r, _, hcr, _, hrk, hcut⟩ := near_sel h hc hok
+theorem no_room (h : SolM src) (hc : hangulCount src ≤ 2^20) (hok : ∀ k, Okay' [.sub] (fetch (rows src) k)) {B Φ} (K : Room (rows src) B Φ) (hB : B ≤ 130) : False := by
+  obtain ⟨s0, h, rfl⟩ := h
+  rw [Trash.count_tr] at hc
+  have hok0 : ∀ k, Okay [.sub] (fetch (rows s0) k) := fun k => by
+    have := hok k; rw [Trash.fetch_tr] at this
+    split at this
+    · rename_i e; rw [e]; unfold Okay; simp
+    · exact this.up
+  obtain ⟨a, c, o, k, r, _, hcr, _, hrk, hcut⟩ := near_sel h hc hok0
   have hv : ∀ v ∈ bl 20 0 a, -999 ≤ v ∧ v ≤ -919 := fun v hv => by
     have a1 := (bl_mem 20 0 a (by omega) v hv).1; have b := bl_up 20 0 a v hv
     have h0 : bs 0 = -999 := by decide
@@ -260,11 +305,11 @@ theorem no_room (h : Solves wrap64 src) (hc : hangulCount src ≤ 2^20) (hok : �
     omega
   obtain ⟨A, rl, h1, h2, h3, h4⟩ := head_cut hv hcr
   have pA : Pre A := ⟨by have := h1.length_le; rw [bl_len] at this; exact this, fun v hv' => hv v (h1.subset hv'), ((bl_pw 20 0 a (by omega)).imp fun h => by omega : (bl 20 0 a).Nodup).sublist h1.sublist⟩
-  have R : Runs (famW A rl pA h4) (rows src) (fun _ => none) k 0 [] 0 o := fun y _ e => by
-    obtain ⟨n, T, a1, a2⟩ := solve_veval h hok _ (xsW_valid (s := rl.length) (y := y) (e := e) pA)
+  have R : Runs (famW A rl pA h4) (rows (s0.map (Trash.tr 0))) (fun _ => none) k 0 [] 0 o := fun y _ e => by
+    obtain ⟨n, T, a1, a2⟩ := solve_veval h hok0 _ (xsW_valid (s := rl.length) (y := y) (e := e) pA)
     rw [xsW_inp pA h2] at a1
     obtain ⟨m, T', b1, rfl⟩ := hcut _ n T a1
-    exact ⟨m, T', b1, a2⟩
+    exact ⟨m, T', by rw [veval_tr hok0]; exact b1, a2⟩
   have u0 : U (fun _ => none) fun _ => false := fun _ _ h => by cases h
   have ho : o.length ≤ 1 := by
     obtain ⟨_, T, _, a2⟩ := R _ u0 true
@@ -293,10 +338,10 @@ theorem no_room (h : Solves wrap64 src) (hc : hangulCount src ≤ 2^20) (hok : �
         · have : (famW A rl pA h4).kk i = 10 := if_neg h1
           omega
   obtain ⟨n, T, e, _⟩ := R _ u0 true
-  refine ph1 hok K hB (W := famW A rl pA h4) (show rl.length + 400 ≤ 405 by omega) ((cnt _ (Nat.le_refl _)).1.trans (by omega)) (fun i hi => by have hi : i ≤ rl.length + 400 := hi; have := (cnt i hi).2; omega) 1000 n _ k 0 [] 0 o _ true T 0 rfl (Nat.zero_le _) hrk
-    ⟨fun _ => rfl, (fun _ _ _ h => by cases h), List.Pairwise.nil, fun i => ⟨(fun h => by cases h), fun h => absurd h.2.1 (Nat.not_lt_zero _)⟩, fun _ h => absurd rfl h, fun _ h => by cases h⟩ R ho (fun _ h => by cases h) (Nat.zero_le _) rfl (.st hrk)
+  refine ph1 hok K hB (W := famW A rl pA h4) (show rl.length + 400 ≤ 405 by omega) ((cnt _ (Nat.le_refl _)).1.trans (by omega)) (fun i hi => by have hi : i ≤ rl.length + 400 := hi; have := (cnt i hi).2; omega) 1000 n _ k 0 [] 0 o _ true T 0 rfl (Nat.zero_le _) (reach_tr hrk)
+    ⟨fun _ => rfl, (fun _ _ _ h => by cases h), List.Pairwise.nil, fun i => ⟨(fun h => by cases h), fun h => absurd h.2.1 (Nat.not_lt_zero _)⟩, fun _ h => absurd rfl h, fun _ h => by cases h⟩ R ho (fun _ h => by cases h) (Nat.zero_le _) rfl (.st (reach_tr hrk))
     (fun ha => ?_) u0 e
-  have := (K.rs _ (.st hrk) ha).2 rfl
+  have := (K.rs _ (.st (reach_tr hrk)) ha).2 rfl
   simp only [List.length_nil]; omega
 
 /-! ### 자리만 보는 조건 -/
@@ -355,7 +400,7 @@ theorem Slow1.room {g B ψ} (K : Slow1 g B ψ) : Room g B fun x => ψ x.b x.k + 
     | a0 h => have := K' true (by rw [h]; decide) (fun h => nomatch h) ⟨_, _, by simpa [h] using ha⟩; simp [h] at this; simp only; omega
 
 /-- **산술이 `타` 뿐이고 큐가 읽은 글자 수보다 빨리 자라지 않으면 풀이가 없다.** -/
-theorem no_slow (h : Solves wrap64 src) (hc : hangulCount src ≤ 2^20) (hok : ∀ k, Okay [.sub] (fetch (rows src) k)) {B ψ} (K : Slow1 (rows src) B ψ) (hB : B ≤ 130) : False :=
+theorem no_slow (h : SolM src) (hc : hangulCount src ≤ 2^20) (hok : ∀ k, Okay' [.sub] (fetch (rows src) k)) {B ψ} (K : Slow1 (rows src) B ψ) (hB : B ≤ 130) : False :=
   no_room h hc hok K.room hB
 
 end Aheui.Wall

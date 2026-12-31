@@ -253,9 +253,13 @@ def CaseC (src : List Char) : Prop :=
 /-- `밯` 과 `상` 이 있고 산술이 두 가지이다. `나`·`라`·`자` 끼리는 아니다. -/
 def CaseD (src : List Char) : Prop := ∃ o ∈ [Op.add, .sub, .mul], ∃ o' ∈ arith, o' ≠ o ∧ Exactly src (o' :: L7 o)
 
+/-- 산술 o 와 새 명령 x 하나로 남는 짝.
+  상수와 방 은 `다`·`타` 와 함께일 때만 남는다. `따` 는 홀수인 상수와도 남는다. 망 은 `자` 와는 남지 않는다. 기본 스택으로 옮기는 `ㅆ`(싸)은 `다` 와만 남는다. 파, 다른 곳을 고르는 `ㅅ`, 쌍 은 무엇과도 남는다. -/
+def Left8 (o x : Op) : Prop :=
+  (∃ n ∈ [0,2,3,4,5,6,7,8,9], x = .push n ∧ (o = .add ∨ o = .sub ∨ o = .mul ∧ n ∈ [3,5,7,9])) ∨ x = .swap ∨ (x = .readNum ∧ (o = .add ∨ o = .sub)) ∨
+    (x = .printNum ∧ o ≠ .cmp) ∨ (∃ j, j ≠ 21 ∧ x = .sel j) ∨ (x = .mov 0 ∧ o = .add) ∨ x = .mov 21
 /-- `밯` 과 `상` 이 있고 산술이 하나이고, 다른 명령이 하나 더 있다. -/
-def CaseE (src : List Char) : Prop := ∃ o ∈ arith, ∃ x, ((∃ n ∈ [0,2,3,4,5,6,7,8,9], x = .push n) ∨ x = .swap ∨ x = .readNum ∨ x = .printNum ∨ (∃ j, j ≠ 21 ∧ x = .sel j) ∨ x = .mov 0 ∨ x = .mov 21) ∧
-  Exactly src (x :: L7 o)
+def CaseE (src : List Char) : Prop := ∃ o ∈ arith, ∃ x, Left8 o x ∧ Exactly src (x :: L7 o)
 
 theorem Exactly.perm {L L' : List Op} (h : Exactly src L) (e : ∀ x, x ∈ L ↔ x ∈ L') : Exactly src L' :=
   ⟨fun x hx => h.1 x ((e x).2 hx), fun x hx => (h.2 x hx).imp id (e x).1⟩
@@ -397,17 +401,6 @@ theorem case_b (h : Solves wrap64 src) (h8 : hangulCount src ≤ 8) (hr : Uses s
     · refine ⟨fun m hm => ?_, fun _ _ => rfl⟩
       rcases mv _ (.inl ⟨m, rfl⟩) (hm ▸ e) with e | e <;> cases e
 
-/-- 값을 버리는 `ㅆ` 을 `마` 로 바꾸어도 `ㅃ` 의 칸은 그대로이다. -/
-theorem twice_tr {j} (h : Twice (src.map (Trash.tr j)) .dup) : Twice src .dup := by
-  have key : ∀ {p}, HasOp (rows (src.map (Trash.tr j))) .dup p → HasOp (rows src) .dup p := by
-    rintro p ⟨ch, a, b⟩
-    rw [Trash.rows_map fun c => Trash.tr_nl j c, Trash.cell_map] at a
-    obtain ⟨c, h1, rfl⟩ := Option.map_eq_some_iff.1 a
-    rw [Trash.tr_op] at b; split at b
-    · cases b
-    · exact ⟨c, h1, b⟩
-  obtain ⟨p, p', e, a, b⟩ := h; exact ⟨p, p', e, key a, key b⟩
-
 theorem case_cde (h : Solves wrap64 src) (h8 : hangulCount src ≤ 8) (hr : Uses src .readChr) (hq : Uses src (.sel 21)) : CaseC src ∨ CaseD src ∨ CaseE src := by
   have hc : hangulCount src ≤ 2^20 := Nat.le_trans h8 (by decide)
   obtain ⟨o, ho, uo⟩ := need_arith h
@@ -428,17 +421,17 @@ theorem case_cde (h : Solves wrap64 src) (h8 : hangulCount src ≤ 8) (hr : Uses
       · exact okL A hA _ e
       · exact hx _ e
   -- 산술이 o 하나뿐이고 나머지가 단순할 때
-  have one : ∀ src : List Char, Solves wrap64 src → hangulCount src ≤ 8 → (∀ x, Uses src x → x = .nop ∨ x ∈ L7 o ∨ x = .pop) →
+  have one : ∀ src : List Char, Solves wrap64 src → hangulCount src ≤ 8 → (∀ x, Uses src x → x = .nop ∨ x ∈ L7 o ∨ x = .pop ∨ x = .mov 0) →
       o = .add ∨ o = .sub ∧ Twice src .dup := by
     intro src h hc hP
-    have ok := fun A hA => okA src A (· = .pop) hP hA fun x e => .inr (.inr (.inr (.inl e)))
+    have ok := fun A hA => okA src A (fun x => x = .pop ∨ x = .mov 0) hP hA fun x e => by rcases e with e | e <;> unfold Okay <;> simp [e]
     have ho' := ho
     simp only [arith, List.mem_cons, List.not_mem_nil, or_false] at ho'
     rcases ho' with e | e | e | e | e | e <;> subst e
     · exact .inl rfl
-    · exact absurd h (no_mul nice_wrap64.small nice_wrap64.four src (ok _ (by simp)))
+    · exact absurd h (no_mul nice_wrap64.small nice_wrap64.four src fun k => .inl (ok _ (by simp) k))
     · exact .inr ⟨rfl, sub_twice h hc (ok _ (by simp))⟩
-    all_goals exact absurd h (no_shrink nice_wrap64.small src (ok _ (by simp)))
+    all_goals exact absurd h (no_shrink nice_wrap64.small src fun k => .inl (ok _ (by simp) k))
   by_cases hx : ∃ x, x ≠ .nop ∧ x ∉ L7 o ∧ Uses src x
   · obtain ⟨x, h1, h2, h3⟩ := hx
     have ex := (hL.cons h2 h1 h3).exact h8
@@ -452,12 +445,13 @@ theorem case_cde (h : Solves wrap64 src) (h8 : hangulCount src ≤ 8) (hr : Uses
       · exact ⟨x, h5, o, ho, hxo.symm, ex.perm fun y => by simp only [L7, List.mem_cons]; constructor <;> rintro (h | h | h) <;> first | exact .inl h | exact .inr (.inl h) | exact .inr (.inr h)⟩
       · exfalso
         have sh : ∀ y ∈ arith, y ∉ [Op.add, .sub, .mul] → y ∈ [Op.div, .mod, .cmp] := by decide
-        exact no_shrink nice_wrap64.small src (okA src _ (· = x) (fun y uy => (ex.2 y uy).imp id fun e => (List.mem_cons.1 e).symm) (sh o ho h4)
-          fun y e => by subst e; unfold Okay; simp only [sh _ ha h5, ha, true_and, or_true]) h
+        exact no_shrink nice_wrap64.small src (fun k => .inl ((okA src _ (· = x) (fun y uy => (ex.2 y uy).imp id fun e => (List.mem_cons.1 e).symm) (sh o ho h4)
+          (fun y e => by subst e; unfold Okay; simp only [sh _ ha h5, ha, true_and, true_or, or_true]) k).mono fun h => by
+            simp only [List.mem_cons, List.not_mem_nil, or_false] at h; rcases h with h | h | h <;> simp [h])) h
     · by_cases hp : x = .pop
       · subst hp
         left
-        rcases one src h h8 fun y uy => (ex.2 y uy).imp id fun e => (List.mem_cons.1 e).symm with rfl | ⟨rfl, tw⟩
+        rcases one src h h8 fun y uy => (ex.2 y uy).imp id fun e => (List.mem_cons.1 e).symm.imp id .inl with rfl | ⟨rfl, tw⟩
         · exact .inl (.inr (.inl ex))
         · exact (not_twice (L := .pop :: L7 .sub) (by decide) (fun y hy => ⟨fun e => by subst e; revert hy; decide, ex.1 y hy⟩) h8 (by decide) tw).elim
       · by_cases hj : ∃ j, j ≠ 0 ∧ j ≠ 21 ∧ x = .mov j
@@ -469,21 +463,59 @@ theorem case_cde (h : Solves wrap64 src) (h8 : hangulCount src ≤ 8) (hr : Uses
               simp [L7, this, h21] at e
           have := one _ (Trash.solves_tr h h0 us) (by rw [Trash.count_tr]; exact h8) fun y uy => by
             rcases Trash.uses_tr uy with e | ⟨e, u⟩
-            · exact .inr (.inr e)
+            · exact .inr (.inr (.inl e))
             · exact (ex.2 y u).imp id fun e' => .inl ((List.mem_cons.1 e').resolve_left e)
           left
           rcases this with rfl | ⟨rfl, tw⟩
           · exact .inl (.inr (.inr ⟨j, h0, h21, ex⟩))
           · exact (not_twice (L := .mov j :: L7 .sub) (by simp [L7]) (fun y hy => ⟨fun e => by subst e; simp [L7] at hy, ex.1 y hy⟩) h8 (by simp [L7]) (twice_tr tw)).elim
         · refine .inr (.inr ⟨o, ho, x, ?_, ex⟩)
+          -- 산술이 다·타 가 아니면 상수, 방, 망 은 도움이 되지 않는다
+          have okx : ∀ A, o ∈ A → x ∈ A → (∃ n, x = .push n) ∨ x = .readNum ∨ x = .printNum → ∀ k, Okx A (fetch (rows src) k) := fun A h1 h2 h3 k => by
+            rcases fetch_uses src k with e | e
+            · exact .inl (.inl e)
+            · rcases ex.2 _ e with e | e
+              · exact .inl (.inl e)
+              · rcases List.mem_cons.1 e with e | e
+                · rcases h3 with ⟨n, h3⟩ | h3 | h3
+                  · exact .inr (.inl ⟨n, e.trans h3, by rw [e]; exact h2⟩)
+                  · exact .inr (.inr (.inl ⟨e.trans h3, by rw [e]; exact h2⟩))
+                  · exact .inr (.inr (.inr ⟨e.trans h3, by rw [e]; exact h2⟩))
+                · exact .inl (okL A h1 _ e)
           cases x with
-          | push n => exact .inl ⟨n, push_range h3, rfl⟩
+          | push n =>
+            have hn := push_range h3
+            refine .inl ⟨n, hn, rfl, ?_⟩
+            simp only [arith, List.mem_cons, List.not_mem_nil, or_false] at ho hn
+            rcases ho with e | e | e | e | e | e <;> subst e
+            · exact .inl rfl
+            · refine .inr (.inr ⟨rfl, ?_⟩)
+              rcases hn with e | e | e | e | e | e | e | e | e <;> subst e <;> first
+                | (simp; done)
+                | exact absurd h (no_mul nice_wrap64.small nice_wrap64.four src (okx _ (by simp) (by simp) (.inl ⟨_, rfl⟩)))
+            · exact .inr (.inl rfl)
+            all_goals exact absurd h (no_shrink nice_wrap64.small src (okx _ (by simp) (by rcases hn with e | e | e | e | e | e | e | e | e <;> subst e <;> simp) (.inl ⟨_, rfl⟩)))
+          | readNum =>
+            refine .inr (.inr (.inl ⟨rfl, ?_⟩))
+            simp only [arith, List.mem_cons, List.not_mem_nil, or_false] at ho
+            rcases ho with e | e | e | e | e | e <;> subst e
+            · exact .inl rfl
+            · exact absurd h (no_mul nice_wrap64.small nice_wrap64.four src (okx _ (by simp) (by simp) (.inr (.inl rfl))))
+            · exact .inr rfl
+            all_goals exact absurd h (no_shrink nice_wrap64.small src (okx _ (by simp) (by simp) (.inr (.inl rfl))))
+          | printNum =>
+            refine .inr (.inr (.inr (.inl ⟨rfl, fun e => ?_⟩)))
+            subst e; exact absurd h (no_cmp_num src (okx _ (by simp) (by simp) (.inr (.inr rfl))))
+          | swap => exact .inr (.inl rfl)
           | sel j => exact .inr (.inr (.inr (.inr (.inl ⟨j, fun e => h2 (by simp [L7, e]), rfl⟩))))
           | mov j =>
             by_cases h0 : j = 0
-            · simp [h0]
+            · subst h0
+              rcases one src h h8 fun y uy => (ex.2 y uy).imp id fun e => (List.mem_cons.1 e).symm.imp id .inr with rfl | ⟨rfl, tw⟩
+              · exact .inr (.inr (.inr (.inr (.inr (.inl ⟨rfl, rfl⟩)))))
+              · exact (not_twice (L := .mov 0 :: L7 .sub) (by decide) (fun y hy => ⟨fun e => by subst e; revert hy; decide, ex.1 y hy⟩) h8 (by decide) tw).elim
             · by_cases h21 : j = 21
-              · simp [h21]
+              · subst h21; exact .inr (.inr (.inr (.inr (.inr (.inr rfl)))))
               · exact absurd ⟨j, h0, h21, rfl⟩ hj
           | _ => first | (simp; done) | exact absurd rfl hp | exact absurd rfl h1 | exact absurd (by decide) ha | exact absurd (by simp [L7]) h2
   · have ex : Exactly src (L7 o) := ⟨fun y hy => (hL.2 y hy).2, fun y uy => by
@@ -491,7 +523,8 @@ theorem case_cde (h : Solves wrap64 src) (h8 : hangulCount src ≤ 8) (hr : Uses
     left
     rcases one src h h8 fun y uy => (ex.2 y uy).imp id .inl with rfl | ⟨rfl, tw⟩
     · exact .inl (.inl ex)
-    · refine .inr ⟨ex, tw, sub_slide h h8 (okA src _ (fun _ => False) (fun y uy => (ex.2 y uy).imp id .inl) (by simp) fun _ e => e.elim) fun y hy => ex.1 y ?_⟩
+    · refine .inr ⟨ex, tw, sub_slide h h8 (fun k => (okA src _ (fun _ => False) (fun y uy => (ex.2 y uy).imp id .inl) (by simp) (fun _ e => e.elim) k).no fun e => by
+      have := ex.2 _ ((fetch_uses src k).resolve_left (by rw [e]; decide)); rw [e] at this; simp [L7] at this) fun y hy => ex.1 y ?_⟩
       revert hy; simp only [L7, List.mem_cons, List.not_mem_nil, or_false]
       rintro (e | e | e | e | e | e) <;> simp [e]
 

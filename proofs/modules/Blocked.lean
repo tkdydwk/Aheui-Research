@@ -48,7 +48,7 @@ theorem blocked (K : Trio w A x1 y1 x2 x3 y3) (hok : ∀ k, Okay A (fetch g k)) 
       obtain ⟨_, U1, c1, d1⟩ := vstep h1 e1
       obtain ⟨_, U2, c2, d2⟩ := vstep h2 e2
       rw [d1, d2, veval_det _ _ _ _ _ _ _ _ c1 c2]
-    rcases hok k with e | e | e | e | e | e | e | e | ⟨eA, e⟩
+    rcases hok k with e | e | e | e | e | e | e | e | ⟨eA, e⟩ | e
     · exact go (by rw [e]; rfl) (by rw [e]; rfl) (by rw [e]; rfl)
     · left
       cases n2 with
@@ -106,6 +106,9 @@ theorem blocked (K : Trio w A x1 y1 x2 x3 y3) (hok : ∀ k, Okay A (fetch g k)) 
           rw [hv] at s2 s3
           exact go (f := true) (m' := m) (B' := B ++ [v]) (i' := i) (by rw [vexec_bin hf]; simp [vbin, List.replicate_succ, hv, ins])
             (by rw [vexec_bin hf]; simp [vbin, List.replicate_succ, s2, ins]) (by rw [vexec_bin hf]; simp [vbin, List.replicate_succ, s3, ins])
+    · cases m with
+      | zero => exact .inl (same2 (by rw [e]; rfl) (by rw [e]; rfl))
+      | succ m => exact go (m' := m) (by rw [e]; rfl) (by rw [e]; rfl) (by rw [e]; rfl)
 
 /-- 갓 읽은 두 숫자 `56`, `66`, `67` 은 `타`·`나`·`라`·`자` 모두에서 조건을 지킨다. 넷을 섞어 써도 된다.
 저장할 때 0 과 1 이 그대로이기만 하면 된다(64비트, 무한 정밀도). -/

@@ -29,7 +29,7 @@ theorem Echo.rank_firm {g} (h1 : One g) {ch d s} (hc : ∀ k, fetch g k = .br �
 variable {src : List Char}
 
 /-- **산술이 `타` 뿐이고, `ㅊ` 이 한 칸이며 늘 한 칸 걸음으로 들어가면 풀이가 없다.** 모음과 글자 수(2^20 자까지)에 조건이 없다. -/
-theorem no_one (h : Solves wrap64 src) (hc : hangulCount src ≤ 2^20) (hok : ∀ k, Okay [.sub] (fetch (rows src) k)) (h1 : One (rows src)) (hw : Slow (rows src)) : False := by
+theorem no_one (h : Solves wrap64 src) (hc : hangulCount src ≤ 2^20) (hok : ∀ k, Okay' [.sub] (fetch (rows src) k)) (h1 : One (rows src)) (hw : Slow (rows src)) : False := by
   by_cases hF : ∃ k ch d s, fetch (rows src) k = .br ∧ cellAt (rows src) k.r k.c = some ch ∧ Firm ch d s
   · obtain ⟨k, ch, d, s, a, b, c⟩ := hF
     exact no_rank1 h hc hok (rank_firm h1 (fun k' hk' => by obtain ⟨er, ec⟩ := h1 k' k hk' a; rw [er, ec]; exact b) c)
@@ -50,11 +50,11 @@ theorem Short.slow {g} (h : Short g) : Slow g := fun k hr hb => by
     | none => exact ih
     | some ch => have := h _ _ _ k.d e; rw [← ih] at this; exact this.trans ih
 /-- 산술이 `타` 뿐이고 `ㅊ` 이 한 칸이고 ㅑㅕㅛㅠ 가 없으면 풀이가 없다. -/
-theorem no_one_short (h : Solves wrap64 src) (hc : hangulCount src ≤ 2^20) (hok : ∀ k, Okay [.sub] (fetch (rows src) k)) (h1 : One (rows src)) (hs : Short (rows src)) : False :=
+theorem no_one_short (h : Solves wrap64 src) (hc : hangulCount src ≤ 2^20) (hok : ∀ k, Okay' [.sub] (fetch (rows src) k)) (h1 : One (rows src)) (hs : Short (rows src)) : False :=
   no_one h hc hok h1 hs.slow
 
 /-- 산술이 `타` 뿐이고, `ㅊ` 이 방향 모음을 가진 한 글자이면 풀이가 없다. 걸음에도 조건이 없다. -/
-theorem no_ta (h : Solves wrap64 src) (hc : hangulCount src ≤ 2^20) (hok : ∀ k, Okay [.sub] (fetch (rows src) k)) (hd : OneDir (rows src)) : False := by
+theorem no_ta (h : Solves wrap64 src) (hc : hangulCount src ≤ 2^20) (hok : ∀ k, Okay' [.sub] (fetch (rows src) k)) (hd : OneDir (rows src)) : False := by
   obtain ⟨r, c, hd⟩ := hd
   have key : ∀ k, fetch (rows src) k = .br → ∃ ch, cellAt (rows src) k.r k.c = some ch ∧ k.r = r ∧ k.c = c ∧ isHangul ch = true ∧ dirV ((ch.toNat - 0xAC00) / 28 % 21) = true := fun k hk => by
     obtain ⟨ch, a, b⟩ := hg_of hk (by decide)

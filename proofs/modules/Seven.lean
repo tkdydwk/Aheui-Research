@@ -62,9 +62,9 @@ theorem seven_shape (W : Nice w) (h : Solves w src) (h7 : hangulCount src ≤ 7)
   simp only [arith, List.mem_cons, List.not_mem_nil, or_false] at ho
   rcases ho with e | e | e | e | e | e <;> subst e
   · simp
-  · exact absurd h (no_mul W.small W.four src (ok _ (by simp)))
+  · exact absurd h (no_mul W.small W.four src fun k => .inl (ok _ (by simp) k))
   · simp
-  all_goals exact absurd h (no_shrink W.small src (ok _ (by simp)))
+  all_goals exact absurd h (no_shrink W.small src fun k => .inl (ok _ (by simp) k))
 
 end Aheui
 #print axioms Aheui.need_two_makers

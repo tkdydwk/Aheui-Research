@@ -37,6 +37,16 @@ def vexec (w : Int → Int) (o : Op) (s : Nat) (l : List Int) (i : List Char) : 
     | [] => .ok false [] s l i
     | a :: l => .ok true [] s (a :: a :: l) i
   | .sel _ => .ok true [] 21 (if s = 21 then l else []) i
+  | .push n => .ok true [] s (ins s (n : Int) l) i
+  | .printNum => match l with
+    | [] => .ok false [] s l i
+    | a :: l => .ok true (showInt a) s l i
+  | .readNum => match parseNum i with
+    | none => .stuck
+    | some (v, r) => .ok true [] s (ins s v l) r
+  | .mov _ => match l with
+    | [] => .ok false [] s l i
+    | _ :: l' => .ok true [] s (if s = 0 then l else l') i
   | o => match binFun w o with
     | none => .stuck
     | some f => vbin f s l i
@@ -49,10 +59,24 @@ def veval (w : Int → Int) (g : List (List Char)) : Nat → Ctl → Nat → Lis
     | .stuck => none
     | .ok fwd out s' l' i' => (veval w g n (next g k fwd) s' l' i').map (out ++ ·)
 
-/-- 쓸 수 있는 명령: ㅇ ㅎ 맣 마 ㅊ 밯 ㅃ 상, 그리고 `A` 에 있는 산술·비교 -/
+/-- 쓸 수 있는 명령: ㅇ ㅎ 맣 마 ㅊ 밯 ㅃ 상, 그리고 `A` 에 있는 산술·비교, 그리고 싸(기본 스택으로 옮기기). 기본 스택을 다시 고르는 명령이 없으므로, 싸 는 큐에서 `마` 와 같고 기본 스택에서는 아무 일도 하지 않는다. -/
 def Okay (A : List Op) (o : Op) : Prop :=
   o = .nop ∨ o = .halt ∨ o = .printChr ∨ o = .pop ∨ o = .br ∨ o = .readChr ∨ o = .dup ∨ o = .sel 21 ∨
+    (o ∈ A ∧ o ∈ arith) ∨ o = .mov 0
+
+/-- 싸 를 뺀 것 -/
+def Okay' (A : List Op) (o : Op) : Prop :=
+  o = .nop ∨ o = .halt ∨ o = .printChr ∨ o = .pop ∨ o = .br ∨ o = .readChr ∨ o = .dup ∨ o = .sel 21 ∨
     (o ∈ A ∧ o ∈ arith)
+theorem Okay'.up {A o} (h : Okay' A o) : Okay A o := by
+  unfold Okay' at h; unfold Okay
+  rcases h with h | h | h | h | h | h | h | h | h
+  all_goals first | (simp only [h, true_or, or_true]; done) | exact .inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inl h))))))))
+
+theorem Okay.no {A o} (h : Okay A o) (hn : o ≠ .mov 0) : Okay' A o := by
+  unfold Okay at h; unfold Okay'
+  rcases h with h | h | h | h | h | h | h | h | h | h
+  all_goals first | (simp only [h, true_or, or_true]; done) | exact .inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr h))))))) | exact absurd h hn
 
 structure View (m : Mem) (s : Nat) (l : List Int) (i : List Char) : Prop where
   sel : m.sel = s
@@ -103,7 +127,7 @@ theorem exec_view {w A o m s l i} (ho : Okay A o) (h : View m s l i) :
   have hs : m.sto m.sel = l := by rw [h.sel]; exact h.sto
   have h27 : m.sel ≠ 27 := by rw [h.sel]; rcases h.q with ⟨e, _⟩ | e <;> omega
   have go : ∀ l', View (m.set m.sel l') s l' i := fun l' => by rw [h.sel]; exact view_set h l'
-  rcases ho with e | e | e | e | e | e | e | e | ⟨_, e⟩
+  rcases ho with e | e | e | e | e | e | e | e | ⟨_, e⟩ | e
   · subst e; exact ⟨rfl, rfl, h⟩
   · subst e; trivial
   · subst e; simp only [exec, vexec, hs]; cases l <;> first | exact ⟨rfl, rfl, h⟩ | exact ⟨rfl, rfl, go _⟩
@@ -132,21 +156,64 @@ theorem exec_view {w A o m s l i} (ho : Okay A o) (h : View m s l i) :
       cases f b a with
       | none => trivial
       | some v => refine ⟨rfl, rfl, ?_⟩; rw [h.sel]; exact view_set h _
+  · subst e; simp only [exec, vexec, hs]
+    cases l with
+    | nil => exact ⟨rfl, rfl, h⟩
+    | cons a l =>
+      refine ⟨rfl, rfl, ?_⟩
+      rcases h.q with ⟨e0, e1⟩ | e0
+      · subst e0
+        refine ⟨h.sel, ?_, h.inp, .inl ⟨rfl, ?_⟩⟩
+        · simp [Mem.set, Mem.push, h.sel, ins]
+        · simp [Mem.set, Mem.push, h.sel, e1]
+      · subst e0
+        refine ⟨h.sel, ?_, h.inp, .inr rfl⟩
+        simp [Mem.set, Mem.push, h.sel]
 
-theorem eval_view {w g A} (hok : ∀ k, Okay A (fetch g k)) :
+/-- 상수를 넣는 명령과 방, 망 까지 쓸 수 있을 때. 어떤 것을 쓰는지도 `A` 에 적는다. -/
+def Okx (A : List Op) (o : Op) : Prop := Okay A o ∨ (∃ n, o = .push n ∧ o ∈ A) ∨ (o = .readNum ∧ o ∈ A) ∨ o = .printNum ∧ o ∈ A
+theorem Okay.mono {A B o} (h : Okay A o) (hs : o ∈ A → o ∈ B) : Okay B o := by
+  unfold Okay at h ⊢
+  rcases h with h | h | h | h | h | h | h | h | ⟨h1, h2⟩ | h
+  all_goals first | (simp only [h, true_or, or_true]; done) | exact .inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inl ⟨hs h1, h2⟩))))))))
+theorem exec_viewx {w A o m s l i} (ho : Okx A o) (h : View m s l i) : Sim (exec w o m) (vexec w o s l i) := by
+  rcases ho with ho | ⟨n, e, _⟩ | ⟨e, _⟩ | ⟨e, _⟩
+  · exact exec_view ho h
+  · subst e; refine ⟨rfl, rfl, ?_⟩
+    have := view_push h (n : Int)
+    rw [← h.sel] at this ⊢; exact this
+  · subst e; simp only [exec, vexec, h.inp]
+    cases parseNum i with
+    | none => trivial
+    | some p =>
+      refine ⟨rfl, rfl, ?_⟩
+      have h' : View { m with inp := p.2 } s l p.2 := ⟨h.sel, h.sto, rfl, h.q⟩
+      have hp := view_push h' p.1
+      rw [← h.sel] at hp ⊢; exact hp
+  · subst e
+    have hs : m.sto m.sel = l := by rw [h.sel]; exact h.sto
+    simp only [exec, vexec, hs]
+    cases l with
+    | nil => exact ⟨rfl, rfl, h⟩
+    | cons a l => exact ⟨rfl, rfl, by rw [h.sel]; exact view_set h l⟩
+
+theorem eval_viewx {w g A} (hok : ∀ k, Okx A (fetch g k)) :
     ∀ n k m s l i, View m s l i → eval w g n k m = veval w g n k s l i := by
   intro n
   induction n with
   | zero => intros; rfl
   | succ n ih =>
     intro k m s l i h
-    have hs := exec_view (w := w) (hok k) h
+    have hs := exec_viewx (w := w) (hok k) h
     simp only [eval, veval]
     cases e1 : exec w (fetch g k) m <;> cases e2 : vexec w (fetch g k) s l i <;> rw [e1, e2] at hs
     all_goals first | exact hs.elim | rfl | skip
     obtain ⟨a, b, c⟩ := hs
     subst a; subst b
     simp only; rw [ih _ _ _ _ _ c]
+
+theorem eval_view {w g A} (hok : ∀ k, Okay A (fetch g k)) :
+    ∀ n k m s l i, View m s l i → eval w g n k m = veval w g n k s l i := eval_viewx fun k => .inl (hok k)
 
 /-- 끝까지 가는 실행에서 한 걸음을 떼어 낸다 -/
 theorem veval_ok {w g n k s l i T f o s' l' i'} (e : vexec w (fetch g k) s l i = .ok f o s' l' i') (h : veval w g (n+1) k s l i = some T) :

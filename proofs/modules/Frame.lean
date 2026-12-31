@@ -104,7 +104,7 @@ theorem empty_run {a : Op} (ha : a = .add ∨ a = .sub) (hok : ∀ k, Okay [a] (
         obtain ⟨n1, l1, h1⟩ := st n i T h
         obtain ⟨n2, l2, h2⟩ := c n1 i T h1
         exact ⟨n2, by omega, h2⟩
-    rcases hok k with e | e | e | e | e | e | e | e | ⟨eA, _⟩
+    rcases hok k with e | e | e | e | e | e | e | e | ⟨eA, _⟩ | e
     · exact go true fun i => by rw [e]; rfl
     · left; simp only [veval, e, vexec] at h; cases h; rfl
     · exact go false fun i => by rw [e]; rfl
@@ -119,5 +119,6 @@ theorem empty_run {a : Op} (ha : a = .add ∨ a = .sub) (hok : ∀ k, Okay [a] (
     · exact go false fun i => by rw [e]; rfl
     · exact go true fun i => by rw [e]; rfl
     · simp at eA; rcases ha with rfl | rfl <;> exact go false fun i => by rw [eA]; rfl
+    · exact go false fun i => by rw [e]; rfl
 
 end Aheui

@@ -1,5 +1,5 @@
 import View
-/-! # 한 번 보면 죽는 값: `따` 만, 또는 `나`·`라`·`자` 만 쓰는 코드
+/-! # 한 번 보면 죽는 값: 산술이 `따` 뿐이거나 `나`·`라`·`자` 뿐인 코드
 
 입력 `2⏎2⏎6⏎` 과 `2⏎2⏎0⏎` 두 개만 쓴다. 정답은 `2⏎6⏎` 과 `0⏎2⏎` 이다. 마지막 수의 글자(54 와 48)를 *표적* 이라 하자.
 * 표적이 드러나기 전에는 두 입력이 똑같이 움직이므로 아무것도 출력할 수 없다.
@@ -23,6 +23,9 @@ structure Look (w : Int → Int) (A : List Op) (E D Z : Int → Prop) : Prop whe
   z50 : ¬ Z 50
   ed : ∀ v, E v → D v
   zd : ∀ v, Z v → D v
+  pn : ∀ n : Nat, .push n ∈ A → E n ∧ Z n
+  rn : .readNum ∈ A → E 2 ∧ D 6
+  pr : .printNum ∈ A → (∀ v, D v → '6' ∉ showInt v) ∧ ∀ v, Z v → (showInt v).head? ≠ some '2'
   op : ∀ o ∈ A, ∀ f, binFun w o = some f → ∀ b a v, f b a = some v →
     (E b → E a → E v) ∧ (D b → D a → D v) ∧ (Z b → Z a → Z v) ∧ (Tg b → Tg a → E v ∧ Z v) ∧ (E b → Tg a → D v) ∧
     (Tg b → Z a → Z v ∨ Tg v) ∧ (Tg b → E a → D v ∨ Tg v ∧ (∀ x, D x → E x) ∧ f (alt b) a = some (alt v))
@@ -34,14 +37,36 @@ def Fails (out : List Char) : Prop := out.head? = some '2' → '6' ∉ out
 
 theorem fails_step {n k s l i out f o s' l' i'} (h : veval w g (n+1) k s l i = some out)
     (e : vexec w (fetch g k) s l i = .ok f o s' l' i')
-    (ho : (∃ c, o = [c] ∧ c ≠ '2') ∨ o = [] ∧ ∀ y, veval w g n (next g k f) s' l' i' = some y → Fails y) : Fails out := by
+    (ho : (∃ c r, o = c :: r ∧ c ≠ '2') ∨ o = [] ∧ ∀ y, veval w g n (next g k f) s' l' i' = some y → Fails y) : Fails out := by
   obtain ⟨y, h1, rfl⟩ := veval_ok e h
-  rcases ho with ⟨c, e, hc⟩ | ⟨e, h2⟩ <;> subst e
+  rcases ho with ⟨c, r, e, hc⟩ | ⟨e, h2⟩ <;> subst e
   · intro h3; simp at h3; exact absurd h3 hc
   · exact h2 y h1
 
+theorem aux_cons : ∀ f n, ∃ c r, showNatAux f n = c :: r
+  | 0, n => ⟨_, _, rfl⟩
+  | f+1, n => by
+    unfold showNatAux; split
+    · exact ⟨_, _, rfl⟩
+    · obtain ⟨c, r, e⟩ := aux_cons f (n / 10); rw [e]; exact ⟨c, _, rfl⟩
+/-- 수를 찍으면 적어도 한 글자이다. -/
+theorem show_cons (v : Int) : ∃ c r, showInt v = c :: r := by
+  cases v with
+  | ofNat n => exact aux_cons _ _
+  | negSucc n => exact ⟨_, _, rfl⟩
+theorem tg_show {t : Int} (h : Tg t) : ∃ c r, showInt t = c :: r ∧ c ≠ '2' := by
+  rcases h with rfl | rfl
+  · exact ⟨'5', ['4'], by decide, by decide⟩
+  · exact ⟨'-', ['5', '4'], by decide, by decide⟩
+
+/-- 줄바꿈만 남았으면 방 은 읽을 것이 없어 멈춘다. -/
+theorem num_nl {i : List Char} (hi : ∀ c ∈ i, c = '\n') : parseNum i = none := by
+  cases i with
+  | nil => rfl
+  | cons c r => have := hi c (by simp); subst this; rfl
+
 /-- 54 가 없으면 `6` 을 출력할 수 없다. -/
-theorem dead (K : Look w A E D Z) (hok : ∀ k, Okay A (fetch g k)) :
+theorem dead (K : Look w A E D Z) (hok : ∀ k, Okx A (fetch g k)) :
     ∀ n k s l i out, (∀ v ∈ l, D v) → (∀ c ∈ i, c = '\n') → veval w g n k s l i = some out → '6' ∉ out := by
   intro n; induction n with
   | zero => intro k s l i out _ _ h; simp [veval] at h
@@ -52,7 +77,7 @@ theorem dead (K : Look w A E D Z) (hok : ∀ k, Okay A (fetch g k)) :
       obtain ⟨y, e1, rfl⟩ := veval_ok e h
       simp [ho, ih _ _ _ _ _ h1 h2 e1]
     have n0 : ('6' : Char) ∉ ([] : List Char) := by simp
-    rcases hok k with e | e | e | e | e | e | e | e | ⟨eA, e⟩
+    rcases hok k with (e | e | e | e | e | e | e | e | ⟨eA, e⟩ | e) | ⟨c, e, eA⟩ | ⟨e, eA⟩ | ⟨e, eA⟩
     · exact go (by rw [e]; rfl) n0 hl hi
     · simp only [veval, e, vexec] at h; cases h; simp
     · cases l with
@@ -84,11 +109,19 @@ theorem dead (K : Look w A E D Z) (hok : ∀ k, Okay A (fetch g k)) :
         | some v =>
           exact go (by rw [vexec_bin hf]; simp only [vbin, hv]; rfl) n0
             (ins_all ((K.op _ eA f hf b a v hv).2.1 (hl b (by simp)) (hl a (by simp))) (fun x hx => hl x (by simp [hx]))) hi
+    · cases l with
+      | nil => exact go (by rw [e]; rfl) n0 hl hi
+      | cons a t => exact go (by rw [e]; rfl) n0 (by intro v hv; split at hv; exact hl v hv; exact hl v (by simp [hv])) hi
+    · exact go (by rw [e]; rfl) n0 (ins_all (K.ed _ (K.pn c (e ▸ eA)).1) hl) hi
+    · simp only [veval, e, vexec, num_nl hi] at h; cases h
+    · cases l with
+      | nil => exact go (by rw [e]; rfl) n0 hl hi
+      | cons a t => exact go (by rw [e]; rfl) ((K.pr (e ▸ eA)).1 a (hl a (by simp))) (fun v hv => hl v (by simp [hv])) hi
 
 theorem tg_two {t : Int} (h : Tg t) : chr t ≠ '2' := chr_two (by rcases h with h | h <;> omega)
 
 /-- 큐의 맨 앞에 드러난 표적 (`ㅃ` 으로 여러 벌일 수 있다) -/
-theorem front (K : Look w A E D Z) (hok : ∀ k, Okay A (fetch g k)) {t : Int} (ht : Tg t) :
+theorem front (K : Look w A E D Z) (hok : ∀ k, Okx A (fetch g k)) {t : Int} (ht : Tg t) :
     ∀ n k m B i out, (∀ v ∈ B, D v) → (∀ b, B.head? = some b → E b) → (B = [] → i = [] → ∀ x, D x → E x) → (∀ c ∈ i, c = '\n') →
       veval w g n k 21 (List.replicate m t ++ B) i = some out → Fails out := by
   intro n; induction n with
@@ -106,10 +139,10 @@ theorem front (K : Look w A E D Z) (hok : ∀ k, Okay A (fetch g k)) {t : Int} (
       rcases B with _ | ⟨b', B⟩
       · simp at h5; exact h5 ▸ h1 rfl
       · exact hb b (by simpa using h5)
-    rcases hok k with e | e | e | e | e | e | e | e | ⟨eA, e⟩
+    rcases hok k with (e | e | e | e | e | e | e | e | ⟨eA, e⟩ | e) | ⟨c, e, eA⟩ | ⟨e, eA⟩ | ⟨e, eA⟩
     · exact fails_step h (by rw [e]; rfl) (.inr ⟨rfl, fun y => ih _ _ _ _ _ hB hb hn hi⟩)
     · simp only [veval, e, vexec] at h; cases h; simp [Fails]
-    · exact fails_step h (by rw [e, hl]; rfl) (.inl ⟨_, rfl, tg_two ht⟩)
+    · exact fails_step h (by rw [e, hl]; rfl) (.inl ⟨_, _, rfl, tg_two ht⟩)
     · exact fails_step h (by rw [e, hl]; rfl) (.inr ⟨rfl, fun y => ih _ m _ _ _ hB hb hn hi⟩)
     · exact fails_step h (by rw [e, hl]; rfl) (.inr ⟨rfl, fun y => ih _ m _ _ _ hB hb hn hi⟩)
     · cases i with
@@ -146,9 +179,16 @@ theorem front (K : Look w A E D Z) (hok : ∀ k, Okay A (fetch g k)) {t : Int} (
           | some v =>
             refine fails_step h (by rw [vexec_bin hf]; simp only [vbin, List.replicate, List.cons_append, List.nil_append, hv]; rfl) (.inr ⟨rfl, fun y hy _ => ?_⟩)
             exact dead K hok _ _ _ _ _ _ (ins_all ((K.op _ eA f hf b t v hv).2.2.2.2.1 (hb b rfl) ht) (fun x hx => hB x (by simp [hx]))) hi hy
+    · exact fails_step h (by rw [e, hl]; rfl) (.inr ⟨rfl, fun y => ih _ m _ _ _ hB hb hn hi⟩)
+    · refine fails_step h (by rw [e]; rfl) (.inr ⟨rfl, fun y hy => ?_⟩)
+      simp only [ins, if_true, List.append_assoc] at hy
+      exact back c i (fun _ => (K.pn c (e ▸ eA)).1) (K.ed _ (K.pn c (e ▸ eA)).1) hi _ _ hy
+    · simp only [veval, e, vexec, num_nl hi] at h; cases h
+    · obtain ⟨c, r, h1, h2⟩ := tg_show ht
+      exact fails_step h (by rw [e, hl]; rfl) (.inl ⟨c, r, h1, h2⟩)
 
 /-- 스택: 표적 `ts` 위에 `Z` 의 값들이 쌓인다. -/
-theorem stack (K : Look w A E D Z) (hok : ∀ k, Okay A (fetch g k)) {r : List Int} (hr : ∀ v ∈ r, E v) :
+theorem stack (K : Look w A E D Z) (hok : ∀ k, Okx A (fetch g k)) {r : List Int} (hr : ∀ v ∈ r, E v) :
     ∀ n k u ts i out, (∀ v ∈ u, Z v) → (∀ v ∈ ts, Tg v) → (∀ c ∈ i, c = '\n') →
       veval w g n k 0 (u ++ (ts ++ r)) i = some out → Fails out := by
   intro n; induction n with
@@ -163,12 +203,12 @@ theorem stack (K : Look w A E D Z) (hok : ∀ k, Okay A (fetch g k)) {r : List I
       · exact K.ed _ (hr v (by simpa using x))
     have ht1 : Tg t := ht t (by simp)
     have ht2 : ∀ v ∈ ts, Tg v := fun v hv => ht v (by simp [hv])
-    rcases hok k with e | e | e | e | e | e | e | e | ⟨eA, e⟩
+    rcases hok k with (e | e | e | e | e | e | e | e | ⟨eA, e⟩ | e) | ⟨c, e, eA⟩ | ⟨e, eA⟩ | ⟨e, eA⟩
     · exact fails_step h (by rw [e]; rfl) (.inr ⟨rfl, fun y => ih _ _ _ _ _ hu ht hi⟩)
     · simp only [veval, e, vexec] at h; cases h; simp [Fails]
     · rcases u with _ | ⟨a, u⟩
-      · exact fails_step h (by rw [e]; rfl) (.inl ⟨_, rfl, tg_two ht1⟩)
-      · exact fails_step h (by rw [e]; rfl) (.inl ⟨_, rfl, chr_two fun e => K.z50 (e ▸ hu a (by simp))⟩)
+      · exact fails_step h (by rw [e]; rfl) (.inl ⟨_, _, rfl, tg_two ht1⟩)
+      · exact fails_step h (by rw [e]; rfl) (.inl ⟨_, _, rfl, chr_two fun e => K.z50 (e ▸ hu a (by simp))⟩)
     · rcases u with _ | ⟨a, u⟩
       · exact fails_step h (by rw [e]; rfl) (.inr ⟨rfl, fun y => ih _ [] ts _ _ hu ht2 hi⟩)
       · exact fails_step h (by rw [e]; rfl) (.inr ⟨rfl, fun y => ih _ u (t::ts) _ _ (fun v hv => hu v (by simp [hv])) ht hi⟩)
@@ -207,6 +247,17 @@ theorem stack (K : Look w A E D Z) (hok : ∀ k, Okay A (fetch g k)) {r : List I
         · exact ih k [] (v::ts) i y (by simp) (by simpa using ⟨x, ht2⟩) hi hy
       · refine two a b (u ++ (t :: ts ++ r)) rfl fun v hv k y => ih k (v::u) (t::ts) i y ?_ ht hi
         simpa using ⟨(K.op _ eA f hf b a v hv).2.2.1 (hu b (by simp)) (hu a (by simp)), fun x hx => hu x (by simp [hx])⟩
+    · rcases u with _ | ⟨a, u⟩
+      · exact fails_step h (by rw [e]; rfl) (.inr ⟨rfl, fun y => ih _ [] (t::ts) _ _ hu ht hi⟩)
+      · exact fails_step h (by rw [e]; rfl) (.inr ⟨rfl, fun y => ih _ (a::u) (t::ts) _ _ hu ht hi⟩)
+    · exact fails_step h (by rw [e]; rfl) (.inr ⟨rfl, fun y => ih _ ((c : Int) :: u) (t::ts) _ _ (by simpa using ⟨(K.pn c (e ▸ eA)).2, hu⟩) ht hi⟩)
+    · simp only [veval, e, vexec, num_nl hi] at h; cases h
+    · rcases u with _ | ⟨a, u⟩
+      · obtain ⟨c, r', h1, h2⟩ := tg_show ht1
+        exact fails_step h (by rw [e]; rfl) (.inl ⟨c, r', h1, h2⟩)
+      · obtain ⟨c, r', h1⟩ := show_cons a
+        have := (K.pr (e ▸ eA)).2 a (hu a (by simp))
+        exact fails_step h (by rw [e]; rfl) (.inl ⟨c, r', h1, fun h2 => this (by rw [h1, h2]; rfl)⟩)
 
 /-! ### 두 입력을 나란히 돌리기 -/
 
@@ -218,17 +269,17 @@ theorem Fails.clash {a : List Char} (h : Fails a) (b : List Char) : Clash a b :=
 theorem clash_step {n n' k s s' l l' i i' out out' f o t t' x x' j j'}
     (h : veval w g (n+1) k s l i = some out) (h' : veval w g (n'+1) k s' l' i' = some out')
     (e : vexec w (fetch g k) s l i = .ok f o t x j) (e' : vexec w (fetch g k) s' l' i' = .ok f o t' x' j')
-    (ho : o = [] ∨ ∃ c, o = [c])
+    (ho : o = [] ∨ ∃ c r, o = c :: r)
     (ih : ∀ a b, veval w g n (next g k f) t x j = some a → veval w g n' (next g k f) t' x' j' = some b → Clash a b) :
     Clash out out' := by
   obtain ⟨a, h1, rfl⟩ := veval_ok e h
   obtain ⟨b, h2, rfl⟩ := veval_ok e' h'
-  rcases ho with e | ⟨c, e⟩ <;> subst e
+  rcases ho with e | ⟨c, r, e⟩ <;> subst e
   · exact ih a b h1 h2
   · intro h3 _ h4; simp at h3 h4; rw [h3] at h4; exact absurd h4 (by decide)
 
 /-- 큐: 표적이 맨 앞에 오기 전. 표적 앞의 `L`, 뒤의 `B` 는 두 실행에서 같다. -/
-theorem hidden (K : Look w A E D Z) (hok : ∀ k, Okay A (fetch g k)) :
+theorem hidden (K : Look w A E D Z) (hok : ∀ k, Okx A (fetch g k)) :
     ∀ n n' k L t B i out out', Tg t → (∀ v ∈ L, E v) → (∀ v ∈ B, D v) → (∀ b, B.head? = some b → E b) →
       (B = [] → i = [] → ∀ x, D x → E x) → (∀ c ∈ i, c = '\n') →
       veval w g n k 21 (L ++ t :: B) i = some out → veval w g n' k 21 (L ++ alt t :: B) i = some out' → Clash out out' := by
@@ -251,10 +302,10 @@ theorem hidden (K : Look w A E D Z) (hok : ∀ k, Okay A (fetch g k)) :
       rcases B with _ | ⟨b', B⟩
       · simp at h5; exact h5 ▸ h1 rfl
       · exact hb b (by simpa using h5)
-    rcases hok k with e | e | e | e | e | e | e | e | ⟨eA, e⟩
+    rcases hok k with (e | e | e | e | e | e | e | e | ⟨eA, e⟩ | e) | ⟨c, e, eA⟩ | ⟨e, eA⟩ | ⟨e, eA⟩
     · exact clash_step h h' (by rw [e]; rfl) (by rw [e]; rfl) (.inl rfl) (fun _ _ => ih _ _ _ _ _ _ _ _ ht hL hB hb hn hi)
     · simp only [veval, e, vexec] at h; cases h; simp [Clash]
-    · exact clash_step h h' (by rw [e]; rfl) (by rw [e]; rfl) (.inr ⟨_, rfl⟩) (fun _ _ => ih _ _ _ _ _ _ _ _ ht hL2 hB hb hn hi)
+    · exact clash_step h h' (by rw [e]; rfl) (by rw [e]; rfl) (.inr ⟨_, _, rfl⟩) (fun _ _ => ih _ _ _ _ _ _ _ _ ht hL2 hB hb hn hi)
     · exact clash_step h h' (by rw [e]; rfl) (by rw [e]; rfl) (.inl rfl) (fun _ _ => ih _ _ _ _ _ _ _ _ ht hL2 hB hb hn hi)
     · exact clash_step h h' (by rw [e]; rfl) (by rw [e]; rfl) (.inl rfl) (fun _ _ => ih _ _ _ _ _ _ _ _ ht hL2 hB hb hn hi)
     · cases i with
@@ -290,10 +341,19 @@ theorem hidden (K : Look w A E D Z) (hok : ∀ k, Okay A (fetch g k)) :
             (by rw [vexec_bin hf]; simp only [List.cons_append, vbin, hv]; rfl) (.inl rfl) (fun y y' hy hy' => ?_)
           simp only [ins, if_true, List.append_assoc, List.cons_append] at hy hy'
           exact back v i L (fun x hx => hL x (by simp [hx])) (fun _ => hE) (K.ed _ hE) hi _ _ _ hy hy'
+    · exact clash_step h h' (by rw [e]; rfl) (by rw [e]; rfl) (.inl rfl) (fun _ _ => ih _ _ _ _ _ _ _ _ ht hL2 hB hb hn hi)
+    · refine clash_step h h' (by rw [e]; rfl) (by rw [e]; rfl) (.inl rfl) (fun y y' hy hy' => ?_)
+      simp only [ins, if_true, List.append_assoc] at hy hy'
+      exact back c i (a::L) hL (fun _ => (K.pn c (e ▸ eA)).1) (K.ed _ (K.pn c (e ▸ eA)).1) hi _ _ _ hy hy'
+    · simp only [veval, e, vexec, num_nl hi] at h; cases h
+    · exact clash_step h h' (by rw [e]; rfl) (by rw [e]; rfl) (.inr (show_cons a)) (fun _ _ => ih _ _ _ _ _ _ _ _ ht hL2 hB hb hn hi)
+
+/-- 표적 앞에서 아직 읽지 않은 것 -/
+def Pre2 (r : List Char) : Prop := r = ['2', '\n', '2', '\n'] ∨ r = ['\n', '2', '\n'] ∨ r = ['2', '\n'] ∨ r = ['\n'] ∨ r = []
 
 /-- 표적을 읽기 전 -/
-theorem before (K : Look w A E D Z) (hok : ∀ k, Okay A (fetch g k)) :
-    ∀ n n' k s l r out out', (s = 0 ∨ s = 21) → (∀ v ∈ l, E v) → (∀ c ∈ r, E (c.toNat : Int)) →
+theorem before (K : Look w A E D Z) (hok : ∀ k, Okx A (fetch g k)) :
+    ∀ n n' k s l r out out', (s = 0 ∨ s = 21) → (∀ v ∈ l, E v) → Pre2 r →
       veval w g n k s l (r ++ ['6', '\n']) = some out → veval w g n' k s l (r ++ ['0', '\n']) = some out' → Clash out out' := by
   intro n; induction n with
   | zero => intro n' k s l r out out' _ _ _ h; simp [veval] at h
@@ -302,12 +362,12 @@ theorem before (K : Look w A E D Z) (hok : ∀ k, Okay A (fetch g k)) :
     cases n' with
     | zero => simp [veval] at h'
     | succ n' =>
-    rcases hok k with e | e | e | e | e | e | e | e | ⟨eA, e⟩
+    rcases hok k with (e | e | e | e | e | e | e | e | ⟨eA, e⟩ | e) | ⟨c, e, eA⟩ | ⟨e, eA⟩ | ⟨e, eA⟩
     · exact clash_step h h' (by rw [e]; rfl) (by rw [e]; rfl) (.inl rfl) (fun _ _ => ih _ _ _ _ _ _ _ hs hl hr)
     · simp only [veval, e, vexec] at h; cases h; simp [Clash]
     · cases l with
       | nil => exact clash_step h h' (by rw [e]; rfl) (by rw [e]; rfl) (.inl rfl) (fun _ _ => ih _ _ _ _ _ _ _ hs hl hr)
-      | cons a t => exact clash_step h h' (by rw [e]; rfl) (by rw [e]; rfl) (.inr ⟨_, rfl⟩) (fun _ _ => ih _ _ _ _ _ _ _ hs (fun v hv => hl v (by simp [hv])) hr)
+      | cons a t => exact clash_step h h' (by rw [e]; rfl) (by rw [e]; rfl) (.inr ⟨_, _, rfl⟩) (fun _ _ => ih _ _ _ _ _ _ _ hs (fun v hv => hl v (by simp [hv])) hr)
     · cases l with
       | nil => exact clash_step h h' (by rw [e]; rfl) (by rw [e]; rfl) (.inl rfl) (fun _ _ => ih _ _ _ _ _ _ _ hs hl hr)
       | cons a t => exact clash_step h h' (by rw [e]; rfl) (by rw [e]; rfl) (.inl rfl) (fun _ _ => ih _ _ _ _ _ _ _ hs (fun v hv => hl v (by simp [hv])) hr)
@@ -316,8 +376,14 @@ theorem before (K : Look w A E D Z) (hok : ∀ k, Okay A (fetch g k)) :
       | cons a t => exact clash_step h h' (by rw [e]; rfl) (by rw [e]; rfl) (.inl rfl) (fun _ _ => ih _ _ _ _ _ _ _ hs (fun v hv => hl v (by simp [hv])) hr)
     · cases r with
       | cons c r =>
+        obtain ⟨h1, h2⟩ : E (c.toNat : Int) ∧ Pre2 r := by
+          rcases hr with e2 | e2 | e2 | e2 | e2 <;> cases e2
+          · exact ⟨K.e50, .inr (.inl rfl)⟩
+          · exact ⟨K.e10, .inr (.inr (.inl rfl))⟩
+          · exact ⟨K.e50, .inr (.inr (.inr (.inl rfl)))⟩
+          · exact ⟨K.e10, .inr (.inr (.inr (.inr rfl)))⟩
         exact clash_step h h' (by rw [e]; rfl) (by rw [e]; rfl) (.inl rfl)
-          (fun _ _ => ih _ _ _ _ _ _ _ hs (ins_all (hr c (by simp)) hl) (fun x hx => hr x (by simp [hx])))
+          (fun _ _ => ih _ _ _ _ _ _ _ hs (ins_all h1 hl) h2)
       | nil =>
         rcases hs with hs | hs <;> subst hs
         · refine Fails.clash (fails_step h (by rw [e]; rfl) (.inr ⟨rfl, fun y => ?_⟩)) _
@@ -338,28 +404,32 @@ theorem before (K : Look w A E D Z) (hok : ∀ k, Okay A (fetch g k)) :
         | some v =>
           exact clash_step h h' (by rw [vexec_bin hf]; simp only [vbin, hv]; rfl) (by rw [vexec_bin hf]; simp only [vbin, hv]) (.inl rfl)
             (fun _ _ => ih _ _ _ _ _ _ _ hs (ins_all ((K.op _ eA f hf b a v hv).1 (hl b (by simp)) (hl a (by simp))) (fun x hx => hl x (by simp [hx]))) hr)
+    · cases l with
+      | nil => exact clash_step h h' (by rw [e]; rfl) (by rw [e]; rfl) (.inl rfl) (fun _ _ => ih _ _ _ _ _ _ _ hs hl hr)
+      | cons a t => exact clash_step h h' (by rw [e]; rfl) (by rw [e]; rfl) (.inl rfl) (fun _ _ => ih _ _ _ _ _ _ _ hs (by intro v hv; split at hv; exact hl v hv; exact hl v (by simp [hv])) hr)
+    · exact clash_step h h' (by rw [e]; rfl) (by rw [e]; rfl) (.inl rfl) (fun _ _ => ih _ _ _ _ _ _ _ hs (ins_all (K.pn c (e ▸ eA)).1 hl) hr)
+    · obtain ⟨p2, p6⟩ := K.rn (e ▸ eA)
+      rcases hr with e2 | e2 | e2 | e2 | e2 <;> subst e2
+      · exact clash_step h h' (by rw [e]; rfl) (by rw [e]; rfl) (.inl rfl) (fun _ _ => ih _ _ _ _ ['2', '\n'] _ _ hs (ins_all p2 hl) (.inr (.inr (.inl rfl))))
+      · simp only [veval, e, vexec] at h; cases h
+      · exact clash_step h h' (by rw [e]; rfl) (by rw [e]; rfl) (.inl rfl) (fun _ _ => ih _ _ _ _ [] _ _ hs (ins_all p2 hl) (.inr (.inr (.inr (.inr rfl)))))
+      · simp only [veval, e, vexec] at h; cases h
+      · -- 표적을 수로 읽으면 54 는 다시 나오지 않는다
+        refine Fails.clash (fails_step h (f := true) (o := []) (s' := s) (l' := ins s 6 l) (i' := []) (by rw [e]; rfl) (.inr ⟨rfl, fun y hy _ => ?_⟩)) _
+        exact dead K hok _ _ _ _ _ _ (ins_all p6 (fun v hv => K.ed _ (hl v hv))) (by simp) hy
+    · cases l with
+      | nil => exact clash_step h h' (by rw [e]; rfl) (by rw [e]; rfl) (.inl rfl) (fun _ _ => ih _ _ _ _ _ _ _ hs hl hr)
+      | cons a t => exact clash_step h h' (by rw [e]; rfl) (by rw [e]; rfl) (.inr (show_cons a)) (fun _ _ => ih _ _ _ _ _ _ _ hs (fun v hv => hl v (by simp [hv])) hr)
 
-theorem no_look (K : Look w A E D Z) (src : List Char) (hok : ∀ k, Okay A (fetch (rows src) k)) : ¬ Solves w src := by
+theorem no_look (K : Look w A E D Z) (src : List Char) (hok : ∀ k, Okx A (fetch (rows src) k)) : ¬ Solves w src := by
   intro h
   obtain ⟨n, out, he, ha⟩ := h [2, 6] (by unfold Valid; decide)
   obtain ⟨n', out', he', ha'⟩ := h [2, 0] (by unfold Valid; decide)
-  rw [eval_view hok n start (mem0 [2, 6]) 0 [] ("2\n2\n".toList ++ ['6', '\n']) ⟨rfl, rfl, rfl, .inl ⟨rfl, rfl⟩⟩] at he
-  rw [eval_view hok n' start (mem0 [2, 0]) 0 [] ("2\n2\n".toList ++ ['0', '\n']) ⟨rfl, rfl, rfl, .inl ⟨rfl, rfl⟩⟩] at he'
-  refine before K hok n n' start 0 [] "2\n2\n".toList out out' (.inl rfl) (by simp) ?_ he he'
+  rw [eval_viewx hok n start (mem0 [2, 6]) 0 [] ("2\n2\n".toList ++ ['6', '\n']) ⟨rfl, rfl, rfl, .inl ⟨rfl, rfl⟩⟩] at he
+  rw [eval_viewx hok n' start (mem0 [2, 0]) 0 [] ("2\n2\n".toList ++ ['0', '\n']) ⟨rfl, rfl, rfl, .inl ⟨rfl, rfl⟩⟩] at he'
+  exact before K hok n n' start 0 [] "2\n2\n".toList out out' (.inl rfl) (by simp) (.inl rfl) he he'
     (head_of_accept (a := '2') (b := '\n') (t := "6\n".toList) (by decide) ha) (six_of_accept (by decide) ha)
     (head_of_accept (a := '0') (b := '\n') (t := "2\n".toList) (by decide) ha')
-  intro c hc
-  have : c = '2' ∨ c = '\n' := by
-    rcases List.mem_cons.1 hc with e | hc
-    · exact .inl e
-    rcases List.mem_cons.1 hc with e | hc
-    · exact .inr e
-    rcases List.mem_cons.1 hc with e | hc
-    · exact .inl e
-    · exact .inr (by simpa using hc)
-  rcases this with e | e <;> subst e
-  · exact K.e50
-  · exact K.e10
 
 /-! ### 연산마다 확인하기 -/
 
@@ -382,8 +452,8 @@ theorem div_bound {b a : Int} (hb : -54 ≤ b ∧ b ≤ 54) (ha : -54 ≤ a ∧ 
 
 /-- `나`·`라`·`자`: 결과의 크기가 피연산자보다 크지 않다. 셋을 섞어 써도 된다. -/
 theorem look_shrink (hw : ∀ v, -1000 ≤ v → v ≤ 1000 → w v = v) :
-    Look w [.div, .mod, .cmp] (fun v => -53 ≤ v ∧ v ≤ 53) (fun v => -53 ≤ v ∧ v ≤ 53) (fun v => -27 ≤ v ∧ v ≤ 27) := by
-  refine ⟨by decide, by decide, by decide, by decide, by decide, by decide, fun _ h => h, fun v h => by omega, ?_⟩
+    Look w [.div, .mod, .cmp, .push 0, .push 1, .push 2, .push 3, .push 4, .push 5, .push 6, .push 7, .push 8, .push 9, .readNum] (fun v => -53 ≤ v ∧ v ≤ 53) (fun v => -53 ≤ v ∧ v ≤ 53) (fun v => -27 ≤ v ∧ v ≤ 27) := by
+  refine ⟨by decide, by decide, by decide, by decide, by decide, by decide, fun _ h => h, fun v h => by omega, fun n hn => by simp at hn; omega, fun _ => by decide, fun h => by simp at h, ?_⟩
   intro o ho f hf b a v hv
   -- 피연산자의 크기는 언제나 54 이하이다
   by_cases hr : (-54 ≤ b ∧ b ≤ 54) ∧ (-54 ≤ a ∧ a ≤ 54)
@@ -400,7 +470,7 @@ theorem look_shrink (hw : ∀ v, -1000 ≤ v → v ≤ 1000 → w v = v) :
     fun h1 h2 => ⟨fun x _ => h1 (.inl x), fun x _ => h1 (.inl x), fun _ y => h2 (.inl y), fun x y => by have := h2 (.inr ⟨x, y⟩); omega,
       fun x _ => h1 (.inl x), fun _ y => .inl (h2 (.inl y)), fun _ y => .inl (h1 (.inr y))⟩
   simp only [List.mem_cons, List.not_mem_nil, or_false] at ho
-  rcases ho with e | e | e <;> subst e <;> cases hf <;> simp only at hv
+  rcases ho with e | e | e | e | e | e | e | e | e | e | e | e | e | e <;> subst e <;> cases hf <;> simp only at hv
   · by_cases h0 : a = 0
     · simp [h0] at hv
     obtain ⟨d1, d2, d3, d4⟩ := div_bound hb ha h0
@@ -429,11 +499,14 @@ theorem four_mul {b a : Int} (hb : 2 ∣ b) (ha : 2 ∣ a) : (4 : Int) ∣ b * a
 
 /-- `따`: 표적 앞뒤가 짝수여서 곱하면 4의 배수가 된다. -/
 theorem look_mul (hw : ∀ v, -1000 ≤ v → v ≤ 1000 → w v = v) (h4 : ∀ v, (4 : Int) ∣ v → 4 ∣ w v) :
-    Look w [.mul] (fun v => 4 ∣ v ∨ v = 10 ∨ v = 50) (fun v => 4 ∣ v ∨ v = 1 ∨ v = -1 ∨ v = 10 ∨ v = -10 ∨ v = 50 ∨ v = -50)
-      (fun v => 4 ∣ v ∨ v = 1 ∨ v = -1 ∨ v = 10 ∨ v = -10) := by
-  refine ⟨by decide, by decide, by decide, by decide, by decide, by decide, fun v h => by omega, fun v h => by omega, ?_⟩
+    Look w [.mul, .push 0, .push 2, .push 4, .push 6, .push 8, .readNum] (fun v => 4 ∣ v ∨ v = 2 ∨ v = 6 ∨ v = 10 ∨ v = 50)
+      (fun v => 4 ∣ v ∨ v = 1 ∨ v = -1 ∨ v = 2 ∨ v = -2 ∨ v = 6 ∨ v = -6 ∨ v = 10 ∨ v = -10 ∨ v = 50 ∨ v = -50)
+      (fun v => 4 ∣ v ∨ v = 1 ∨ v = -1 ∨ v = 2 ∨ v = -2 ∨ v = 6 ∨ v = -6 ∨ v = 10 ∨ v = -10) := by
+  refine ⟨by decide, by decide, by decide, by decide, by decide, by decide, fun v h => by omega, fun v h => by omega, fun n hn => by simp at hn; omega, fun _ => by decide, fun h => by simp at h, ?_⟩
   intro o ho f hf b a v hv
-  simp at ho; subst ho; cases hf; cases hv
+  simp only [List.mem_cons, List.not_mem_nil, or_false] at ho
+  rcases ho with e | e | e | e | e | e | e <;> subst e <;> cases hf
+  cases hv
   have ev : 2 ∣ b → 2 ∣ a → (4 : Int) ∣ w (b * a) := fun h1 h2 => h4 _ (four_mul h1 h2)
   have l4 : (4 : Int) ∣ b → (4 : Int) ∣ w (b * a) := fun h => h4 _ (Int.dvd_trans h (Int.dvd_mul_right b a))
   have r4 : (4 : Int) ∣ a → (4 : Int) ∣ w (b * a) := fun h => h4 _ (Int.dvd_trans h (Int.dvd_mul_left b a))
@@ -465,17 +538,32 @@ theorem look_mul (hw : ∀ v, -1000 ≤ v → v ≤ 1000 → w v = v) (h4 : ∀ 
     · have := one b (by omega) (by omega) ha rfl; omega
     · exact .inl (.inl (ev (by omega) (by omega)))
 
+/-- `자` 와 망: 비교의 결과는 0 과 1 뿐이라 `6` 을 찍을 수 없다. -/
+theorem look_cmp : Look w [.cmp, .printNum] (fun v => v = -1 ∨ v = 0 ∨ v = 1 ∨ v = 10 ∨ v = 50) (fun v => v = -1 ∨ v = 0 ∨ v = 1 ∨ v = 10 ∨ v = 50) (fun v => v = -1 ∨ v = 0 ∨ v = 1 ∨ v = 10) := by
+  refine ⟨by decide, by decide, by decide, by decide, by decide, by decide, fun _ h => h, fun v h => by omega, fun n hn => by simp at hn, fun h => by simp at h, fun _ => ⟨?_, ?_⟩, ?_⟩
+  · rintro v (rfl | rfl | rfl | rfl | rfl) <;> decide
+  · rintro v (rfl | rfl | rfl | rfl) <;> decide
+  · intro o ho f hf b a v hv
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at ho
+    rcases ho with e | e <;> subst e <;> cases hf
+    have : v = 0 ∨ v = 1 := by simp only [Option.some.injEq] at hv; subst hv; split <;> simp
+    refine ⟨fun _ _ => ?_, fun _ _ => ?_, fun _ _ => ?_, fun _ _ => ⟨?_, ?_⟩, fun _ _ => ?_, fun _ _ => .inl ?_, fun _ _ => .inl ?_⟩ <;> omega
+
 /-! ### 정리 -/
 
-/-- 산술이 `따` 하나뿐이고 나머지가 ㅇ ㅎ 맣 마 ㅊ 밯 ㅃ 상 뿐이면, 글자가 몇 개든 풀이가 아니다. -/
+/-- **산술이 `따` 하나뿐이면 글자가 몇 개든 풀이가 아니다.** 나머지는 ㅇ ㅎ 맣 마 ㅊ 밯 ㅃ 상 싸 , 짝수인 상수(0 2 4 6 8), 방 이다. -/
 theorem no_mul (hw : ∀ v, -1000 ≤ v → v ≤ 1000 → w v = v) (h4 : ∀ v, (4 : Int) ∣ v → 4 ∣ w v)
-    (src : List Char) (hok : ∀ k, Okay [.mul] (fetch (rows src) k)) : ¬ Solves w src :=
+    (src : List Char) (hok : ∀ k, Okx [.mul, .push 0, .push 2, .push 4, .push 6, .push 8, .readNum] (fetch (rows src) k)) : ¬ Solves w src :=
   no_look (look_mul hw h4) src hok
 
-/-- 산술이 `나`·`라`·`자` 뿐이면(섞어 써도) 글자가 몇 개든 풀이가 아니다. -/
+/-- **산술이 `나`·`라`·`자` 뿐이면(섞어 써도) 글자가 몇 개든 풀이가 아니다.** 나머지는 ㅇ ㅎ 맣 마 ㅊ 밯 ㅃ 상 싸, 상수, 방 이다. -/
 theorem no_shrink (hw : ∀ v, -1000 ≤ v → v ≤ 1000 → w v = v)
-    (src : List Char) (hok : ∀ k, Okay [.div, .mod, .cmp] (fetch (rows src) k)) : ¬ Solves w src :=
+    (src : List Char) (hok : ∀ k, Okx [.div, .mod, .cmp, .push 0, .push 1, .push 2, .push 3, .push 4, .push 5, .push 6, .push 7, .push 8, .push 9, .readNum] (fetch (rows src) k)) : ¬ Solves w src :=
   no_look (look_shrink hw) src hok
+
+/-- 산술이 `자` 뿐이면 망 을 써도 풀이가 아니다. 나머지는 ㅇ ㅎ 맣 마 ㅊ 밯 ㅃ 상 싸 이다. -/
+theorem no_cmp_num (src : List Char) (hok : ∀ k, Okx [.cmp, .printNum] (fetch (rows src) k)) : ¬ Solves w src :=
+  no_look look_cmp src hok
 
 end Aheui
 #print axioms Aheui.no_mul

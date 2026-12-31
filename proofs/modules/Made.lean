@@ -95,7 +95,7 @@ theorem hold_few (K : Few g Y σ τ) {I b k l i} (hb : b ≤ 1) (hr : Reach g k)
   have := K.rs y
   exact ⟨0, l, [], l.length, c, rfl, List.nil_suffix, .all l, rfl, .inl rfl, y, by omega, by simp only [List.length_nil]; omega⟩
 
-theorem hold_step {A} (hok : ∀ k, Okay A (fetch g k)) (K : Few g Y σ τ) {I b k l i f o s' l' i'} (hz : ∀ c ∈ I, chv c ≠ 0) (hr : Reach g k) (h : Hold Y σ τ I b k l i)
+theorem hold_step {A} (hok : ∀ k, Okay' A (fetch g k)) (K : Few g Y σ τ) {I b k l i f o s' l' i'} (hz : ∀ c ∈ I, chv c ≠ 0) (hr : Reach g k) (h : Hold Y σ τ I b k l i)
     (hi : i' ≠ []) (e : vexec wrap64 (fetch g k) 21 l i = .ok f o s' l' i') (hb : b + o.length ≤ 1) : Hold Y σ τ I (b + o.length) (next g k f) l' i' := by
   have hr' : Reach g (next g k f) := .go hr (pass_of e)
   obtain ⟨j, M, r, s, c, hI, hrc, hM, hl, hj, y, h1, h2⟩ := h
@@ -218,18 +218,18 @@ theorem hold_step {A} (hok : ∀ k, Okay A (fetch g k)) (K : Few g Y σ τ) {I b
       · simp
       · exact absurd rfl (hs a b l)
 
-theorem hold_goes {A} (hok : ∀ k, Okay A (fetch g k)) (K : Few g Y σ τ) {k I b} (hz : ∀ c ∈ I, chv c ≠ 0) (hr : Reach g k) {p y} (h : Goes g (k, 21, [], I) p y) :
+theorem hold_goes {A} (hok : ∀ k, Okay' A (fetch g k)) (K : Few g Y σ τ) {k I b} (hz : ∀ c ∈ I, chv c ≠ 0) (hr : Reach g k) {p y} (h : Goes g (k, 21, [], I) p y) :
     y.2.2.2 ≠ [] → b + p.length ≤ 1 → y.2.1 = 21 ∧ Hold Y σ τ I (b + p.length) y.1 y.2.2.1 y.2.2.2 := by
   induction h with
   | rf => intro _ hb; exact ⟨rfl, hold_few K hb hr (by simp) (List.suffix_refl _)⟩
   | @st p y f o s l i h1 e ih =>
     intro hi hb
     rw [List.length_append] at hb ⊢
-    have hi' : y.2.2.2 ≠ [] := fun h0 => by have := suf_ex (hok _) e; rw [h0] at this; exact hi (List.suffix_nil.1 this)
+    have hi' : y.2.2.2 ≠ [] := fun h0 => by have := suf_ex (hok _).up e; rw [h0] at this; exact hi (List.suffix_nil.1 this)
     obtain ⟨i1, i2⟩ := ih hi' (by omega)
     rw [i1] at e
     rw [← Nat.add_assoc]
-    exact ⟨st_21 (hok _) e, hold_step hok K hz (h1.reach hr) i2 hi e (by omega)⟩
+    exact ⟨st_21 (hok _).up e, hold_step hok K hz (h1.reach hr) i2 hi e (by omega)⟩
 
 /-! ### 입력 -/
 
@@ -344,8 +344,8 @@ theorem numM : nM < 6^424 := by decide +kernel
 
 set_option exponentiation.threshold 2000 in
 /-- **만든 값이 쌓이지 않으면 풀이가 없다.** 산술은 무엇이든 섞어 써도 되고, `ㅊ` 의 수와 배치에 조건이 없다. -/
-theorem no_made {A} (h : Solves wrap64 src) (hc : hangulCount src ≤ 2^20) (hok : ∀ k, Okay A (fetch (rows src) k)) (K : Few (rows src) Y σ τ) : False := by
-  obtain ⟨a, c0, o, k, r0, _, hcr, hk, hrk, hcut⟩ := near_sel h hc hok
+theorem no_made {A} (h : Solves wrap64 src) (hc : hangulCount src ≤ 2^20) (hok : ∀ k, Okay' A (fetch (rows src) k)) (K : Few (rows src) Y σ τ) : False := by
+  obtain ⟨a, c0, o, k, r0, _, hcr, hk, hrk, hcut⟩ := near_sel h hc fun k => (hok k).up
   have cv : Card (VM src) nM := ((card_lk src).mono (Nat.mul_le_mul_right _ hc)).prod (card_bool.prod (card_bool.prod ((Card.nat 64).prod ((Card.nat 4096).prod
     ((((Card.nat 4096).prod card_vb).lst 4).prod (Card.nat (6^254)))))))
   have cd : Card (fun b : Nat => b < 6^424) nM := cv.rel (R := RM src a) (fun b hb => ?_) (fun b b' c hb hb' r r' => ?_)
@@ -354,8 +354,8 @@ theorem no_made {A} (h : Solves wrap64 src) (hc : hangulCount src ≤ 2^20) (hok
     -- 두 입력의 실행
     have run : ∀ f, (hd9 ++ text (ba (glue a b))) ++ f = c0 ++ ((r0 ++ text (bl 424 20 b)) ++ (yy ++ f)) := fun f => by
       rw [inp_split g1, g3, ← List.append_assoc hd9, ← hcr]; simp
-    obtain ⟨n1, T1, e1, a1⟩ := solve_veval h hok _ (valid_ba (glue a b) 1000 (.inl rfl))
-    obtain ⟨n2, T2, e2, a2⟩ := solve_veval h hok _ (valid_ba (glue a b) (-1000) (.inr rfl))
+    obtain ⟨n1, T1, e1, a1⟩ := solve_veval h (fun k => (hok k).up) _ (valid_ba (glue a b) 1000 (.inl rfl))
+    obtain ⟨n2, T2, e2, a2⟩ := solve_veval h (fun k => (hok k).up) _ (valid_ba (glue a b) (-1000) (.inr rfl))
     have hzI : ∀ x ∈ (r0 ++ text (bl 424 20 b)) ++ (yy ++ fin1), chv x ≠ 0 := fun x hx =>
       inp_nz (xs := ba (glue a b) ++ [1000]) (by rw [inp1, run]; exact List.mem_append_right _ hx)
     rw [inp1, run] at e1; rw [inp2, run] at e2
@@ -382,7 +382,7 @@ theorem no_made {A} (h : Solves wrap64 src) (hc : hangulCount src ≤ 2^20) (hok
       · have := congrArg List.length d2; have := nlv_len v2; simp at *; omega
       · simp at d1 d2; exact absurd (d1.2.1.symm.trans d2.2.1) (by decide)
     obtain ⟨k0, l0, p0, hw⟩ : ∃ k0 l0 p0, ∀ w', Goes (rows src) (k, 21, [], (r0 ++ text (bl 424 20 b)) ++ w') p0 (k0, 21, l0, w') := by
-      rcases walk_on hok (yy ++ fin1) m1 k [] (r0 ++ text (bl 424 20 b)) S1 b1 with w | w
+      rcases walk_on (fun k => (hok k).up) (yy ++ fin1) m1 k [] (r0 ++ text (bl 424 20 b)) S1 b1 with w | w
       · exact w
       · obtain ⟨m, hm⟩ := w (yy ++ fin2)
         exact absurd (veval_det _ _ _ _ _ _ _ _ hm b2) diff
@@ -395,7 +395,7 @@ theorem no_made {A} (h : Solves wrap64 src) (hc : hangulCount src ≤ 2^20) (hok
     obtain ⟨_, j, M, r, s, c, hI, hrc, hM, hl, _, y, h1, h2⟩ := hold_goes hok K (b := o.length) hzI hrk G (by simp [fin1]) hlen
     have hcc : c = r0 ++ text (bl 424 20 b) := (List.append_cancel_right hI).symm
     have rg := K.rs y
-    obtain ⟨⟨_, vb, k2⟩, _⟩ := G.good hok ⟨rfl, (fun _ h => nomatch h), hk⟩
+    obtain ⟨⟨_, vb, k2⟩, _⟩ := G.good (fun k => (hok k).up) ⟨rfl, (fun _ h => nomatch h), hk⟩
     have L0 : r0.length ≤ 204 := by
       have := congrArg List.length hcr; simp only [List.length_append, len_20, show hd9.length = 4 by decide] at this; omega
     have L1 : c.length ≤ 4006 := by rw [hcc, List.length_append, len_424 hb]; omega

@@ -587,7 +587,7 @@ theorem walk3 (T : Thr g p a b) : ∀ N, Hy g N := by
 variable {src : List Char}
 
 /-- **산술이 `타` 뿐이고 `ㅃ` 을 지나 나가는 길이 셋 이하이면 풀이가 없다.** 글자가 지나갈 수 있는 자리에서만 센다. `ㅊ` 의 수와 모음, 배치에 조건이 없고, 한글은 2^20 자까지 된다. -/
-theorem no_three (h : Solves wrap64 src) (hc : hangulCount src ≤ 2^20) (hok : ∀ k, Okay [.sub] (fetch (rows src) k)) (T : Thr (rows src) p a b) : False :=
+theorem no_three (h : SolM src) (hc : hangulCount src ≤ 2^20) (hok : ∀ k, Okay' [.sub] (fetch (rows src) k)) (T : Thr (rows src) p a b) : False :=
   no_room h hc hok (room_of_walk (G := 1) fun n k t _ w => walk3 T (n+1) n (Nat.lt_succ_self _) k t w) (by decide)
 
 end Aheui.Wall

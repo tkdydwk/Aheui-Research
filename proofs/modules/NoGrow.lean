@@ -37,7 +37,7 @@ theorem flat_step {A B ψ} (hok : ∀ k, Okay A (fetch g k)) (K : Flat g B ψ) {
   have hx := fun h h' => hx (.go h h' ht)
   have hn : fetch g k ≠ .halt := (pass_of e).1
   have li : ∀ v (l : List Int), (ins s v l).length = l.length + 1 := fun v l => by unfold ins; split <;> simp
-  rcases hok k with h | h | h | h | h | h | h | h | ⟨_, h⟩
+  rcases hok k with h | h | h | h | h | h | h | h | ⟨_, h⟩ | h
   · rw [h] at e go; cases e
     have := go (by decide) (by decide) (by decide); have hx := hx (by rw [h]; decide) (fun h => nomatch h); simp [up, dn, arith] at this; omega
   · exact absurd h hn
@@ -71,6 +71,10 @@ theorem flat_step {A B ψ} (hok : ∀ k, Okay A (fetch g k)) (K : Flat g B ψ) {
       · simp; omega
       · simp; omega
       · exact absurd rfl (hs a b l)
+  · rw [h] at e go; cases l <;> cases e
+    · simp; omega
+    · have := go (by decide) (by decide) (by decide); have hx := hx (by rw [h]; decide) (fun h => nomatch h); simp [up, dn, arith] at this hx
+      split <;> simp <;> omega
 
 theorem Quiet.reach {I N R} (Q : Quiet g I N R) : ∀ n, n ≤ N → Reach g (R n).1 := by
   intro n; induction n with

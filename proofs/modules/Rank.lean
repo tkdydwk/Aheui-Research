@@ -161,7 +161,7 @@ theorem good_ex {A o l i f out s' l' i'} (ho : Okay A o) (hl : ∀ v ∈ l, VB v
     rcases mem_ins hx with e | e
     · exact e ▸ h1
     · exact h2 x e
-  rcases ho with h | h | h | h | h | h | h | h | ⟨_, h⟩
+  rcases ho with h | h | h | h | h | h | h | h | ⟨_, h⟩ | h
   · subst h; cases e; exact ⟨rfl, hl⟩
   · subst h; cases e
   · subst h; cases l <;> cases e
@@ -195,6 +195,9 @@ theorem good_ex {A o l i f out s' l' i'} (ho : Okay A o) (hl : ∀ v ∈ l, VB v
       · rename_i hv; cases e
         exact ⟨rfl, ins_vb (bin_vb hp hv) fun x hx => hl x (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ hx))⟩
     · cases e; exact ⟨rfl, hl⟩
+  · subst h; cases l <;> cases e
+    · exact ⟨rfl, hl⟩
+    · exact ⟨rfl, fun v hv => hl v (List.mem_cons_of_mem _ (by simpa using hv))⟩
 theorem Goes.good {A x y p} (hok : ∀ k, Okay A (fetch g k)) (h : Goes g x p y) (G : Qok x) : Qok y ∧ y.2.2.2 <:+ x.2.2.2 := by
   induction h with
   | rf => exact ⟨G, List.suffix_refl _⟩
@@ -212,7 +215,7 @@ theorem Fat.step {P x f o s l i} (F : Fat g P x) (e : vexec wrap64 (fetch g x.1)
 theorem Fat.now {P x} (F : Fat g P x) (hP : P.length ≤ 1) (hn : fetch g x.1 ≠ .nop) : 2 ≤ x.2.2.1.length := F [] x .rf (by rw [List.append_nil]; exact hP) hn
 
 theorem out_nil {A o s l i f out s' l' i'} (ho : Okay A o) (hp : o ≠ .printChr) (e : vexec wrap64 o s l i = .ok f out s' l' i') : out = [] := by
-  rcases ho with h | h | h | h | h | h | h | h | ⟨_, h⟩
+  rcases ho with h | h | h | h | h | h | h | h | ⟨_, h⟩ | h
   · subst h; cases e; rfl
   · subst h; cases e
   · exact absurd h hp
@@ -226,9 +229,10 @@ theorem out_nil {A o s l i f out s' l' i'} (ho : Okay A o) (hp : o ≠ .printChr
     split at e
     · split at e <;> cases e; rfl
     · cases e; rfl
+  · subst h; cases l <;> cases e <;> rfl
 
 theorem st_21 {A o l i f out s l' i'} (ho : Okay A o) (e : vexec wrap64 o 21 l i = .ok f out s l' i') : s = 21 := by
-  rcases ho with h | h | h | h | h | h | h | h | ⟨_, h⟩
+  rcases ho with h | h | h | h | h | h | h | h | ⟨_, h⟩ | h
   · rw [h] at e; cases e; rfl
   · rw [h] at e; cases e
   · rw [h] at e; cases l <;> cases e <;> rfl
@@ -242,6 +246,7 @@ theorem st_21 {A o l i f out s l' i'} (ho : Okay A o) (e : vexec wrap64 o 21 l i
     split at e
     · split at e <;> cases e; rfl
     · cases e; rfl
+  · rw [h] at e; cases l <;> cases e <;> rfl
 
 /-- 큐 l 의 맨 앞이 x 가 말하는 대로이다. -/
 def Rl (m : Nat) (c : Option Bool) (l : List Int) : Prop :=
@@ -264,7 +269,7 @@ theorem Rl.app {m c l} (h : Rl m c l) (l2) : Rl m c (l ++ l2) := by
   · exact .inr ⟨h1, v, l' ++ l2, List.append_assoc .., hc⟩
 
 /-- 한 입력의 실행은 `Drift` 를 따른다. -/
-theorem real_step {k m c l i f o s' l' i'} (ho : Okay [.sub] (fetch g k)) (h : Rl m c l) (hl : fetch g k ≠ .nop → 2 ≤ l.length) (hp : fetch g k ≠ .printChr)
+theorem real_step {k m c l i f o s' l' i'} (ho : Okay' [.sub] (fetch g k)) (h : Rl m c l) (hl : fetch g k ≠ .nop → 2 ≤ l.length) (hp : fetch g k ≠ .printChr)
     (e : vexec wrap64 (fetch g k) 21 l i = .ok f o s' l' i') : ∃ m' t' c', Drift g ⟨k, m, false, c⟩ ⟨next g k f, m', t', c'⟩ ∧ Rl m' c' l' := by
   have two : fetch g k ≠ .nop → ∃ a b r, l = a :: b :: r := fun hn => by
     have := hl hn
@@ -318,7 +323,7 @@ theorem real_step {k m c l i f o s' l' i'} (ho : Okay [.sub] (fetch g k)) (h : R
       · exact ⟨m, false, c, .s2 q (by omega) (.inl ⟨by omega, by omega, rfl, rfl⟩), Rl.app (.inr ⟨by omega, v, l', rfl, hc⟩) _⟩
 
 /-- 값이 모자라지 않으면, `맣` 에 닿을 수 없는 상태에서는 더 찍지 못한다. -/
-theorem mute (hok : ∀ k, Okay [.sub] (fetch g k)) {P} (hP : P.length ≤ 1) : ∀ n k l i m t c T, ¬ Can g ⟨k, m, t, c⟩ → Rl m c l → Fat g P (k, 21, l, i) → veval wrap64 g n k 21 l i = some T → T = [] := by
+theorem mute (hok : ∀ k, Okay' [.sub] (fetch g k)) {P} (hP : P.length ≤ 1) : ∀ n k l i m t c T, ¬ Can g ⟨k, m, t, c⟩ → Rl m c l → Fat g P (k, 21, l, i) → veval wrap64 g n k 21 l i = some T → T = [] := by
   intro n; induction n with
   | zero => intro k l i m t c T _ _ _ h; cases h
   | succ n ih =>
@@ -328,9 +333,9 @@ theorem mute (hok : ∀ k, Okay [.sub] (fetch g k)) {P} (hP : P.length ≤ 1) : 
     | stuck => simp [veval, e] at h
     | ok f o s l' i' =>
       have hp : fetch g k ≠ .printChr := fun h => hc (.pr h)
-      have := out_nil (hok _) hp e
+      have := out_nil (hok _).up hp e
       subst this
-      have hs : s = 21 := st_21 (hok _) e
+      have hs : s = 21 := st_21 (hok _).up e
       subst hs
       obtain ⟨T', h1, rfl⟩ := veval_ok e h
       obtain ⟨m', t', c', a1, a2⟩ := real_step (hok k) hr (F.now hP) hp e
@@ -350,7 +355,7 @@ theorem walk_on {A} (hok : ∀ k, Okay A (fetch g k)) (w : List Char) : ∀ n k 
       simp only [veval, e] at h; cases h
       right; intro w'
       have : fetch g k = .halt := by
-        rcases hok k with h | h | h | h | h | h | h | h | ⟨_, h⟩
+        rcases hok k with h | h | h | h | h | h | h | h | ⟨_, h⟩ | h
         all_goals first | exact h | skip
         · rw [h] at e; cases e
         · rw [h] at e; cases l <;> cases e
@@ -364,6 +369,7 @@ theorem walk_on {A} (hok : ∀ k, Okay A (fetch g k)) (w : List Char) : ∀ n k 
           split at e
           · split at e <;> cases e
           · cases e
+        · rw [h] at e; cases l <;> cases e
       exact ⟨1, by simp only [veval, this, vexec]⟩
     | stuck => simp [veval, e] at h
     | ok f o s l' i =>

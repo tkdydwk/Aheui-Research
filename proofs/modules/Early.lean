@@ -148,7 +148,7 @@ theorem late_card {A} (h : Solves wrap64 src) (hc : hangulCount src ≤ 2^20) (h
       by_cases hs : fetch (rows src) k = .sel 21
       · rw [cut.sel k hs] at hj; cases hj
       · rw [(cut.same k hs).1] at hj
-        rcases hok k with e | e | e | e | e | e | e | e | ⟨_, e⟩
+        rcases hok k with e | e | e | e | e | e | e | e | ⟨_, e⟩ | e
         all_goals first | (rw [hj] at e; cases e; done) | skip
         · exact hs e
         · rw [hj] at e; simp [arith] at e

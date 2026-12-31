@@ -20,7 +20,7 @@ theorem next_s12 {k f} (h1 : 1 ≤ k.s) (h2 : k.s ≤ 2) : 1 ≤ (next g k f).s 
 /-- 읽지 않는 명령은 남은 입력과 상관없다. -/
 theorem ex_inp {A o s l i f out s' l' i'} (ho : Okay A o) (hr : o ≠ .readChr) (h : vexec wrap64 o s l i = .ok f out s' l' i') :
     i' = i ∧ ∀ j, vexec wrap64 o s l j = .ok f out s' l' j := by
-  rcases ho with e | e | e | e | e | e | e | e | ⟨_, eA⟩
+  rcases ho with e | e | e | e | e | e | e | e | ⟨_, eA⟩ | e
   · subst e; cases h; exact ⟨rfl, fun _ => rfl⟩
   · subst e; cases h
   · subst e; cases l <;> cases h <;> exact ⟨rfl, fun _ => rfl⟩
@@ -30,6 +30,7 @@ theorem ex_inp {A o s l i f out s' l' i'} (ho : Okay A o) (hr : o ≠ .readChr) 
   · subst e; cases l <;> cases h <;> exact ⟨rfl, fun _ => rfl⟩
   · subst e; cases h; exact ⟨rfl, fun _ => rfl⟩
   · exact (vexec_arith eA h).2
+  · subst e; cases l <;> cases h <;> exact ⟨rfl, fun _ => rfl⟩
 theorem ok_step {g n k s l i f out s' l' i' T} (h : veval wrap64 g n (next g k f) s' l' i' = some T) (e : vexec wrap64 (fetch g k) s l i = .ok f out s' l' i') :
     veval wrap64 g (n+1) k s l i = some (out ++ T) := by simp only [veval, e, h]; rfl
 theorem suf_ex {A o s l i f out s' l' i'} (ho : Okay A o) (e : vexec wrap64 o s l i = .ok f out s' l' i') : i' <:+ i := by
@@ -50,7 +51,7 @@ structure Cut (g g' : List (List Char)) : Prop where
   same : ∀ k, fetch g k ≠ .sel 21 → fetch g' k = fetch g k ∧ ∀ f, next g' k f = next g k f
 theorem sel_step {k l i} (e : fetch g k = .sel 21) : vexec wrap64 (fetch g k) 0 l i = .ok true [] 21 [] i := by rw [e]; rfl
 theorem stay {A o l i f out s' l' i'} (ho : Okay A o) (hn : o ≠ .sel 21) (e : vexec wrap64 o 0 l i = .ok f out s' l' i') : s' = 0 := by
-  rcases ho with h | h | h | h | h | h | h | h | ⟨_, h⟩
+  rcases ho with h | h | h | h | h | h | h | h | ⟨_, h⟩ | h
   · subst h; cases e; rfl
   · subst h; cases e
   · subst h; cases l <;> cases e <;> rfl
@@ -60,6 +61,7 @@ theorem stay {A o l i f out s' l' i'} (ho : Okay A o) (hn : o ≠ .sel 21) (e : 
   · subst h; cases l <;> cases e <;> rfl
   · exact absurd h hn
   · exact (vexec_arith h e).1
+  · subst h; cases l <;> cases e <;> rfl
 theorem splitB {g' A} (hc : Cut g g') (hok : ∀ k, Okay A (fetch g k)) : ∀ n k l i T, k.s ≤ 2 → veval wrap64 g n k 0 l i = some T →
     ∃ o T' m, veval wrap64 g' m k 0 l i = some o ∧ T = o ++ T' ∧ Tail g i T' := by
   intro n; induction n with

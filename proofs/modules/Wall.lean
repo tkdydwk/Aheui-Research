@@ -284,7 +284,7 @@ def Stp (W : Fam) (g : List (List Char)) (F : Fx) (k : Ctl) (j : Nat) (L : List 
   ∃ f q L' j' i', Tr W (fetch g k) L j i0 f q L' j' i' ∧ Eff W F (fetch g k) j L i0 f q j' L' i' ∧ Inv W F j' L' i' ∧ (P ++ q).length ≤ 1
 
 /-- 명령 하나. 자유로운 글자를 잃거나 합치거나 찍는 것, 둘째 글자를 찍는 것은 모두 모순이다. -/
-theorem step (hok : Okay [.sub] (fetch g k)) (I : Inv W F j L i0) (R : Runs W g F k j L i0 P) (hP : P.length ≤ 1)
+theorem step (hok : Okay' [.sub] (fetch g k)) (I : Inv W F j L i0) (R : Runs W g F k j L i0 P) (hP : P.length ≤ 1)
     (hm : ∀ d ∈ L.take 2, d.old ∧ d.mag ≤ 1000000)
     (hz : fetch g k = .br → ∀ i p c r, L = .fr i p c :: r → ∀ y, U F y → ∀ e, (Da.fr i p c).val W y e ≠ 0) :
     Stp W g F k j L i0 P := by

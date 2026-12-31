@@ -411,16 +411,21 @@ omit Ln H6
 variable {src : List Char}
 
 /-- **한글이 8자 이하이고 산술이 `타` 뿐이고 `ㅃ` 이 한 칸이면 풀이가 없다.** `ㅊ` 의 수와 모음, 나머지 글자, 배치에 조건이 없다. -/
-theorem no_sub_one (h : Solves wrap64 src) (h8 : hangulCount src ≤ 8) (hok : ∀ k, Okay [.sub] (fetch (rows src) k)) (h1 : ∀ k k', fetch (rows src) k = .dup → fetch (rows src) k' = .dup → k.p = k'.p) : False := by
+theorem no_sub_one (h : SolM src) (h8 : hangulCount src ≤ 8) (hok : ∀ k, Okay' [.sub] (fetch (rows src) k)) (h1 : ∀ k k', fetch (rows src) k = .dup → fetch (rows src) k' = .dup → k.p = k'.p) : False := by
   have hc : hangulCount src ≤ 2^20 := by omega
-  obtain ⟨q, hq⟩ := hasop_of_uses (by decide) (need_dup h)
+  -- 싸 를 `마` 로 바꾸어도 다른 명령은 그대로 있다
+  have us : ∀ {o}, o ≠ .mov 0 → (∀ s0, Solves wrap64 s0 → Uses s0 o) → Uses src o := fun {o} hn hu => by
+    obtain ⟨s0, h0, rfl⟩ := h
+    obtain ⟨c, h1, h2⟩ := hu s0 h0
+    exact ⟨_, List.mem_map_of_mem h1, by rw [Trash.tr_op, if_neg (by rw [h2]; exact hn)]; exact h2⟩
+  obtain ⟨q, hq⟩ := hasop_of_uses (by decide) (us (by decide) fun _ h => need_dup h)
   have hd : fetch (rows src) ⟨q.1, q.2, .up, 1⟩ = .dup := by obtain ⟨ch, a, b⟩ := hq; unfold fetch; simp only [a]; exact b
   have hu : ∀ k, fetch (rows src) k = .dup → k.p = q := fun k hk => h1 k _ hk hd
   obtain ⟨ch, hch, _⟩ := id hq
   rcases vowel ch with ⟨d, s, _, hF⟩ | ⟨w, hS⟩
   · exact no_dup_dir h hc hok (fun k hk => by have := hu k hk; subst this; exact ⟨rfl, rfl⟩) hch hF
   · have Ln : Lone (rows src) q := ⟨hu, hd, ch, w, hch, hS⟩
-    exact no_room h hc hok (room_of_W (G := 104) fun n x t w => w104 Ln (fun v a b => by have := six Ln a b (need_halt h) (need_printChr h); omega) w) (by decide)
+    exact no_room h hc hok (room_of_W (G := 104) fun n x t w => w104 Ln (fun v a b => by have := six Ln a b (us (by decide) fun _ h => need_halt h) (us (by decide) fun _ h => need_printChr h); omega) w) (by decide)
 
 end Aheui.Wall
 #print axioms Aheui.Wall.no_sub_one
