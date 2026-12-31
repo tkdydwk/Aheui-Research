@@ -146,7 +146,7 @@ theorem Tr.cut {S T f q L' j' i'} (t : Tr W (fetch g k) L j i0 f q L' j' i') (hL
   | sh _ h => rw [hL] at h; simp at h
 
 /-- **자유로운 글자가 더 많은 토막 S 가 앞에 있으면** 둘째 글자를 찍지 못한다. β 는 정해 버린 글자의 수이다. -/
-theorem ph2 (hok : ∀ k, Okay' [.sub] (fetch g k)) : ∀ u n F k j S T i0 P y e T0 β, β + u = 1000 → Inv W F j (S ++ T) i0 → Runs W g F k j (S ++ T) i0 P → P.length ≤ 1 → (∀ d ∈ S, d.old) → 47 * β + Ps S ≤ 1285 →
+theorem ph2 (hok : ∀ k, Okq [.sub] (fetch g k)) : ∀ u n F k j S T i0 P y e T0 β, β + u = 1000 → Inv W F j (S ++ T) i0 → Runs W g F k j (S ++ T) i0 P → P.length ≤ 1 → (∀ d ∈ S, d.old) → 47 * β + Ps S ≤ 1285 →
     (94 + 2 * Ps S + 47 * S.length ≤ 94 * nV S ∨ ¬ Alive g ⟨P.length, k, j, hc S⟩ ∧ nV S + β = 300) → U F y →
     veval wrap64 g n k 21 (Qv W y e j (S ++ T)) ((W.inp y e).drop i0) = some T0 → False := by
   intro u; induction u with
@@ -225,7 +225,7 @@ theorem dat_nV {i} (h : i < W.i1) : nV [W.dat i] + cf W i = cf W (i+1) ∧ Ps [W
     simp [hf, h, nV_cons, nV_nil, Da.id, Ps, Da.mag, Da.old]; omega
 
 /-- 자유로운 글자가 있는 곳을 읽는 동안 -/
-theorem ph1 (hok : ∀ k, Okay' [.sub] (fetch g k)) {B : Int} {Φ} (K : Room g B Φ) (hB : B ≤ 130) (h1 : W.i1 ≤ 405) (h2 : cf W W.i1 = 300) (h3 : ∀ i, i ≤ W.i1 → ms W i ≤ 1285) :
+theorem ph1 (hok : ∀ k, Okq [.sub] (fetch g k)) {B : Int} {Φ} (K : Room g B Φ) (hB : B ≤ 130) (h1 : W.i1 ≤ 405) (h2 : cf W W.i1 = 300) (h3 : ∀ i, i ≤ W.i1 → ms W i ≤ 1285) :
     ∀ u n F k j L i0 P y e T0 β, β + u = 1000 → i0 ≤ W.i1 → Reach g k → Inv W F j L i0 → Runs W g F k j L i0 P → P.length ≤ 1 → (∀ d ∈ L, d.old) → 47 * β + Ps L ≤ ms W i0 → nV L + β = cf W i0 →
     Vis g ⟨P.length, k, j, hc L⟩ → (Alive g ⟨P.length, k, j, hc L⟩ → (L.length : Int) + Φ ⟨P.length, k, j, hc L⟩ ≤ i0 + B + 1) → U F y →
     veval wrap64 g n k 21 (Qv W y e j L) ((W.inp y e).drop i0) = some T0 → False := by

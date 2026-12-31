@@ -1,4 +1,4 @@
-import Echo
+import Reach
 /-! # 버리는 `ㅆ` 은 `마` 와 같다
   한 번도 고르지 않는 저장 공간 j 로 옮기는 `ㅆ` 은 값을 버리는 것과 같으므로, `마` 로 바꾸어도 풀이이다. 배치와 글자 수는 그대로이다. -/
 namespace Aheui.Trash
@@ -212,24 +212,6 @@ theorem solves_tr {w j src} (h : Solves w src) (h0 : j ≠ 0) (hs : ¬ Uses src 
   exact ⟨n, out, (eval_off hs n start _ _ ⟨rfl, Ne.symm h0, fun _ _ => rfl, fun _ => rfl, rfl⟩).trans e, a⟩
 
 theorem count_tr (j src) : hangulCount (src.map (tr j)) = hangulCount src := count_map (tr_hangul j) src
-
-theorem one_tr {j src} (h : Echo.One (rows src)) : Echo.One (rows (src.map (tr j))) := fun k k' hk hk' => by
-  have key : ∀ k, fetch (rows (src.map (tr j))) k = .br → fetch (rows src) k = .br := fun k h => by
-    rw [fetch_tr] at h; split at h; cases h; exact h
-  exact h k k' (key k hk) (key k' hk')
-theorem slow_tr {j src} (h : Echo.Slow (rows src)) : Echo.Slow (rows (src.map (tr j))) := by
-  have hr : ∀ k, Reach (rows (src.map (tr j))) k → Reach (rows src) k := by
-    intro k hk
-    induction hk with
-    | st => exact .st
-    | go _ hp ih =>
-      rw [next_tr]; refine .go ih ?_
-      rw [fetch_tr] at hp; split at hp
-      · rename_i e; rw [e]; exact ⟨by simp, fun _ => ⟨by simp, by simp, by simp⟩⟩
-      · exact hp
-  intro k hk hb
-  refine h k (hr k hk) ?_
-  rw [fetch_tr] at hb; split at hb; cases hb; exact hb
 
 end Aheui.Trash
 #print axioms Aheui.Trash.solves_tr

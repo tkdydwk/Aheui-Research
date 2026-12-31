@@ -19,14 +19,14 @@ theorem twice_tr {j} (h : Twice (src.map (Trash.tr j)) .dup) : Twice src .dup :=
     · exact ⟨c, h1, b⟩
   obtain ⟨p, p', e, a, b⟩ := h; exact ⟨p, p', e, key a, key b⟩
 
-/-- **한글 8자 이하의 풀이에서 산술이 `타` 뿐이면 `ㅃ` 이 두 칸 이상이다.** 기본 스택으로 옮기는 `ㅆ` 이 있어도 된다. -/
-theorem sub_twice (h : Solves wrap64 src) (h8 : hangulCount src ≤ 8) (hok : ∀ k, Okay [.sub] (fetch (rows src) k)) : Twice src .dup := by
+/-- **한글 8자 이하의 풀이에서 산술이 `타` 뿐이면 `ㅃ` 이 두 칸 이상이다.** 기본 스택으로 옮기는 `ㅆ` 과 망 이 있어도 된다. -/
+theorem sub_twice (h : Solves wrap64 src) (h8 : hangulCount src ≤ 8) (hok : ∀ k, Okn [.sub] (fetch (rows src) k)) : Twice src .dup := by
   apply twice_tr (j := 0)
   apply Classical.byContradiction; intro hn
   refine Wall.no_sub_one ⟨src, h, rfl⟩ (by rw [Trash.count_tr]; exact h8) (fun k => ?_) fun k k' hk hk' => Classical.byContradiction fun e => hn ⟨_, _, e, hasop_fetch (by decide) hk, hasop_fetch (by decide) hk'⟩
   rw [Trash.fetch_tr]; split
-  · exact .inr (.inr (.inr (.inl rfl)))
-  · rename_i hm; exact (hok k).no hm
+  · exact .inl (.inr (.inr (.inr (.inl rfl))))
+  · rename_i hm; exact (hok k).imp (·.no hm) id
 
 /-- 나머지 여섯 명령을 모두 쓰는 8자에서 `ㅃ` 은 두 칸을 넘지 않는다. -/
 theorem dup_two {p p' q} (h8 : hangulCount src ≤ 8) (hu : ∀ o ∈ [Op.sub, .sel 21, .readChr, .halt, .printChr, .br], Uses src o)
@@ -58,7 +58,7 @@ def Slides (src : List Char) (o : Op) : Prop := ∃ p ch w, HasOp (rows src) o p
 theorem sub_slide (h : Solves wrap64 src) (h8 : hangulCount src ≤ 8) (hok : ∀ k, Okay' [.sub] (fetch (rows src) k)) (hu : ∀ o ∈ [Op.sub, .sel 21, .readChr, .halt, .printChr, .br], Uses src o) :
     Slides src .dup := by
   apply Classical.byContradiction; intro hn
-  obtain ⟨p, p', e, a, b⟩ := sub_twice h h8 fun k => (hok k).up
+  obtain ⟨p, p', e, a, b⟩ := sub_twice h h8 fun k => .inl (hok k).up
   have firm : ∀ {p}, HasOp (rows src) .dup p → ∃ x, ∀ k, (k.r, k.c) = p → next (rows src) k true = x := by
     rintro p ⟨ch, h1, h2⟩
     rcases vowel ch with ⟨d, s, _, hF⟩ | ⟨w, hS⟩
@@ -67,7 +67,7 @@ theorem sub_slide (h : Solves wrap64 src) (h8 : hangulCount src ≤ 8) (hok : �
       rw [next_leave (k := k) h1, hF]; rfl
     · exact absurd ⟨p, ch, w, ⟨ch, h1, h2⟩, h1, hS⟩ hn
   obtain ⟨x, hx⟩ := firm a; obtain ⟨y, hy⟩ := firm b
-  refine Wall.no_two (a := x) (b' := y) (Wall.Solves.m h hok) (by omega) hok fun k _ hk _ => ?_
+  refine Wall.no_two (a := x) (b' := y) (Wall.Solves.m h fun k => .inl (hok k)) (by omega) (fun k => .inl (hok k)) fun k _ hk _ => ?_
   rcases dup_two h8 hu e a b (hasop_fetch (by decide) hk) with q | q
   · exact .inl (hx k q)
   · exact .inr (hy k q)
@@ -86,7 +86,7 @@ theorem no_sub (src : List Char) (h7 : hangulCount src ≤ 7) (hs : Uses src .su
       · simp at e
     · rfl
   subst ho
-  refine not_twice (L := [Op.sub, .readChr, .halt, .printChr, .br, .dup, .sel 21]) (by decide) (fun o ho => ⟨fun e => by subst e; simp at ho, h1 o (by revert ho; simp only [List.mem_cons, List.not_mem_nil, or_false]; rintro (e | e | e | e | e | e | e) <;> simp [e])⟩) h7 (o := .dup) (by simp) (sub_twice h (by omega) fun k => ?_)
+  refine not_twice (L := [Op.sub, .readChr, .halt, .printChr, .br, .dup, .sel 21]) (by decide) (fun o ho => ⟨fun e => by subst e; simp at ho, h1 o (by revert ho; simp only [List.mem_cons, List.not_mem_nil, or_false]; rintro (e | e | e | e | e | e | e) <;> simp [e])⟩) h7 (o := .dup) (by simp) (sub_twice h (by omega) fun k => .inl ?_)
   rcases fetch_uses src k with e | e
   · exact .inl e
   · rcases h2 _ e with e | e

@@ -80,23 +80,6 @@ theorem xsR_len (h : PickA (fun _ => none) σ) : (xsR X σ).length = 901 := by
   have h1 := (famA_in h).1
   have l := fun γ (hγ : γ < 5) => (h1 γ hγ).2.2
   simp only [xsR, blk, List.length_append, bl_len, l 0 (by omega), l 1 (by omega), l 2 (by omega), l 3 (by omega), l 4 (by omega), fil_ok.1]
-theorem bl_up : ∀ n i a, ∀ x ∈ bl n i a, x < bs (i + n) := by
-  intro n; induction n with
-  | zero => intro i a x h; cases h
-  | succ n ih =>
-    intro i a x hx
-    have hp := pq_r (a % 6)
-    have mono : ∀ j, bs (i + 1) ≤ bs (i + 1 + j) := by
-      intro j; induction j with
-      | zero => exact Int.le_refl _
-      | succ j ih => have := bs_lt (i+1+j); rw [show i+1+(j+1) = i+1+j+1 by omega]; omega
-    have h2 := bs_lt i; have h3 := mono n
-    rw [show i + (n+1) = i + 1 + n by omega]
-    simp only [bl, List.mem_cons] at hx
-    rcases hx with e | e | e
-    · omega
-    · omega
-    · exact ih _ _ x e
 
 
 theorem fr_rng {v} (h : v ∈ bl 80 0 X) : -999 ≤ v ∧ v ≤ -680 := by
@@ -134,35 +117,12 @@ theorem xsR_inp (h : PickA (fun _ => none) σ) (a b : Nat) : inputText (xsR (a %
 
 /-! ### 답의 첫 두 글자 -/
 
-theorem srt_min : ∀ (l : List Int), l ≠ [] → ∃ h r, sort l = h :: r ∧ h ∈ l ∧ ∀ x ∈ l, h ≤ x := by
-  intro l; induction l with
-  | nil => intro h; exact absurd rfl h
-  | cons a l ih =>
-    intro _
-    by_cases h0 : l = []
-    · subst h0; exact ⟨a, [], rfl, by simp, by simp⟩
-    · obtain ⟨h, r, e, h1, h2⟩ := ih h0
-      show ∃ h' r', insertSorted a (sort l) = _ ∧ _
-      rw [e]; unfold insertSorted
-      by_cases ha : a ≤ h
-      · rw [if_pos ha]; exact ⟨a, _, rfl, by simp, fun x hx => by rcases List.mem_cons.1 hx with rfl | hx; omega; have := h2 x hx; omega⟩
-      · rw [if_neg ha]; exact ⟨h, _, rfl, by simp [h1], fun x hx => by rcases List.mem_cons.1 hx with rfl | hx; omega; exact h2 x hx⟩
-theorem acc_min {xs T} (h : Accept xs T) (h0 : xs ≠ []) : ∃ a v r, a ∈ xs ∧ (∀ x ∈ xs, a ≤ x) ∧ T ++ nlv v = showInt a ++ '\n' :: r := by
-  obtain ⟨v, hv⟩ := acc h
-  obtain ⟨a, r, e, h1, h2⟩ := srt_min xs h0
-  exact ⟨a, v, _, h1, h2, by rw [hv, e, text_cons']⟩
 theorem hd_neg : ∀ n : Nat, n < 1000 → 899 < n → ∃ r, showInt (-(n : Int)) = '-' :: '9' :: r := by
   have : ∀ n : Nat, n < 1000 → 899 < n → (showInt (-(n : Int))).take 2 = ['-', '9'] := by decide +kernel
   intro n h h'
   have := this n h h'
   generalize showInt (-(n : Int)) = l at this
   rcases l with _ | ⟨a, _ | ⟨b, l⟩⟩ <;> simp at this ⊢; exact this
-theorem nlv_len (v) : (nlv v).length ≤ 1 := by cases v <;> decide
-theorem cut_two {T l : List Char} {v a b} (h : T ++ nlv v = a :: b :: l) (hl : 2 ≤ l.length) : ∃ r, T = a :: b :: r := by
-  rcases T with _ | ⟨x, _ | ⟨z, T⟩⟩
-  · have := congrArg List.length h; have := nlv_len v; simp only [List.length_append, List.length_cons, List.length_nil] at *; omega
-  · have := congrArg List.length h; have := nlv_len v; simp only [List.length_append, List.length_cons, List.length_nil] at *; omega
-  · simp at h; exact ⟨T, by rw [h.1, h.2.1]⟩
 
 
 theorem goal_of : Goal fun σ T => Accept (xsR X σ) T := by

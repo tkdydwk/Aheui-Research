@@ -18,9 +18,9 @@ theorem next_s12 {k f} (h1 : 1 ≤ k.s) (h2 : k.s ≤ 2) : 1 ≤ (next g k f).s 
               · exact key _ _ _ h1 h2
               · exact ⟨h1, h2⟩
 /-- 읽지 않는 명령은 남은 입력과 상관없다. -/
-theorem ex_inp {A o s l i f out s' l' i'} (ho : Okay A o) (hr : o ≠ .readChr) (h : vexec wrap64 o s l i = .ok f out s' l' i') :
+theorem ex_inpn {A o s l i f out s' l' i'} (ho : Okn A o) (hr : o ≠ .readChr) (h : vexec wrap64 o s l i = .ok f out s' l' i') :
     i' = i ∧ ∀ j, vexec wrap64 o s l j = .ok f out s' l' j := by
-  rcases ho with e | e | e | e | e | e | e | e | ⟨_, eA⟩ | e
+  rcases ho with (e | e | e | e | e | e | e | e | ⟨_, eA⟩ | e) | e
   · subst e; cases h; exact ⟨rfl, fun _ => rfl⟩
   · subst e; cases h
   · subst e; cases l <;> cases h <;> exact ⟨rfl, fun _ => rfl⟩
@@ -31,14 +31,18 @@ theorem ex_inp {A o s l i f out s' l' i'} (ho : Okay A o) (hr : o ≠ .readChr) 
   · subst e; cases h; exact ⟨rfl, fun _ => rfl⟩
   · exact (vexec_arith eA h).2
   · subst e; cases l <;> cases h <;> exact ⟨rfl, fun _ => rfl⟩
+  · subst e; cases l <;> cases h <;> exact ⟨rfl, fun _ => rfl⟩
+theorem ex_inp {A o s l i f out s' l' i'} (ho : Okay A o) (hr : o ≠ .readChr) (h : vexec wrap64 o s l i = .ok f out s' l' i') :
+    i' = i ∧ ∀ j, vexec wrap64 o s l j = .ok f out s' l' j := ex_inpn (.inl ho) hr h
 theorem ok_step {g n k s l i f out s' l' i' T} (h : veval wrap64 g n (next g k f) s' l' i' = some T) (e : vexec wrap64 (fetch g k) s l i = .ok f out s' l' i') :
     veval wrap64 g (n+1) k s l i = some (out ++ T) := by simp only [veval, e, h]; rfl
-theorem suf_ex {A o s l i f out s' l' i'} (ho : Okay A o) (e : vexec wrap64 o s l i = .ok f out s' l' i') : i' <:+ i := by
+theorem suf_exn {A o s l i f out s' l' i'} (ho : Okn A o) (e : vexec wrap64 o s l i = .ok f out s' l' i') : i' <:+ i := by
   by_cases h : o = .readChr
   · subst h; cases i with
     | nil => cases e; exact List.suffix_refl _
     | cons c i => cases e; exact List.suffix_cons _ _
-  · rw [(ex_inp ho h e).1]; exact List.suffix_refl _
+  · rw [(ex_inpn ho h e).1]; exact List.suffix_refl _
+theorem suf_ex {A o s l i f out s' l' i'} (ho : Okay A o) (e : vexec wrap64 o s l i = .ok f out s' l' i') : i' <:+ i := suf_exn (.inl ho) e
 
 /-! ### `상` 에서 가르기 -/
 
@@ -50,8 +54,8 @@ structure Cut (g g' : List (List Char)) : Prop where
   sel : ∀ k, fetch g k = .sel 21 → fetch g' k = .halt
   same : ∀ k, fetch g k ≠ .sel 21 → fetch g' k = fetch g k ∧ ∀ f, next g' k f = next g k f
 theorem sel_step {k l i} (e : fetch g k = .sel 21) : vexec wrap64 (fetch g k) 0 l i = .ok true [] 21 [] i := by rw [e]; rfl
-theorem stay {A o l i f out s' l' i'} (ho : Okay A o) (hn : o ≠ .sel 21) (e : vexec wrap64 o 0 l i = .ok f out s' l' i') : s' = 0 := by
-  rcases ho with h | h | h | h | h | h | h | h | ⟨_, h⟩ | h
+theorem stay {A o l i f out s' l' i'} (ho : Okn A o) (hn : o ≠ .sel 21) (e : vexec wrap64 o 0 l i = .ok f out s' l' i') : s' = 0 := by
+  rcases ho with (h | h | h | h | h | h | h | h | ⟨_, h⟩ | h) | h
   · subst h; cases e; rfl
   · subst h; cases e
   · subst h; cases l <;> cases e <;> rfl
@@ -62,7 +66,8 @@ theorem stay {A o l i f out s' l' i'} (ho : Okay A o) (hn : o ≠ .sel 21) (e : 
   · exact absurd h hn
   · exact (vexec_arith h e).1
   · subst h; cases l <;> cases e <;> rfl
-theorem splitB {g' A} (hc : Cut g g') (hok : ∀ k, Okay A (fetch g k)) : ∀ n k l i T, k.s ≤ 2 → veval wrap64 g n k 0 l i = some T →
+  · subst h; cases l <;> cases e <;> rfl
+theorem splitB {g' A} (hc : Cut g g') (hok : ∀ k, Okn A (fetch g k)) : ∀ n k l i T, k.s ≤ 2 → veval wrap64 g n k 0 l i = some T →
     ∃ o T' m, veval wrap64 g' m k 0 l i = some o ∧ T = o ++ T' ∧ Tail g i T' := by
   intro n; induction n with
   | zero => intro k l i T _ h; simp [veval] at h
@@ -82,9 +87,9 @@ theorem splitB {g' A} (hc : Cut g g') (hok : ∀ k, Okay A (fetch g k)) : ∀ n 
         refine ⟨out ++ o, T', m'+1, ok_step (by rw [c2]; exact a1) (by rw [c1]; exact e), by rw [h2, a2, List.append_assoc], ?_⟩
         rcases a3 with a3 | ⟨k', i2, m2, b1, b2, b3⟩
         · exact .inl a3
-        · exact .inr ⟨k', i2, m2, b1.trans (suf_ex (hok k) e), b2, b3⟩
+        · exact .inr ⟨k', i2, m2, b1.trans (suf_exn (hok k) e), b2, b3⟩
 /-- 입력 x 를 읽는 동안 `상` 을 만나거나, 그렇지 않으면 `상` 에서 멈추는 코드로 볼 수 있다. -/
-theorem splitS {g' A} (hc : Cut g g') (hok : ∀ k, Okay A (fetch g k)) (fin : List Char) {I0 : List Char} : ∀ n k l x T, Rch g I0 k 0 l (x ++ fin) → 1 ≤ k.s → k.s ≤ 2 →
+theorem splitS {g' A} (hc : Cut g g') (hok : ∀ k, Okn A (fetch g k)) (fin : List Char) {I0 : List Char} : ∀ n k l x T, Rch g I0 k 0 l (x ++ fin) → 1 ≤ k.s → k.s ≤ 2 →
     veval wrap64 g n k 0 l (x ++ fin) = some T →
     (∃ o k' x', x' ≠ [] ∧ x' <:+ x ∧ (∀ z n T, veval wrap64 g n k 0 l (x ++ z) = some T → ∃ m T', veval wrap64 g m k' 21 [] (x' ++ z) = some T' ∧ T = o ++ T') ∧
       1 ≤ k'.s ∧ k'.s ≤ 2 ∧ Rch g I0 k' 21 [] (x' ++ fin)) ∨
@@ -114,7 +119,7 @@ theorem splitS {g' A} (hc : Cut g g') (hok : ∀ k, Okay A (fetch g k)) (fin : L
               refine ⟨x', List.suffix_cons _ _, ?_, ?_⟩
               · rw [hr] at e; cases e; rfl
               · intro z; rw [hr] at e ⊢; cases e; rfl
-          · obtain ⟨a, b⟩ := ex_inp (hok k) hr e
+          · obtain ⟨a, b⟩ := ex_inpn (hok k) hr e
             exact ⟨x, List.suffix_refl _, a, fun z => b _⟩
         obtain ⟨x', hx', ei, e'⟩ := h3
         subst ei

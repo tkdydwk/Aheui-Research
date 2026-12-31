@@ -1,4 +1,5 @@
-import Rank
+import Same
+import Reach
 /-! # `상` 을 처음 40개의 수 안에서 만나는 입력
   `상` 을 지나면 큐가 비므로 그 앞에서 읽은 것을 모두 잃는다. 뒤쪽 입력이 같으면 답도 몇 가지 안 되므로, `상` 을 늦게 만나는 입력은 적다.
   그래서 `early_sel` 의 `상` 을 처음 40개의 수 안에서 만나는 것으로 고를 수 있다(`near_sel`). 그 뒤의 입력은 마음대로 바꾸어도 된다. -/
@@ -9,7 +10,49 @@ variable {src : List Char}
 def Cuts (g : List (List Char)) (c o : List Char) (k : Ctl) (s : Nat) (l : List Int) : Prop :=
   ∀ w n T, veval wrap64 g n start 0 [] (c ++ w) = some T → ∃ m T', veval wrap64 g m k s l w = some T' ∧ T = o ++ T'
 
-theorem rch_cuts {A g} (hok : ∀ k, Okay A (fetch g k)) {I0 k s l i} (h : Rch g I0 k s l i) : ∃ c o, I0 = c ++ i ∧ Cuts g c o k s l := by
+theorem bl_up : ∀ n i a, ∀ x ∈ bl n i a, x < bs (i + n) := by
+  intro n; induction n with
+  | zero => intro i a x h; cases h
+  | succ n ih =>
+    intro i a x hx
+    have hp := pq_r (a % 6)
+    have mono : ∀ j, bs (i + 1) ≤ bs (i + 1 + j) := by
+      intro j; induction j with
+      | zero => exact Int.le_refl _
+      | succ j ih => have := bs_lt (i+1+j); rw [show i+1+(j+1) = i+1+j+1 by omega]; omega
+    have h2 := bs_lt i; have h3 := mono n
+    rw [show i + (n+1) = i + 1 + n by omega]
+    simp only [bl, List.mem_cons] at hx
+    rcases hx with e | e | e
+    · omega
+    · omega
+    · exact ih _ _ x e
+theorem srt_min : ∀ (l : List Int), l ≠ [] → ∃ h r, sort l = h :: r ∧ h ∈ l ∧ ∀ x ∈ l, h ≤ x := by
+  intro l; induction l with
+  | nil => intro h; exact absurd rfl h
+  | cons a l ih =>
+    intro _
+    by_cases h0 : l = []
+    · subst h0; exact ⟨a, [], rfl, by simp, by simp⟩
+    · obtain ⟨h, r, e, h1, h2⟩ := ih h0
+      show ∃ h' r', insertSorted a (sort l) = _ ∧ _
+      rw [e]; unfold insertSorted
+      by_cases ha : a ≤ h
+      · rw [if_pos ha]; exact ⟨a, _, rfl, by simp, fun x hx => by rcases List.mem_cons.1 hx with rfl | hx; omega; have := h2 x hx; omega⟩
+      · rw [if_neg ha]; exact ⟨h, _, rfl, by simp [h1], fun x hx => by rcases List.mem_cons.1 hx with rfl | hx; omega; exact h2 x hx⟩
+theorem acc_min {xs T} (h : Accept xs T) (h0 : xs ≠ []) : ∃ a v r, a ∈ xs ∧ (∀ x ∈ xs, a ≤ x) ∧ T ++ nlv v = showInt a ++ '\n' :: r := by
+  obtain ⟨v, hv⟩ := acc h
+  obtain ⟨a, r, e, h1, h2⟩ := srt_min xs h0
+  exact ⟨a, v, _, h1, h2, by rw [hv, e, text_cons']⟩
+
+theorem nlv_len (v) : (nlv v).length ≤ 1 := by cases v <;> decide
+theorem cut_two {T l : List Char} {v a b} (h : T ++ nlv v = a :: b :: l) (hl : 2 ≤ l.length) : ∃ r, T = a :: b :: r := by
+  rcases T with _ | ⟨x, _ | ⟨z, T⟩⟩
+  · have := congrArg List.length h; have := nlv_len v; simp only [List.length_append, List.length_cons, List.length_nil] at *; omega
+  · have := congrArg List.length h; have := nlv_len v; simp only [List.length_append, List.length_cons, List.length_nil] at *; omega
+  · simp at h; exact ⟨T, by rw [h.1, h.2.1]⟩
+
+theorem rch_cuts {A g} (hok : ∀ k, Okn A (fetch g k)) {I0 k s l i} (h : Rch g I0 k s l i) : ∃ c o, I0 = c ++ i ∧ Cuts g c o k s l := by
   induction h with
   | st => exact ⟨[], [], rfl, fun w n T h => ⟨n, T, h, rfl⟩⟩
   | @go k s l i f out s' l' i' _ hi e ih =>
@@ -24,7 +67,7 @@ theorem rch_cuts {A g} (hok : ∀ k, Okay A (fetch g k)) {I0 k s l i} (h : Rch g
         obtain ⟨m, T1, a1, a2⟩ := h2 _ n T h
         obtain ⟨m', T2, b1, b2⟩ := vstep a1 (e' w).1
         exact ⟨m', T2, b1, by rw [a2, b2, List.append_assoc]⟩
-    · obtain ⟨a, b⟩ := ex_inp (hok k) hr e
+    · obtain ⟨a, b⟩ := ex_inpn (hok k) hr e
       refine ⟨c, o ++ out, by rw [a]; exact h1, fun w n T h => ?_⟩
       obtain ⟨m, T1, a1, a2⟩ := h2 _ n T h
       obtain ⟨m', T2, b1, b2⟩ := vstep a1 (b w)
@@ -84,7 +127,7 @@ theorem numNear : nS + (nX * 6^219 + 6^225 * nK nW) + 2 * (2 * (2^20 * (4 * 3) *
 
 set_option exponentiation.threshold 2000 in
 /-- **모든 풀이는 `상` 을 처음 40개의 수 안에서 만난다.** 어떤 입력에서 c 까지 읽고 `상` 을 지나며, c 뒤의 입력을 무엇으로 바꾸어도 그렇다. -/
-theorem near_sel {A} (h : Solves wrap64 src) (hc : hangulCount src ≤ 2^20) (hok : ∀ k, Okay A (fetch (rows src) k)) :
+theorem near_seln {A} (h : Solves wrap64 src) (hc : hangulCount src ≤ 2^20) (hok : ∀ k, Okn A (fetch (rows src) k)) :
     ∃ a c o k r, r ≠ [] ∧ c ++ r = hd9 ++ text (bl 20 0 a) ∧ k.s ≤ 2 ∧ Reach (rows src) k ∧ Cuts (rows src) c o k 21 [] := by
   classical
   apply Classical.byContradiction
@@ -108,7 +151,7 @@ theorem near_sel {A} (h : Solves wrap64 src) (hc : hangulCount src ≤ 2^20) (ho
               simpa [List.append_assoc] using c1
             exact (List.append_cancel_right this).symm
         · exact ⟨t, h.symm⟩
-      obtain ⟨n, T, e, hA⟩ := solve_veval h hok _ (valid_ba a 1000 (.inl rfl))
+      obtain ⟨n, T, e, hA⟩ := solve_vevaln h hok _ (valid_ba a 1000 (.inl rfl))
       rw [inp1, inp_split ha] at e
       obtain ⟨m, T', e1, e2⟩ := hz _ n T e
       obtain ⟨k', m', q1, q2⟩ := skip_nop _ _ _ k2 e1
@@ -124,6 +167,8 @@ theorem near_sel {A} (h : Solves wrap64 src) (hc : hangulCount src ≤ 2^20) (ho
     · exact .inl he
   have cd := Card.union (P := fun a => a < 6^444) ((late_card h hc hok).sub fun a ha => ha) (far_card hc) tot
   exact absurd numNear (Nat.not_lt.2 cd.le)
+theorem near_sel {A} (h : Solves wrap64 src) (hc : hangulCount src ≤ 2^20) (hok : ∀ k, Okay A (fetch (rows src) k)) :
+    ∃ a c o k r, r ≠ [] ∧ c ++ r = hd9 ++ text (bl 20 0 a) ∧ k.s ≤ 2 ∧ Reach (rows src) k ∧ Cuts (rows src) c o k 21 [] := near_seln h hc fun k => .inl (hok k)
 
 end Aheui
 #print axioms Aheui.near_sel

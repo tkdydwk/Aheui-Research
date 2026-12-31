@@ -170,6 +170,11 @@ theorem exec_view {w A o m s l i} (ho : Okay A o) (h : View m s l i) :
         refine ⟨h.sel, ?_, h.inp, .inr rfl⟩
         simp [Mem.set, Mem.push, h.sel]
 
+/-- 망 까지 쓸 수 있을 때 -/
+def Okn (A : List Op) (o : Op) : Prop := Okay A o ∨ o = .printNum
+/-- 싸 는 빼고 망 은 넣는다. -/
+def Okq (A : List Op) (o : Op) : Prop := Okay' A o ∨ o = .printNum
+
 /-- 상수를 넣는 명령과 방, 망 까지 쓸 수 있을 때. 어떤 것을 쓰는지도 `A` 에 적는다. -/
 def Okx (A : List Op) (o : Op) : Prop := Okay A o ∨ (∃ n, o = .push n ∧ o ∈ A) ∨ (o = .readNum ∧ o ∈ A) ∨ o = .printNum ∧ o ∈ A
 theorem Okay.mono {A B o} (h : Okay A o) (hs : o ∈ A → o ∈ B) : Okay B o := by
@@ -214,6 +219,12 @@ theorem eval_viewx {w g A} (hok : ∀ k, Okx A (fetch g k)) :
 
 theorem eval_view {w g A} (hok : ∀ k, Okay A (fetch g k)) :
     ∀ n k m s l i, View m s l i → eval w g n k m = veval w g n k s l i := eval_viewx fun k => .inl (hok k)
+
+theorem eval_viewn {w g A} (hok : ∀ k, Okn A (fetch g k)) : ∀ n k m s l i, View m s l i → eval w g n k m = veval w g n k s l i :=
+  eval_viewx (A := .printNum :: A) fun k => by
+    rcases hok k with h | h
+    · exact .inl (h.mono fun h => List.mem_cons_of_mem _ h)
+    · exact .inr (.inr (.inr ⟨h, by rw [h]; simp⟩))
 
 /-- 끝까지 가는 실행에서 한 걸음을 떼어 낸다 -/
 theorem veval_ok {w g n k s l i T f o s' l' i'} (e : vexec w (fetch g k) s l i = .ok f o s' l' i') (h : veval w g (n+1) k s l i = some T) :

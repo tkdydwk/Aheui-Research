@@ -283,8 +283,44 @@ theorem val_sm {y e} {d : Da} (h : d.old) (hm : d.mag ≤ 1000000) (hs : ∀ i p
 def Stp (W : Fam) (g : List (List Char)) (F : Fx) (k : Ctl) (j : Nat) (L : List Da) (i0 : Nat) (P : List Char) : Prop :=
   ∃ f q L' j' i', Tr W (fetch g k) L j i0 f q L' j' i' ∧ Eff W F (fetch g k) j L i0 f q j' L' i' ∧ Inv W F j' L' i' ∧ (P ++ q).length ≤ 1
 
+/-- 수를 찍으면 첫 글자는 `-` 가 아니거나, `-` 뒤에 숫자가 또 있다. -/
+theorem aux_dig : ∀ f n, ∃ c r, showNatAux f n = c :: r ∧ c ≠ '-'
+  | 0, n => ⟨_, _, rfl, by unfold digit; split <;> decide⟩
+  | f+1, n => by
+    unfold showNatAux; split
+    · exact ⟨_, _, rfl, by unfold digit; split <;> decide⟩
+    · obtain ⟨c, r, e, h⟩ := aux_dig f (n / 10); rw [e]; exact ⟨c, _, rfl, h⟩
+/-- **둘째 글자를 찍기 전에 수를 찍으면 모순이다.** `-` 와 그다음 숫자를 함께 찍게 되는데, 그 숫자는 맨 뒤의 수를 보아야 정해진다. -/
+theorem noNum (R : Runs W g F k j L i0 P) (hP : P.length ≤ 1) (e : fetch g k = .printNum) {a r} (hL : L = a :: r) (ha : ∀ y, a.val W y true = a.val W y false) : False := by
+  obtain ⟨y, hy⟩ := U_ex F
+  have key : ∀ b, ∃ T, W.Ac y b (P ++ (showInt (a.val W y b) ++ T)) := fun b => by
+    obtain ⟨n, T, a1, a2⟩ := R y hy b
+    have ev : ∃ l, vexec wrap64 (fetch g k) 21 (Qv W y b j L) ((W.inp y b).drop i0) = .ok true (showInt (a.val W y b)) 21 l ((W.inp y b).drop i0) := by
+      rw [e, hL]; cases j <;> exact ⟨_, rfl⟩
+    obtain ⟨l, ev⟩ := ev
+    obtain ⟨_, T', _, rfl⟩ := vstep a1 ev
+    exact ⟨T', a2⟩
+  obtain ⟨T, h1⟩ := key true; obtain ⟨T', h2⟩ := key false
+  rw [ha] at h1
+  obtain ⟨r1, h1⟩ := W.one h1; obtain ⟨d, r2, h2, h3⟩ := W.two h2
+  cases hv : a.val W y false with
+  | ofNat n =>
+    obtain ⟨c, r, q, hc⟩ := aux_dig n n
+    rw [hv, show showInt (.ofNat n) = c :: r from q] at h1 h2
+    rcases P with _ | ⟨x, _ | ⟨z, P⟩⟩
+    · simp only [List.nil_append, List.cons_append, List.cons.injEq] at h1; exact hc h1.1
+    · simp only [List.nil_append, List.cons_append, List.cons.injEq] at h1 h2; exact h3 (h2.2.1.symm.trans h1.2.1)
+    · simp at hP
+  | negSucc n =>
+    obtain ⟨c, r, q, _⟩ := aux_dig (n+1) (n+1)
+    rw [hv, show showInt (.negSucc n) = '-' :: c :: r from congrArg ('-' :: ·) q] at h1 h2
+    rcases P with _ | ⟨x, _ | ⟨z, P⟩⟩
+    · simp only [List.nil_append, List.cons_append, List.cons.injEq] at h1 h2; exact h3 (h2.2.1.symm.trans h1.2.1)
+    · simp only [List.nil_append, List.cons_append, List.cons.injEq] at h1 h2; exact h3 (h2.2.1.symm.trans h1.2.1)
+    · simp at hP
+
 /-- 명령 하나. 자유로운 글자를 잃거나 합치거나 찍는 것, 둘째 글자를 찍는 것은 모두 모순이다. -/
-theorem step (hok : Okay' [.sub] (fetch g k)) (I : Inv W F j L i0) (R : Runs W g F k j L i0 P) (hP : P.length ≤ 1)
+theorem step (hok : Okq [.sub] (fetch g k)) (I : Inv W F j L i0) (R : Runs W g F k j L i0 P) (hP : P.length ≤ 1)
     (hm : ∀ d ∈ L.take 2, d.old ∧ d.mag ≤ 1000000)
     (hz : fetch g k = .br → ∀ i p c r, L = .fr i p c :: r → ∀ y, U F y → ∀ e, (Da.fr i p c).val W y e ≠ 0) :
     Stp W g F k j L i0 P := by
@@ -302,7 +338,7 @@ theorem step (hok : Okay' [.sub] (fetch g k)) (I : Inv W F j L i0) (R : Runs W g
   have drop : ∀ {c r}, L = .con c :: r → Inv W F 0 r i0 := fun {c r} hL =>
     I.perm (fun _ => rfl) (fun i p c h => I.sg i p c (by rw [hL]; exact List.mem_cons_of_mem _ h)) (.inl (by rw [hL, ids_cons]; rfl)) (fun i h => by rw [hL]; exact List.mem_cons_of_mem _ h)
   have less : ∀ {j'}, L ≠ [] → Inv W F j' L i0 := fun {j'} h => ⟨fun e => absurd e h, I.sg, I.nd, I.al, I.fx, I.lt⟩
-  rcases hok with e | e | e | e | e | e | e | e | ⟨e, _⟩
+  rcases hok with (e | e | e | e | e | e | e | e | ⟨e, _⟩) | e
   · exact ⟨true, [], L, j, i0, .st (.inl e), fun y _ b => by rw [e]; rfl, I, nP⟩
   · -- ㅎ
     obtain ⟨y, hy⟩ := U_ex F
@@ -513,5 +549,14 @@ theorem step (hok : Okay' [.sub] (fetch g k)) (I : Inv W F j L i0) (R : Runs W g
                   rw [fr_val hx.2, fr_val hx.2, fr_val hx'.2, fr_val hx'.2, fl_at, fl_ne n1, fl_ne (Ne.symm n1), fl_at, e1, e2]
                   rcases hx.1 with rfl | rfl <;> rcases hx'.1 with rfl | rfl <;> simp [bit] <;> omega] at q1
               exact clash R hy hy' hx.2 (by rw [fl_ne n1, fl_at]; cases y x <;> decide) (fun i hi _ => same i (by omega) (by omega)) q1 (q _ true) (Nat.le_refl _)
+  · -- 망
+    rcases sp L with hL | ⟨a, r, hL⟩
+    · exact empty (by rw [e]; decide) (fun _ => by rw [e]; rfl) hL
+    · refine (noNum R hP e hL fun y => ?_).elim
+      have := (hm a (by simp [hL])).1
+      cases a with
+      | lt i => exact this.elim
+      | con c => rfl
+      | fr i p c => rw [fr_val (front hL).1, fr_val (front hL).1]
 
 end Aheui.Wall

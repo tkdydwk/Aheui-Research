@@ -411,7 +411,7 @@ omit Ln H6
 variable {src : List Char}
 
 /-- **한글이 8자 이하이고 산술이 `타` 뿐이고 `ㅃ` 이 한 칸이면 풀이가 없다.** `ㅊ` 의 수와 모음, 나머지 글자, 배치에 조건이 없다. -/
-theorem no_sub_one (h : SolM src) (h8 : hangulCount src ≤ 8) (hok : ∀ k, Okay' [.sub] (fetch (rows src) k)) (h1 : ∀ k k', fetch (rows src) k = .dup → fetch (rows src) k' = .dup → k.p = k'.p) : False := by
+theorem no_sub_one (h : SolM src) (h8 : hangulCount src ≤ 8) (hok : ∀ k, Okq [.sub] (fetch (rows src) k)) (h1 : ∀ k k', fetch (rows src) k = .dup → fetch (rows src) k' = .dup → k.p = k'.p) : False := by
   have hc : hangulCount src ≤ 2^20 := by omega
   -- 싸 를 `마` 로 바꾸어도 다른 명령은 그대로 있다
   have us : ∀ {o}, o ≠ .mov 0 → (∀ s0, Solves wrap64 s0 → Uses s0 o) → Uses src o := fun {o} hn hu => by

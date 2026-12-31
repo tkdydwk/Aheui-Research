@@ -399,11 +399,11 @@ theorem flat2 (T : Two g a b') : ∀ n {x : Pt} {m}, Fin g x.c n x.k x.j → Rem
 variable {src : List Char}
 
 /-- **산술이 `타` 뿐이고 `ㅃ` 을 지나 나가는 길이 둘 이하이면 풀이가 없다.** `ㅊ` 의 수와 모음, 배치에 조건이 없고, 한글은 2^20 자까지 된다. -/
-theorem no_two (h : SolM src) (hc : hangulCount src ≤ 2^20) (hok : ∀ k, Okay' [.sub] (fetch (rows src) k)) (T : Two (rows src) a b') : False :=
+theorem no_two (h : SolM src) (hc : hangulCount src ≤ 2^20) (hok : ∀ k, Okq [.sub] (fetch (rows src) k)) (T : Two (rows src) a b') : False :=
   no_room h hc hok (room_of_flat fun b k c m hr ha hm => by obtain ⟨n, hn⟩ := hm.fin; exact flat2 T n hn hm ha hr rfl) (by decide)
 
 /-- `ㅃ` 의 모음에 방향이 있고 `ㅃ` 이 한 칸이면 나가는 길은 하나이다. -/
-theorem no_dup_dir (h : SolM src) (hc : hangulCount src ≤ 2^20) (hok : ∀ k, Okay' [.sub] (fetch (rows src) k)) {r c ch d s} (h1 : ∀ k, fetch (rows src) k = .dup → k.r = r ∧ k.c = c)
+theorem no_dup_dir (h : SolM src) (hc : hangulCount src ≤ 2^20) (hok : ∀ k, Okq [.sub] (fetch (rows src) k)) {r c ch d s} (h1 : ∀ k, fetch (rows src) k = .dup → k.r = r ∧ k.c = c)
     (hch : cellAt (rows src) r c = some ch) (hF : ∀ d' s', turn ch d' s' = (d, s)) : False := by
   refine no_two (a := next (rows src) ⟨r, c, d, s⟩ true) (b' := next (rows src) ⟨r, c, d, s⟩ true) h hc hok fun k _ hk _ => .inl ?_
   obtain ⟨rfl, rfl⟩ := h1 k hk

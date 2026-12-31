@@ -124,22 +124,24 @@ def Early (src : List Char) (a : Nat) : Prop := ∃ o k x, x ≠ [] ∧ x <:+ hd
   ∀ z n T, veval wrap64 (rows src) n start 0 [] ((hd9 ++ text (bl 444 0 a)) ++ z) = some T →
     ∃ m T', veval wrap64 (rows src) m k 21 [] (x ++ z) = some T' ∧ T = o ++ T'
 
-theorem solve_veval {A} (h : Solves wrap64 src) (hok : ∀ k, Okay A (fetch (rows src) k)) (xs) (hv : Valid xs) :
+theorem solve_vevaln {A} (h : Solves wrap64 src) (hok : ∀ k, Okn A (fetch (rows src) k)) (xs) (hv : Valid xs) :
     ∃ n T, veval wrap64 (rows src) n start 0 [] (inputText xs) = some T ∧ Accept xs T := by
   obtain ⟨n, T, e, ha⟩ := h xs hv
-  exact ⟨n, T, by rw [← eval_view (w := wrap64) hok n start (mem0 xs) 0 [] (inputText xs) ⟨rfl, rfl, rfl, .inl ⟨rfl, rfl⟩⟩]; exact e, ha⟩
+  exact ⟨n, T, by rw [← eval_viewn (w := wrap64) hok n start (mem0 xs) 0 [] (inputText xs) ⟨rfl, rfl, rfl, .inl ⟨rfl, rfl⟩⟩]; exact e, ha⟩
+theorem solve_veval {A} (h : Solves wrap64 src) (hok : ∀ k, Okay A (fetch (rows src) k)) (xs) (hv : Valid xs) :
+    ∃ n T, veval wrap64 (rows src) n start 0 [] (inputText xs) = some T ∧ Accept xs T := solve_vevaln h (fun k => .inl (hok k)) xs hv
 
 theorem inp_split {a} (hlt : a < 6^444) (f : List Char) : (hd9 ++ text (ba a)) ++ f = (hd9 ++ text (bl 444 0 a)) ++ (yy ++ f) := by
   rw [ba_split hlt]; simp
 
-theorem late_card {A} (h : Solves wrap64 src) (hc : hangulCount src ≤ 2^20) (hok : ∀ k, Okay A (fetch (rows src) k)) :
+theorem late_card {A} (h : Solves wrap64 src) (hc : hangulCount src ≤ 2^20) (hok : ∀ k, Okn A (fetch (rows src) k)) :
     Card (fun a => a < 6^444 ∧ ¬ Early src a) (nS + (nX * NB + NA * nK nW)) := by
   classical
   have cut := cut_ph src
-  have hok' : ∀ k, Okay A (fetch (rows (src.map ph)) k) := by
+  have hok' : ∀ k, Okn A (fetch (rows (src.map ph)) k) := by
     intro k
     by_cases hs : fetch (rows src) k = .sel 21
-    · rw [cut.sel k hs]; exact .inr (.inl rfl)
+    · rw [cut.sel k hs]; exact .inl (.inr (.inl rfl))
     · rw [(cut.same k hs).1]; exact hok k
   have ho : ∀ k, OneStack 0 (fetch (rows (src.map ph)) k) := by
     intro k
@@ -148,18 +150,18 @@ theorem late_card {A} (h : Solves wrap64 src) (hc : hangulCount src ≤ 2^20) (h
       by_cases hs : fetch (rows src) k = .sel 21
       · rw [cut.sel k hs] at hj; cases hj
       · rw [(cut.same k hs).1] at hj
-        rcases hok k with e | e | e | e | e | e | e | e | ⟨_, e⟩ | e
+        rcases hok k with (e | e | e | e | e | e | e | e | ⟨_, e⟩ | e) | e
         all_goals first | (rw [hj] at e; cases e; done) | skip
         · exact hs e
         · rw [hj] at e; simp [arith] at e
     exact ⟨fun j hj => absurd hj (hns j), fun _ _ => rfl⟩
   have hc' : hangulCount (src.map ph) ≤ 2^20 := by rw [hc_ph]; exact hc
-  have view := solve_veval h hok
+  have view := solve_vevaln h hok
   have toS : ∀ xs n o, veval wrap64 (rows (src.map ph)) n start 0 [] (inputText xs) = some o →
       seval wrap64 (rows (src.map ph)) n ⟨q00, [], inputText xs⟩ = some o := by
     intro xs n o e
     rw [← eval_sview (w := wrap64) (t := 0) (by decide) ho n (mem0 xs) q00 [] (inputText xs) ⟨rfl, rfl, rfl, rfl, .inl ⟨rfl, rfl⟩⟩]
-    rw [← eval_view (w := wrap64) hok' n start (mem0 xs) 0 [] (inputText xs) ⟨rfl, rfl, rfl, .inl ⟨rfl, rfl⟩⟩] at e
+    rw [← eval_viewn (w := wrap64) hok' n start (mem0 xs) 0 [] (inputText xs) ⟨rfl, rfl, rfl, .inl ⟨rfl, rfl⟩⟩] at e
     exact e
   have tot : ∀ a, a < 6^444 ∧ ¬ Early src a → (∃ c, VS src c ∧ RS src a c) ∨ OneS (src.map ph) (WV (rows src)) (WE (rows src)) (a % NA) (a / NA) := by
     intro a ⟨hlt, hne⟩
@@ -226,7 +228,7 @@ theorem early_sel {A} (h : Solves wrap64 src) (hc : hangulCount src ≤ 2^20) (h
   apply Classical.byContradiction
   intro hno
   have cd : Card (fun a : Nat => a < 6^444) (nS + (nX * NB + NA * nK nW)) :=
-    (late_card h hc hok).sub fun a ha => ⟨ha, fun he => hno ⟨a, ha, he⟩⟩
+    (late_card h hc fun k => .inl (hok k)).sub fun a ha => ⟨ha, fun he => hno ⟨a, ha, he⟩⟩
   exact absurd numEarly (Nat.not_lt.2 cd.le)
 
 end Aheui

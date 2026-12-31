@@ -1,4 +1,5 @@
 import OneWord
+import Reach
 /-! # `맣` 에 닿기 전까지의 갈림길을 세는 법
   코드의 자리와 큐 맨 앞의 값에 대해 아는 것을 함께 상태(`Front`)로 놓는다. 아는 것은 다음 셋이다.
   * 그 값이 몇 번 잇달아 있는가, * 입력에 따라 달라지는 값인가, * 0 인지 아닌지를 이미 아는가.
@@ -34,20 +35,6 @@ inductive Drift (g : List (List Char)) : Front → Front → Prop where
 inductive Can (g : List (List Char)) : Front → Prop where
   | pr {x} : fetch g x.k = .printChr → Can g x
   | go {x y} : Drift g ⟨x.k, x.m, false, x.c⟩ y → Can g y → Can g x
-
-/-- 명령 o 를 지나며 f 로 나갈 수 있다. 끝난 뒤에는 못 가고, 빈칸, `밯`, `상` 에서는 뒤집히지 않는다. -/
-def Pass (o : Op) (f : Bool) : Prop := o ≠ .halt ∧ (f = false → o ≠ .nop ∧ o ≠ .readChr ∧ o ≠ .sel 21)
-theorem pass_of {o s l i f out s' l' i'} (e : vexec wrap64 o s l i = .ok f out s' l' i') : Pass o f := by
-  refine ⟨fun h => ?_, fun hf => ⟨fun h => ?_, fun h => ?_, fun h => ?_⟩⟩ <;> subst h
-  · cases e
-  · subst hf; cases e
-  · subst hf; cases i <;> cases e
-  · subst hf; cases e
-
-/-- 시작점에서 갈 수 있는 자리 -/
-inductive Reach (g : List (List Char)) : Ctl → Prop where
-  | st : Reach g start
-  | go {k f} : Reach g k → Pass (fetch g k) f → Reach g (next g k f)
 
 /-- 놀이에서 나올 수 있는 상태 -/
 inductive Seen (g : List (List Char)) : Front → Prop where
@@ -230,23 +217,6 @@ theorem out_nil {A o s l i f out s' l' i'} (ho : Okay A o) (hp : o ≠ .printChr
     · split at e <;> cases e; rfl
     · cases e; rfl
   · subst h; cases l <;> cases e <;> rfl
-
-theorem st_21 {A o l i f out s l' i'} (ho : Okay A o) (e : vexec wrap64 o 21 l i = .ok f out s l' i') : s = 21 := by
-  rcases ho with h | h | h | h | h | h | h | h | ⟨_, h⟩ | h
-  · rw [h] at e; cases e; rfl
-  · rw [h] at e; cases e
-  · rw [h] at e; cases l <;> cases e <;> rfl
-  · rw [h] at e; cases l <;> cases e <;> rfl
-  · rw [h] at e; cases l <;> cases e <;> rfl
-  · rw [h] at e; cases i <;> cases e <;> rfl
-  · rw [h] at e; cases l <;> cases e <;> rfl
-  · rw [h] at e; cases e; rfl
-  · obtain ⟨p, hp⟩ := arith_bin (w := wrap64) h
-    rw [vexec_bin hp] at e; unfold vbin at e
-    split at e
-    · split at e <;> cases e; rfl
-    · cases e; rfl
-  · rw [h] at e; cases l <;> cases e <;> rfl
 
 /-- 큐 l 의 맨 앞이 x 가 말하는 대로이다. -/
 def Rl (m : Nat) (c : Option Bool) (l : List Int) : Prop :=
