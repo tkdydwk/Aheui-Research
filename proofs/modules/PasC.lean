@@ -6,6 +6,7 @@ import PasB
 set_option linter.unusedSectionVars false
 namespace Aheui.Quot
 open Wall
+theorem hd {a b : Nat} (h : a = 50 ∧ b = 52 ∨ a = 52 ∧ b = 54) : 50 ≤ a ∧ a ≤ 57 ∧ 50 ≤ b ∧ b ≤ 57 ∧ a ≠ b := by omega
 
 /-- 숫자를 막 넣은 때에 그 위에 놓이는 것은 그 숫자와 0, 1 뿐이다. -/
 def ch0 (a b l0 : Nat) (tb : List (Ky × List Ky)) : Bool := tb.all fun e => !ke e.1 (l0, a, b) || e.2.all fun w => decide (l0 < w.1) || decide (w.2 = ((a : Int), (b : Int)) ∨ w.2.1 = w.2.2 ∧ 0 ≤ w.2.1 ∧ w.2.1 ≤ 1)
@@ -20,7 +21,6 @@ theorem B0 : ch0 52 54 3 tB = true := by decide +kernel
 
 /-- 숫자를 읽기 전에 통로에 있을 수 있는 값: a, b 로 나눈 몫이 같다. -/
 def E1 (a : Nat) (z : Int × Int) : Prop := z.1 = z.2 ∧ (0 ≤ z.1 ∧ z.1 < a ∨ 55 ≤ z.1 ∧ z.1 ≤ 57)
-def Ag (a b : Nat) (z : Int × Int) : Prop := z.1.natAbs ≤ 57 ∧ z.2.natAbs ≤ 57 ∧ (z.1.natAbs = a ↔ z.2.natAbs = b) ∧ (z.1.natAbs = b ↔ z.2.natAbs = a)
 inductive Cp (a b l0 : Nat) (K : Ky → Prop) (R : Ky → Ky → Prop) (t : Nat) : Nat → List (Int × Int) → Prop where
   | base {τ v D} : τ ≤ t → R (l0, a, b) (τ, v) → Ra a b v → (∀ d ∈ D, E1 a d) → Cp a b l0 K R t τ (v :: D)
   | up {τ τ' v u l} : Cp a b l0 K R t τ (v :: l) → R (τ, v) (τ', u) → τ' ≤ t → Cp a b l0 K R t τ' (u :: v :: l)
@@ -57,18 +57,14 @@ theorem E1.dv (hu : E1 a u) (hv : E1 a v) (h0 : u.1 ≠ 0) : E1 a (dv v u) := by
   refine ⟨by show v.1.fdiv u.1 = v.2.fdiv u.2; rw [a1, b1], ?_⟩
   show 0 ≤ v.1.fdiv u.1 ∧ v.1.fdiv u.1 < a ∨ 55 ≤ v.1.fdiv u.1 ∧ v.1.fdiv u.1 ≤ 57
   omega
-theorem Ra.ne0 (h : Ra a b z) : z.1 ≠ 0 ∧ z.2 ≠ 0 ∧ z.1.natAbs = a ∧ z.2.natAbs = b := by rcases h with rfl | rfl <;> simp only <;> omega
-theorem Eg.ag (h : Eg a b z) : Ag a b z := by unfold Eg at h; unfold Ag; omega
-theorem Ra.ag (h : Ra a b z) : Ag a b z := by have := Ra.ne0 hab h; unfold Ag; omega
-theorem Ag.sw (h : Ag a b (Sw z)) : Ag a b z := by unfold Ag Sw at h; unfold Ag; simp only at h; omega
 theorem Da.ag (h : Da a b z) : Ag a b z := by
   rcases h with h | h | h
   · unfold Ag; omega
-  · exact Ra.ag hab h
-  · exact Eg.ag hab h
+  · exact Ra.ag (hd hab) h
+  · exact Eg.ag (hd hab) h
 /-- a 를 다른 것으로 나누거나 a 로 나누면 a 가 없어진다. -/
 theorem lost_dv (hv : v.1.natAbs ≤ 57) (hv' : v.2.natAbs ≤ 57) (h : Ra a b u) : (dv v u).1.natAbs ≤ 29 ∧ (dv v u).2.natAbs ≤ 29 := by
-  have := Ra.ne0 hab h
+  have := Ra.ne0 (hd hab) h
   exact ⟨dv_big (by omega) hv this.1 (by omega), dv_big (by omega) hv' this.2.1 (by omega)⟩
 
 theorem Cp.ne (h : Cp a b l0 K R t τ l) : ∃ v l', l = v :: l' := by cases h <;> exact ⟨_, _, rfl⟩
@@ -79,7 +75,7 @@ theorem Cp.mono {t'} (h : Cp a b l0 K R t τ l) (ht : t ≤ t') : Cp a b l0 K R 
 include tb
 theorem Cp.top (h : Cp a b l0 K R t τ (v :: l)) : K (τ, v) ∧ τ ≤ t ∧ (v.1 = 0 ↔ v.2 = 0) := by
   cases h with
-  | base a b c d => exact ⟨tb.key b, a, by have := Ra.ne0 hab c; omega⟩
+  | base a b c d => exact ⟨tb.key b, a, by have := Ra.ne0 (hd hab) c; omega⟩
   | up a b c => exact ⟨tb.key b, c, tb.zero b⟩
 theorem Cp.mem (h : Cp a b l0 K R t τ l) : (∃ z ∈ l, Ra a b z) ∧ ∀ z ∈ l, E1 a z ∨ Da a b z ∧ (t ≤ 2 → 0 ≤ z.1 ∧ z.1 ≤ 50) := by
   induction h with
@@ -145,7 +141,7 @@ theorem Cp.op (h : Cp a b l0 K R μ τ (u :: v :: l)) (h0 : u.1 ≠ 0) :
     · rcases List.mem_cons.1 hz with rfl | hz
       · rcases top0 h2 h1 hμ with rfl | q
         · exact E1.dvr hab hv
-        · have := E1.ne hab q; have := Ra.ne0 hab h3; omega
+        · have := E1.ne hab q; have := Ra.ne0 (hd hab) h3; omega
       · exact h4 z (by simp [hz])
   | up h1 h2 h3 =>
     cases h1 with
@@ -193,9 +189,9 @@ theorem Ps.ag (h : Ps a b l0 cs K R μ l la) : (∀ z ∈ l, Ag a b z) ∧ Ag a 
   have e1 : ∀ z, E1 a z → Ag a b z := fun z h => by unfold E1 at h; unfold Ag; omega
   have cp : ∀ {τ}, Cp a b l0 K R μ τ l → ∀ z ∈ l, Ag a b z := fun h z hz => ((Cp.mem tb hab h).2 z hz).elim (e1 z) fun q => Da.ag hab q.1
   rcases h with ⟨_, rfl, h | ⟨_, h⟩⟩ | ⟨_, ⟨c, hc, rfl⟩, _, h⟩
-  · exact ⟨fun z hz => e1 z (h z hz), Ra.ag hab (.inl rfl)⟩
-  · exact ⟨cp h, Ra.ag hab (.inl rfl)⟩
-  · exact ⟨cp h, Eg.ag hab (hcs _ hc)⟩
+  · exact ⟨fun z hz => e1 z (h z hz), Ra.ag (hd hab) (.inl rfl)⟩
+  · exact ⟨cp h, Ra.ag (hd hab) (.inl rfl)⟩
+  · exact ⟨cp h, Eg.ag (hd hab) (hcs _ hc)⟩
 
 /-! ### 통로: 두 숫자 가운데 많아야 하나가 있다 -/
 /-- t 글자를 읽었을 때의 통로. y 는 둘째 숫자의 번호이다. -/
@@ -208,12 +204,12 @@ def Lq (a b : Nat) (l : List (Int × Int)) (la : Int × Int) (l' : List (Int × 
 variable {y : Nat} {l' : List (Int × Int)} {la' : Int × Int}
 theorem lq_of (h : Ps a b l0 cs K R μ l la) (h' : Lp a b l' la') : Lq a b l la l' la' := by
   refine ⟨a, .inl rfl, ?_, fun z hz => (h'.1 z hz).1, h'.2.1⟩
-  exact (Ps.has tb hab h).imp (fun ⟨z, h1, h2⟩ => ⟨z, h1, (Ra.ne0 hab h2).2.2.1⟩) fun h => (Ra.ne0 hab h).2.2.1
+  exact (Ps.has tb hab h).imp (fun ⟨z, h1, h2⟩ => ⟨z, h1, (Ra.ne0 (hd hab) h2).2.2.1⟩) fun h => (Ra.ne0 (hd hab) h).2.2.1
 theorem lq_sw (h : Ps a b l0 cs K R μ (l.map Sw) (Sw la)) (h' : Lp a b (l'.map Sw) (Sw la')) : Lq a b l la l' la' := by
   refine ⟨b, .inr rfl, ?_, fun z hz => (h'.1 (Sw z) (List.mem_map_of_mem hz)).2, h'.2.2⟩
-  refine (Ps.has tb hab h).imp (fun ⟨z, h1, h2⟩ => ?_) fun h => (Ra.ne0 hab h).2.2.2
+  refine (Ps.has tb hab h).imp (fun ⟨z, h1, h2⟩ => ?_) fun h => (Ra.ne0 (hd hab) h).2.2.2
   obtain ⟨x, hx, rfl⟩ := List.mem_map.1 h1
-  exact ⟨x, hx, (Ra.ne0 hab h2).2.2.2⟩
+  exact ⟨x, hx, (Ra.ne0 (hd hab) h2).2.2.2⟩
 theorem Pp.tail (h : Pp a b l0 y cs K R t (v :: l) la) : Pp a b l0 y cs K R t l la ∨ Lq a b (v :: l) la l la := by
   rcases h with ⟨h, h'⟩ | ⟨μ, m, h⟩ | ⟨ht, μ, m, h⟩
   · exact .inl (.inl ⟨fun z hz => h z (by simp [hz]), h'⟩)
@@ -232,11 +228,6 @@ theorem Pp.zero (h : Pp a b l0 y cs K R t (v :: l) la) : v.1 = 0 ↔ v.2 = 0 := 
   · rw [(h v (by simp)).1.1]
   · exact Ps.zero tb hab h
   · exact (Ps.zero (v := Sw v) (l := l.map Sw) tb hab h).symm
-omit tb hab hcs h00 in
-theorem Eg.dv (hu : Eg a b u) (hv : Eg a b v) (h0 : u.1 ≠ 0) (ha : 48 ≤ a ∧ 48 ≤ b) : Eg a b (dv v u) := by
-  obtain ⟨a1, a2, a3, a4⟩ := hu; obtain ⟨b1, b2, b3, b4⟩ := hv
-  have ds := div_small a2 b2 h0
-  exact ⟨by show v.1.fdiv u.1 = v.2.fdiv u.2; rw [a1, b1], ds.1, by show (v.1.fdiv u.1).natAbs ≠ a; omega, by show (v.1.fdiv u.1).natAbs ≠ b; omega⟩
 theorem Pp.op (h : Pp a b l0 y cs K R t (u :: v :: l) la) (h0 : u.1 ≠ 0) : Pp a b l0 y cs K R t (dv v u :: l) la ∨ Lq a b (u :: v :: l) la (dv v u :: l) la := by
   have h0' : u.2 ≠ 0 := fun e => h0 ((Pp.zero tb hab hcs h00 h).2 e)
   rcases h with ⟨h, h'⟩ | ⟨μ, m, h⟩ | ⟨ht, μ, m, h⟩
@@ -249,10 +240,10 @@ theorem Pp.op (h : Pp a b l0 y cs K R t (u :: v :: l) la) (h0 : u.1 ≠ 0) : Pp 
   · exact (Ps.op (u := Sw u) (v := Sw v) (l := l.map Sw) tb hab hcs h00 h h0').imp (fun q => .inr (.inr ⟨ht, μ, m, q⟩)) (lq_sw (l := u :: v :: l) (l' := dv v u :: l) tb hab hcs h00 h)
 theorem Pp.ag (h : Pp a b l0 y cs K R t l la) : (∀ z ∈ l, Ag a b z) ∧ Ag a b la := by
   rcases h with ⟨h, h'⟩ | ⟨μ, m, h⟩ | ⟨ht, μ, m, h⟩
-  · exact ⟨fun z hz => Eg.ag hab (h z hz).1, Eg.ag hab h'.1⟩
+  · exact ⟨fun z hz => Eg.ag (hd hab) (h z hz).1, Eg.ag (hd hab) h'.1⟩
   · exact Ps.ag tb hab hcs h00 h
   · have := Ps.ag tb hab hcs h00 h
-    exact ⟨fun z hz => Ag.sw hab (this.1 (Sw z) (List.mem_map_of_mem hz)), Ag.sw hab this.2⟩
+    exact ⟨fun z hz => Ag.sw (hd hab) (this.1 (Sw z) (List.mem_map_of_mem hz)), Ag.sw (hd hab) this.2⟩
 /-- 두 실행에서 같은 글자를 읽는다. -/
 theorem Pp.rd {t' μ' c} (h : Pp a b l0 y cs K R t l la) (h1 : t < 8 ∧ t' = t + 1 ∧ μ' = t + 1 ∨ t = 8 ∧ t' = 8 ∧ μ' = 9) (hl : l0 < μ') (hc : (μ', c) ∈ cs) (he : t' ≤ y → E1 a (c, c)) :
     Pp a b l0 y cs K R t' ((c, c) :: l) (c, c) ∨ Lq a b l la ((c, c) :: l) (c, c) := by

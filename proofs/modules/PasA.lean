@@ -4,12 +4,6 @@ import TabP
   통로는 마지막에 넣은 값을 따로 기억하고, `ㅃ` 은 그 값을 넣는다. 그래서 시각은 마지막으로 넣은 글자의 번호이다. 다른 것은 `Quot.lean` 의 표와 같다. -/
 namespace Aheui.Quot
 
-/-- 두 실행에서 자리가 바뀐 두 숫자 -/
-def Ra (a b : Nat) (z : Int × Int) : Prop := z = ((a : Int), (b : Int)) ∨ z = (-(a : Int), -(b : Int))
-instance {a b z} : Decidable (Ra a b z) := by unfold Ra; infer_instance
-/-- 두 실행에서 같고 a 도 b 도 아닌 값 -/
-def Eg (a b : Nat) (z : Int × Int) : Prop := z.1 = z.2 ∧ z.1.natAbs ≤ 57 ∧ z.1.natAbs ≠ a ∧ z.1.natAbs ≠ b
-instance {a b z} : Decidable (Eg a b z) := by unfold Eg; infer_instance
 def Da (a b : Nat) (z : Int × Int) : Prop := z.1.natAbs ≤ 49 ∧ z.2.natAbs ≤ 49 ∨ Ra a b z ∨ Eg a b z
 instance {a b z} : Decidable (Da a b z) := by unfold Da; infer_instance
 

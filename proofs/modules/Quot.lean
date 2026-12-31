@@ -4,6 +4,7 @@ import TabQ
 /-! # `나` 와 다른 저장 공간: 2 와 6 을 알아볼 수 없다
   입력 `3⏎2⏎6⏎0⏎` 과 `3⏎6⏎2⏎0⏎` 을 나란히 돌린다. 정답은 같다.
   스택에 든 2 (둘째 실행에서는 6) 위에는 그 사본과 나중에 읽은 글자로 만든 값만 놓인다. 그 값들은 표 `tb` 가 전부이고, 표에는 한쪽만 0 인 짝이 없다. 그래서 두 실행이 갈라지지 않는다. -/
+set_option linter.unusedSectionVars false
 namespace Aheui.Quot
 open Wall
 
@@ -460,9 +461,42 @@ theorem Stk.rd {z} (h : Stk t l) (h4 : t ≠ 4) (h8 : t ≤ 8) (hz : E0 z) (h3 :
   · rw [h3 (low h)]; exact .inr (.inl (h.rd h4 h8))
   · rw [h3 (low h)]; exact .inr (.inr ⟨by omega, h.rd h4 h8⟩)
 
-theorem Qu.tail (h : Qu (v :: l)) : Qu l := ⟨fun z hz => h.1 z (by simp [hz]), U2.tail (x := v.1) h.2⟩
-theorem Qu.dup (h : Qu (v :: l)) : Qu (v :: v :: l) := ⟨fun z hz => h.1 z (by simpa using hz), U2.dup (x := v.1) h.2⟩
-theorem Qu.add {z} (h : Qu l) (hz : E0 z) : Qu (l ++ [z]) := by
+/-- 두 실행에서 자리가 바뀐 두 숫자 -/
+def Ra (a b : Nat) (z : Int × Int) : Prop := z = ((a : Int), (b : Int)) ∨ z = (-(a : Int), -(b : Int))
+instance {a b z} : Decidable (Ra a b z) := by unfold Ra; infer_instance
+/-- 두 실행에서 같고 a 도 b 도 아닌 값 -/
+def Eg (a b : Nat) (z : Int × Int) : Prop := z.1 = z.2 ∧ z.1.natAbs ≤ 57 ∧ z.1.natAbs ≠ a ∧ z.1.natAbs ≠ b
+instance {a b z} : Decidable (Eg a b z) := by unfold Eg; infer_instance
+def Ag (a b : Nat) (z : Int × Int) : Prop := z.1.natAbs ≤ 57 ∧ z.2.natAbs ≤ 57 ∧ (z.1.natAbs = a ↔ z.2.natAbs = b) ∧ (z.1.natAbs = b ↔ z.2.natAbs = a)
+/-! ### 큐 -/
+def Dh (a b : Nat) (z : Int × Int) : Prop := Eg a b z ∨ Ra a b z ∨ Ra a b (Sw z)
+def Qg (a b : Nat) (l : List (Int × Int)) : Prop := (∀ z ∈ l, Dh a b z) ∧ U2 a b (l.map Prod.fst) (l.map Prod.fst)
+def Lt (a b : Nat) (l l' : List (Int × Int)) : Prop := ∃ c, (c = a ∨ c = b) ∧ (∃ z ∈ l, z.1.natAbs = c) ∧ ∀ z ∈ l', z.1.natAbs ≠ c
+section
+variable {a b : Nat} (hab : 50 ≤ a ∧ a ≤ 57 ∧ 50 ≤ b ∧ b ≤ 57 ∧ a ≠ b) {u v z : Int × Int} {l : List (Int × Int)}
+include hab
+theorem Ra.ne0 (h : Ra a b z) : z.1 ≠ 0 ∧ z.2 ≠ 0 ∧ z.1.natAbs = a ∧ z.2.natAbs = b := by rcases h with rfl | rfl <;> simp only <;> omega
+theorem Eg.ag (h : Eg a b z) : Ag a b z := by unfold Eg at h; unfold Ag; omega
+theorem Ra.ag (h : Ra a b z) : Ag a b z := by have := Ra.ne0 hab h; unfold Ag; omega
+theorem Ag.sw (h : Ag a b (Sw z)) : Ag a b z := by unfold Ag Sw at h; unfold Ag; simp only at h; omega
+omit hab in
+theorem Eg.dv (hu : Eg a b u) (hv : Eg a b v) (h0 : u.1 ≠ 0) (ha : 48 ≤ a ∧ 48 ≤ b) : Eg a b (dv v u) := by
+  obtain ⟨a1, a2, a3, a4⟩ := hu; obtain ⟨b1, b2, b3, b4⟩ := hv
+  have ds := div_small a2 b2 h0
+  exact ⟨by show v.1.fdiv u.1 = v.2.fdiv u.2; rw [a1, b1], ds.1, by show (v.1.fdiv u.1).natAbs ≠ a; omega, by show (v.1.fdiv u.1).natAbs ≠ b; omega⟩
+theorem Dh.ag {z} (h : Dh a b z) : Ag a b z := by
+  rcases h with h | h | h
+  · exact Eg.ag hab h
+  · exact Ra.ag hab h
+  · exact Ag.sw hab (Ra.ag hab h)
+theorem Dh.zero {z} (h : Dh a b z) : z.1 = 0 ↔ z.2 = 0 := by
+  rcases h with h | h | h
+  · rw [h.1]
+  · have := Ra.ne0 hab h; omega
+  · have := Ra.ne0 hab h; unfold Sw at this; simp only at this; omega
+theorem Qg.tail (h : Qg a b (v :: l)) : Qg a b l := ⟨fun z hz => h.1 z (by simp [hz]), U2.tail (x := v.1) h.2⟩
+theorem Qg.dup (h : Qg a b (v :: l)) : Qg a b (v :: v :: l) := ⟨fun z hz => h.1 z (by simpa using hz), U2.dup (x := v.1) h.2⟩
+theorem Qg.add {z} (h : Qg a b l) (hz : Eg a b z) : Qg a b (l ++ [z]) := by
   refine ⟨fun y hy => ?_, ?_⟩
   · rcases List.mem_append.1 hy with q | q
     · exact h.1 y q
@@ -472,7 +506,7 @@ theorem Qu.add {z} (h : Qu l) (hz : E0 z) : Qu (l ++ [z]) := by
     obtain ⟨_, _, c, d⟩ := hz
     exact fun e => e.elim c d
 /-- 큐에 없는 숫자를 넣는다. -/
-theorem Qu.new {z} (h : Qu l) (hz : Dq z) (hn : ∀ y ∈ l, y.1.natAbs ≠ z.1.natAbs) : Qu (l ++ [z]) := by
+theorem Qg.new {z} (h : Qg a b l) (hz : Dh a b z) (hn : ∀ y ∈ l, y.1.natAbs ≠ z.1.natAbs) : Qg a b (l ++ [z]) := by
   refine ⟨fun y hy => ?_, ?_⟩
   · rcases List.mem_append.1 hy with q | q
     · exact h.1 y q
@@ -488,12 +522,23 @@ theorem Qu.new {z} (h : Qu l) (hz : Dq z) (hn : ∀ y ∈ l, y.1.natAbs ≠ z.1.
       · rw [q] at hR; rw [hR, if_pos q]; omega
       · rw [if_neg q]; omega
     refine ⟨i, p, R ++ [z.1], by rw [List.map_append, h1]; simp, h2.imp id fun ⟨a, R', b⟩ => ⟨by simp at a ⊢; omega, R' ++ [z.1], by rw [b]; rfl⟩, e _ h3, e _ h4⟩
-theorem Qu.op (h : Qu (u :: v :: l)) (h0 : u.1 ≠ 0) : Qu (l ++ [dv v u]) ∨ Ls (u :: v :: l) (l ++ [dv v u]) := by
+theorem dh_big {z} (h : Dh a b z) (hd : z.1.natAbs = a ∨ z.1.natAbs = b) : z.1 = a ∧ z.2 = b ∨ z.1 = -a ∧ z.2 = -b ∨ z.1 = b ∧ z.2 = a ∨ z.1 = -b ∧ z.2 = -a := by
+  rcases h with q | q | q
+  · unfold Eg at q; omega
+  · rcases q with rfl | rfl <;> simp
+  · unfold Ra Sw at q; simp only [Prod.mk.injEq] at q; omega
+theorem dh_mk {z : Int × Int} (h : z.1 = a ∧ z.2 = b ∨ z.1 = -a ∧ z.2 = -b ∨ z.1 = b ∧ z.2 = a ∨ z.1 = -b ∧ z.2 = -a) : Dh a b z := by
+  right; unfold Ra Sw; obtain ⟨x, y⟩ := z; simp only [Prod.mk.injEq] at h ⊢; omega
+theorem dh_eq (hu : Dh a b u) (hv : Dh a b v) (du : u.1.natAbs = a ∨ u.1.natAbs = b) (e : u.1 = v.1) : u.2 = v.2 := by
+  have h1 := dh_big hab hu du; have h2 := dh_big hab hv (by rw [← e]; exact du)
+  clear hu hv du
+  rcases h1 with h1 | h1 | h1 | h1 <;> rcases h2 with h2 | h2 | h2 | h2 <;> omega
+theorem Qg.op (h : Qg a b (u :: v :: l)) (h0 : u.1 ≠ 0) : Qg a b (l ++ [dv v u]) ∨ Lt a b (u :: v :: l) (l ++ [dv v u]) := by
   have hu := h.1 u (by simp); have hv := h.1 v (by simp)
-  have au := hu.al; have av := hv.al
-  unfold Al at au av
-  -- 숫자 c 가 하나뿐인데 썼다
-  have lose : ∀ c, (c = 50 ∨ c = 54) → u.1 ≠ v.1 → (u.1.natAbs = c ∨ v.1.natAbs = c) → u.1.natAbs ≠ 1 → Ls (u :: v :: l) (l ++ [dv v u]) := fun c hc hne huv h1 => by
+  have ab : 50 ≤ a ∧ 50 ≤ b := by omega
+  have au : u.1.natAbs ≤ 57 ∧ u.2.natAbs ≤ 57 := ⟨(Dh.ag hab hu).1, (Dh.ag hab hu).2.1⟩
+  have av : v.1.natAbs ≤ 57 ∧ v.2.natAbs ≤ 57 := ⟨(Dh.ag hab hv).1, (Dh.ag hab hv).2.1⟩
+  have lose : ∀ c, (c = a ∨ c = b) → u.1 ≠ v.1 → (u.1.natAbs = c ∨ v.1.natAbs = c) → u.1.natAbs ≠ 1 → Lt a b (u :: v :: l) (l ++ [dv v u]) := fun c hc hne huv h1 => by
     have cnt := U2.two (p := u.1) (q := v.1) h.2 hne
     have cc : cn c (u.1 :: v.1 :: l.map Prod.fst) ≤ 1 := by rcases hc with rfl | rfl; exact cnt.1; exact cnt.2
     rw [cn_cons, cn_cons] at cc
@@ -506,67 +551,65 @@ theorem Qu.op (h : Qu (u :: v :: l)) (h0 : u.1 ≠ 0) : Qu (l ++ [dv v u]) ∨ L
         rcases huv with r | r <;> rw [if_pos r] at cc <;> omega
       · rw [List.mem_singleton.1 q]
         have := dv_big au.1 av.1 h0 h1
-        show (v.1.fdiv u.1).natAbs ≠ c; omega
-  by_cases du : u.1.natAbs = 50 ∨ u.1.natAbs = 54
+        have hc' : 50 ≤ c := by rcases hc with rfl | rfl; exact ab.1; exact ab.2
+        show (v.1.fdiv u.1).natAbs ≠ c; clear hc huv cc cnt hab au av; omega
+  have tt : Qg a b l := Qg.tail hab (Qg.tail hab h)
+  by_cases du : u.1.natAbs = a ∨ u.1.natAbs = b
   · by_cases e : u.1 = v.1
     · left
-      refine h.tail.tail.add ?_
-      have e2 : u.2 = v.2 := by
-        have rr : ∀ z, Dq z → (z.1.natAbs = 50 ∨ z.1.natAbs = 54) → z.1 = 50 ∧ z.2 = 54 ∨ z.1 = -50 ∧ z.2 = -54 ∨ z.1 = 54 ∧ z.2 = 50 ∨ z.1 = -54 ∧ z.2 = -50 := fun z hz hd => by
-          rcases hz with q | q | q
-          · unfold E0 at q; omega
-          · rcases q with rfl | rfl <;> simp
-          · have : Sw z = (50, 54) ∨ Sw z = (-50, -54) := q
-            simp only [Sw, Prod.mk.injEq] at this; omega
-        have := rr u hu du; have := rr v hv (by omega); omega
+      refine Qg.add hab tt ?_
+      have e2 : u.2 = v.2 := dh_eq hab hu hv du e
       have r1 : v.1.fdiv u.1 = 1 := by rw [e]; exact dv_self av.1 (by omega)
-      have r2 : v.2.fdiv u.2 = 1 := by rw [e2]; exact dv_self av.2.1 (by omega)
-      show E0 (v.1.fdiv u.1, v.2.fdiv u.2)
-      rw [r1, r2]; unfold E0; decide
+      have r2 : v.2.fdiv u.2 = 1 := by rw [e2]; exact dv_self av.2 (fun q => h0 (e.trans ((Dh.zero hab hv).2 q)))
+      show Eg a b (v.1.fdiv u.1, v.2.fdiv u.2)
+      rw [r1, r2]; exact ⟨rfl, (by decide : (1 : Int).natAbs ≤ 57), by show 1 ≠ a; omega, by show 1 ≠ b; omega⟩
     · exact .inr (lose _ du e (.inl rfl) (by omega))
-  · have eu : E0 u := by
+  · have eu : Eg a b u := by
       rcases hu with q | q | q
       · exact q
-      · exact absurd (by rcases q with rfl | rfl <;> simp) du
-      · have : Sw u = (50, 54) ∨ Sw u = (-50, -54) := q
-        simp only [Sw, Prod.mk.injEq] at this; omega
-    by_cases dv' : v.1.natAbs = 50 ∨ v.1.natAbs = 54
+      · have := Ra.ne0 hab q; omega
+      · have := Ra.ne0 hab q; unfold Sw at this; simp only at this; omega
+    by_cases dv' : v.1.natAbs = a ∨ v.1.natAbs = b
     · have ne : u.1 ≠ v.1 := fun e => du (by rw [e]; exact dv')
       by_cases h1 : u.1.natAbs = 1
       · left
         have cnt := U2.two (p := u.1) (q := v.1) h.2 ne
         rw [cn_cons, cn_cons, cn_cons, cn_cons] at cnt
-        have hz : (dv v u).1.natAbs = v.1.natAbs ∧ Dq (dv v u) := by
+        have big := dh_big hab hv dv'
+        have hz : (dv v u).1.natAbs = v.1.natAbs ∧ Dh a b (dv v u) := by
           have p1 : u.1 = 1 ∧ u.2 = 1 ∨ u.1 = -1 ∧ u.2 = -1 := by have := eu.1; omega
-          rcases p1 with ⟨a, b⟩ | ⟨a, b⟩
-          · have : dv v u = v := by show (v.1.fdiv u.1, v.2.fdiv u.2) = v; rw [a, b, (dv_one av.1).1, (dv_one av.2.1).1]
+          rcases p1 with ⟨p, q⟩ | ⟨p, q⟩
+          · have : dv v u = v := by show (v.1.fdiv u.1, v.2.fdiv u.2) = v; rw [p, q, (dv_one av.1).1, (dv_one av.2).1]
             rw [this]; exact ⟨rfl, hv⟩
-          · have : dv v u = (-v.1, -v.2) := by show (v.1.fdiv u.1, v.2.fdiv u.2) = _; rw [a, b, (dv_one av.1).2, (dv_one av.2.1).2]
-            rw [this]; refine ⟨by show (-v.1).natAbs = _; omega, ?_⟩
-            rcases hv with q | q | q
-            · unfold E0 at q; omega
-            · right; left; rcases q with rfl | rfl <;> simp [Rt]
-            · right; right
-              have : Sw v = (50, 54) ∨ Sw v = (-50, -54) := q
-              show (-v.2, -v.1) = _ ∨ (-v.2, -v.1) = _
-              simp only [Sw, Prod.mk.injEq] at this ⊢; omega
-        refine h.tail.tail.new hz.2 fun y hy => ?_
+          · have : dv v u = (-v.1, -v.2) := by show (v.1.fdiv u.1, v.2.fdiv u.2) = _; rw [p, q, (dv_one av.1).2, (dv_one av.2).2]
+            rw [this]; refine ⟨by show (-v.1).natAbs = _; omega, dh_mk hab ?_⟩
+            clear hu hv au av cnt lose tt h; simp only
+            rcases big with ⟨r, r'⟩ | ⟨r, r'⟩ | ⟨r, r'⟩ | ⟨r, r'⟩ <;> rw [r, r'] <;> omega
+        refine Qg.new hab tt hz.2 fun y hy => ?_
         rw [hz.1]
         rcases dv' with q | q
-        · have := cnt.1; rw [if_pos (show v.1.natAbs = (50 : Int).natAbs from q)] at this
-          have := (cn_zero (x := (50 : Int).natAbs) (S := l.map Prod.fst)).1 (by omega) y.1 (List.mem_map_of_mem hy)
+        · have := cnt.1; rw [if_pos (show v.1.natAbs = (a : Int).natAbs from q)] at this
+          have := (cn_zero (x := (a : Int).natAbs) (S := l.map Prod.fst)).1 (by omega) y.1 (List.mem_map_of_mem hy)
           rw [q]; exact this
-        · have := cnt.2; rw [if_pos (show v.1.natAbs = (54 : Int).natAbs from q)] at this
-          have := (cn_zero (x := (54 : Int).natAbs) (S := l.map Prod.fst)).1 (by omega) y.1 (List.mem_map_of_mem hy)
+        · have := cnt.2; rw [if_pos (show v.1.natAbs = (b : Int).natAbs from q)] at this
+          have := (cn_zero (x := (b : Int).natAbs) (S := l.map Prod.fst)).1 (by omega) y.1 (List.mem_map_of_mem hy)
           rw [q]; exact this
       · exact .inr (lose _ dv' ne (.inr rfl) h1)
-    · have ev : E0 v := by
+    · have ev : Eg a b v := by
         rcases hv with q | q | q
         · exact q
-        · exact absurd (by rcases q with rfl | rfl <;> simp) dv'
-        · have : Sw v = (50, 54) ∨ Sw v = (-50, -54) := q
-          simp only [Sw, Prod.mk.injEq] at this; omega
-      exact .inl (h.tail.tail.add (eu.dv ev h0))
+        · have := Ra.ne0 hab q; omega
+        · have := Ra.ne0 hab q; unfold Sw at this; simp only at this; omega
+      exact .inl (Qg.add hab tt (Eg.dv eu ev h0 (by omega)))
+end
+
+theorem d5 : 50 ≤ 50 ∧ 50 ≤ 57 ∧ 50 ≤ 54 ∧ 54 ≤ 57 ∧ 50 ≠ 54 := by decide
+
+theorem Qu.tail (h : Qu (v :: l)) : Qu l := Qg.tail d5 h
+theorem Qu.dup (h : Qu (v :: l)) : Qu (v :: v :: l) := Qg.dup d5 h
+theorem Qu.add {z} (h : Qu l) (hz : E0 z) : Qu (l ++ [z]) := Qg.add d5 h hz
+theorem Qu.new {z} (h : Qu l) (hz : Dq z) (hn : ∀ y ∈ l, y.1.natAbs ≠ z.1.natAbs) : Qu (l ++ [z]) := Qg.new d5 h hz hn
+theorem Qu.op (h : Qu (u :: v :: l)) (h0 : u.1 ≠ 0) : Qu (l ++ [dv v u]) ∨ Ls (u :: v :: l) (l ++ [dv v u]) := Qg.op d5 h h0
 
 /-- 두 입력을 한 글자씩 짝지은 것 -/
 def I : List (Char × Char) := [('3', '3'), ('\n', '\n'), ('2', '6'), ('\n', '\n'), ('6', '2'), ('\n', '\n'), ('0', '0'), ('\n', '\n')]

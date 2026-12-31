@@ -148,8 +148,8 @@ theorem pasG : ∀ n n' k t inp p m m' T T' v v', Iv a b l0 y t0 cs K R I t inp 
       have noU : ∀ {μ}, (∃ c ∈ m.inp, c.toNat = a) → Ps a b l0 cs K R μ (p.sto 27) p.la → False := fun ⟨c, h1, h2⟩ hP => by
         have f := fresh h1 (by rw [h2]; exact wa)
         rcases Ps.has tb hab hP with ⟨u, u1, u2⟩ | u2
-        · exact f.1 _ u u1 (by rw [h2]; exact (Ra.ne0 hab u2).2.2.1)
-        · exact f.2 (by rw [h2]; exact (Ra.ne0 hab u2).2.2.1)
+        · exact f.1 _ u u1 (by rw [h2]; exact (Ra.ne0 (hd hab) u2).2.2.1)
+        · exact f.2 (by rw [h2]; exact (Ra.ne0 (hd hab) u2).2.2.1)
       have t8 := H.t8
       rcases pre with _ | ⟨c, pre⟩
       · rw [List.nil_append] at ei
@@ -164,7 +164,7 @@ theorem pasG : ∀ n n' k t inp p m m' T T' v v', Iv a b l0 y t0 cs K R I t inp 
           have hm : Md 27 m [] (({ m with inp := m.inp } : Mem).push m.sel (-1)) := .eof i1
           have fin : (p.sel = 27 → Pp a b l0 y cs K R 8 ((-1, -1) :: p.sto 27) (-1, -1)) → t0 ≤ 8 → 8 ≤ y ∧ Rs w g a b l0 x y t0 cs K R I k m T := fun hP _ =>
             go (t1 := 8) (inp1 := inp) (p1 := p.push (-1, -1)) e e1 e2 hm (Nat.le_refl _) id
-              (Iv.push tb hab hcs h00 hI H ⟨Nat.le_refl _, Nat.le_refl _⟩ ⟨[], by rw [ei, hI.e8]; rfl, .inl rfl⟩ (.inr hs) (fun _ => Qg.add hab H.qu (hcs _ hI.e9)) hP (fun q q' => by omega)) (pj.push pj.ip) (pj'.push pj'.ip)
+              (Iv.push tb hab hcs h00 hI H ⟨Nat.le_refl _, Nat.le_refl _⟩ ⟨[], by rw [ei, hI.e8]; rfl, .inl rfl⟩ (.inr hs) (fun _ => Qg.add (hd hab) H.qu (hcs _ hI.e9)) hP (fun q q' => by omega)) (pj.push pj.ip) (pj'.push pj'.ip)
           by_cases s27 : p.sel = 27
           · rcases Pp.rd (t' := 8) (μ' := 9) (c := -1) tb hab hcs h00 H.pp (.inr ⟨rfl, rfl, rfl⟩) (by omega) hI.e9 (fun q => by omega) with q | q
             · exact fin (fun _ => q) t8.1
@@ -183,7 +183,7 @@ theorem pasG : ∀ n n' k t inp p m m' T T' v v', Iv a b l0 y t0 cs K R I t inp 
             have fr := fresh cin (by rw [ca]; exact wa)
             rw [ca] at fr
             by_cases hs : p.sel = 21 ∨ p.sel = 27
-            · refine fin (z := ((a : Int), (b : Int))) (by rw [ca, cb]) hs (fun _ => Qg.new hab H.qu (.inr (.inl (.inl rfl))) (fr.1 21)) fun _ => ?_
+            · refine fin (z := ((a : Int), (b : Int))) (by rw [ca, cb]) hs (fun _ => Qg.new (hd hab) H.qu (.inr (.inl (.inl rfl))) (fr.1 21)) fun _ => ?_
               rcases H.pp with ⟨q, _⟩ | ⟨μ, _, q⟩ | ⟨q, _⟩
               · refine .inr (.inl ⟨l0, by omega, .inl ⟨rfl, rfl, .inr ⟨l0, .base (Nat.le_refl _) (tb.rt tb.root rfl) (.inl rfl) fun d hd => (q d hd).2 (by omega)⟩⟩⟩)
               · exact (noU ⟨c.1, cin, ca⟩ q).elim
@@ -195,7 +195,7 @@ theorem pasG : ∀ n n' k t inp p m m' T T' v v', Iv a b l0 y t0 cs K R I t inp 
             have fr := fresh cin (by rw [ca]; exact wb)
             rw [ca] at fr
             have hs : p.sel = 21 ∨ p.sel = 27 := by have := H.s0; omega
-            have go2 := fin (z := ((b : Int), (a : Int))) (by rw [ca, cb]) hs (fun _ => Qg.new hab H.qu (.inr (.inr (.inl rfl))) (fr.1 21))
+            have go2 := fin (z := ((b : Int), (a : Int))) (by rw [ca, cb]) hs (fun _ => Qg.new (hd hab) H.qu (.inr (.inr (.inl rfl))) (fr.1 21))
             by_cases s27 : p.sel = 27
             · rcases H.pp with ⟨q, _⟩ | ⟨μ, m1, q⟩ | ⟨q, _⟩
               · refine go2 fun _ => .inr (.inr ⟨by omega, l0, by omega, .inl ⟨rfl, rfl, .inr ⟨l0, .base (Nat.le_refl _) (tb.rt tb.root rfl) (.inl rfl) fun d hd => ?_⟩⟩⟩)
@@ -208,7 +208,7 @@ theorem pasG : ∀ n n' k t inp p m m' T T' v v', Iv a b l0 y t0 cs K R I t inp 
             · exact go2 fun q => absurd q s27
           · -- 같은 글자
             have hs : p.sel = 21 ∨ p.sel = 27 := by have := H.s0; omega
-            have go2 := fin (z := ((c.1.toNat : Int), (c.1.toNat : Int))) (by rw [← ce]) hs (fun _ => Qg.add hab H.qu (hcs _ cc))
+            have go2 := fin (z := ((c.1.toNat : Int), (c.1.toNat : Int))) (by rw [← ce]) hs (fun _ => Qg.add (hd hab) H.qu (hcs _ cc))
             by_cases s27 : p.sel = 27
             · rcases Pp.rd (t' := t+1) (μ' := t+1) tb hab hcs h00 H.pp (.inl ⟨by omega, rfl, rfl⟩) (by omega) cc (fun q => cE (by omega)) with q | q
               · exact go2 fun _ => q
@@ -224,7 +224,7 @@ theorem pasG : ∀ n n' k t inp p m m' T T' v v', Iv a b l0 y t0 cs K R I t inp 
         have e2' : ((c.1.toNat : Int), (c.2.toNat : Int)) = ((c.1.toNat : Int), (c.1.toNat : Int)) := by rw [← p1]
         rw [e2'] at e1 e2 hm
         refine go (t1 := 0) (inp1 := pre ++ I.drop 0) (p1 := p.push ((c.1.toNat : Int), (c.1.toNat : Int))) e e1 e2 hm (Nat.le_refl _) (fun q => by rw [ei]; exact List.mem_cons_of_mem _ q)
-          (Iv.push tb hab hcs h00 hI H ⟨Nat.le_refl _, by omega⟩ ⟨pre, rfl, .inr ⟨rfl, fun d hd => hp d (by simp [hd])⟩⟩ (.inl rfl) (fun _ => Qg.add hab H.qu hE) (fun _ => ?_) (fun _ _ => ⟨rfl, hE.2.1⟩)) (pj.push rfl) (pj'.push rfl)
+          (Iv.push tb hab hcs h00 hI H ⟨Nat.le_refl _, by omega⟩ ⟨pre, rfl, .inr ⟨rfl, fun d hd => hp d (by simp [hd])⟩⟩ (.inl rfl) (fun _ => Qg.add (hd hab) H.qu hE) (fun _ => ?_) (fun _ _ => ⟨rfl, hE.2.1⟩)) (pj.push rfl) (pj'.push rfl)
         rcases H.pp with ⟨q, _⟩ | ⟨μ, m1, q⟩ | ⟨q, _⟩
         · refine .inl ⟨fun u hu => ?_, hE, fun _ => p2⟩
           rcases List.mem_cons.1 hu with rfl | hu
@@ -505,8 +505,8 @@ theorem three {w : Int → Int} {g : List (List Char)} (hw : ∀ v, -1000 ≤ v 
     · -- 6 도 통로에 놓는다. 첫째 입력에서 4 가 2 를 막는다.
       have p50 : ∃ x, At m1 27 x ∧ x.natAbs = 50 := by
         rcases Ps.has TA (.inl ⟨rfl, rfl⟩) hP with ⟨z, z1, z2⟩ | z2
-        · exact ⟨z.1, .inl (by rw [pj1.st]; exact List.mem_map_of_mem z1), (Ra.ne0 (.inl ⟨rfl, rfl⟩) z2).2.2.1⟩
-        · exact ⟨_, .inr ⟨rfl, pj1.la.symm⟩, (Ra.ne0 (.inl ⟨rfl, rfl⟩) z2).2.2.1⟩
+        · exact ⟨z.1, .inl (by rw [pj1.st]; exact List.mem_map_of_mem z1), (Ra.ne0 (hd (.inl ⟨rfl, rfl⟩)) z2).2.2.1⟩
+        · exact ⟨_, .inr ⟨rfl, pj1.la.symm⟩, (Ra.ne0 (hd (.inl ⟨rfl, rfl⟩)) z2).2.2.1⟩
       obtain ⟨x0, x1, x2⟩ := p50
       have B1 : Bo 27 (({ m1 with inp := "\n6\n0\n".toList } : Mem).push m1.sel (('4' : Char).toNat : Int)) := by
         refine ⟨by decide, fun _ => ?_, fun s' ne u hu => ⟨fun q => ?_, fun q => ?_⟩, fun c hc => (by decide : ∀ c ∈ "\n6\n0\n".toList, c.toNat ≠ 50 ∧ c.toNat ≠ 52) c hc, [52], m1.sto 27, ?_, by decide, fun u hu => no4 27 u (.inl hu)⟩
