@@ -39,9 +39,9 @@ inductive Vis (g : List (List Char)) : Pt → Prop where
   | st {b k c} : Reach g k → Vis g ⟨b, k, 0, c⟩
   | go {x y u} : Vis g x → Sl g x y u → Vis g y
 
-/-- **서로 다른 값의 수가 읽은 글자 수를 B 보다 많이 넘지 않는다.** Φ 는 거기서부터 더 늘 수 있는 양이다. -/
+/-- **서로 다른 값의 수가 읽은 글자 수를 B 보다 많이 넘지 않는다.** Φ 는 거기서부터 더 늘 수 있는 양이다. 맨 앞의 값이 한 번뿐일 때만 B 이하이면 된다. -/
 structure Room (g : List (List Char)) (B : Int) (Φ : Pt → Int) : Prop where
-  rs : ∀ x, Vis g x → Alive g x → 0 ≤ Φ x ∧ Φ x ≤ B
+  rs : ∀ x, Vis g x → Alive g x → 0 ≤ Φ x ∧ (x.j = 0 → Φ x ≤ B)
   go : ∀ x y u, Vis g x → Sl g x y u → Alive g y → Φ y + u ≤ Φ x
 
 /-! ### 입력 -/

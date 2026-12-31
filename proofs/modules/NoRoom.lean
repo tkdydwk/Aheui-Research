@@ -296,8 +296,68 @@ theorem no_room (h : Solves wrap64 src) (hc : hangulCount src ≤ 2^20) (hok : �
   refine ph1 hok K hB (W := famW A rl pA h4) (show rl.length + 400 ≤ 405 by omega) ((cnt _ (Nat.le_refl _)).1.trans (by omega)) (fun i hi => by have hi : i ≤ rl.length + 400 := hi; have := (cnt i hi).2; omega) 1000 n _ k 0 [] 0 o _ true T 0 rfl (Nat.zero_le _) hrk
     ⟨fun _ => rfl, (fun _ _ _ h => by cases h), List.Pairwise.nil, fun i => ⟨(fun h => by cases h), fun h => absurd h.2.1 (Nat.not_lt_zero _)⟩, fun _ h => absurd rfl h, fun _ h => by cases h⟩ R ho (fun _ h => by cases h) (Nat.zero_le _) rfl (.st hrk)
     (fun ha => ?_) u0 e
-  have := (K.rs _ (.st hrk) ha).2
+  have := (K.rs _ (.st hrk) ha).2 rfl
   simp only [List.length_nil]; omega
+
+/-! ### 자리만 보는 조건 -/
+
+/-- **큐가 읽은 글자 수보다 빨리 자라지 않는다.** ψ 는 이 자리부터 (큐의 길이) − (읽은 글자 수) 가 더 늘 수 있는 양이다.
+  `ㅊ` 은 양쪽 다 본다. 둘째 글자를 찍기 전에 서로 다른 두 값이 `타` 에서 만날 수 있는 자리에서만 따진다. `Flat` 은 `밯` 도 늘리는 것으로 친다. -/
+structure Slow1 (g : List (List Char)) (B : Int) (ψ : Nat → Ctl → Int) : Prop where
+  le : ∀ b k, 0 ≤ ψ b k ∧ ψ b k ≤ B
+  go : ∀ b k f, Reach g k → fetch g k ≠ .halt → (f = false → fetch g k = .br) → b ≤ 1 → (∃ j c, Alive g ⟨if fetch g k = .printChr then b+1 else b, next g k f, j, c⟩) →
+    ψ (if fetch g k = .printChr then b+1 else b) (next g k f) + (if fetch g k = .dup then 1 else 0) ≤ ψ b k + (if fetch g k = .pop ∨ fetch g k = .br ∨ fetch g k = .sub ∨ fetch g k = .printChr then 1 else 0)
+
+theorem Sl.reach {g x y u} (h : Sl g x y u) (hr : Reach g x.k) : Reach g y.k := by
+  have p : ∀ {o}, o ≠ .halt → Pass o true := fun h => ⟨h, fun h => nomatch h⟩
+  have q : ∀ c, Pass .br c := fun c => ⟨by decide, fun _ => ⟨by decide, by decide, by decide⟩⟩
+  cases h with
+  | st h => exact .go hr (p (by rcases h with h | h | h <;> rw [h] <;> decide))
+  | br h => exact .go hr (by rw [h]; exact q _)
+  | b0 h => exact .go hr (by rw [h]; exact q _)
+  | du h => exact .go hr (p (by rw [h]; decide))
+  | po h => exact .go hr (p (by rw [h]; decide))
+  | p0 h => exact .go hr (p (by rw [h]; decide))
+  | pr h => exact .go hr (p (by rw [h]; decide))
+  | r0 h => exact .go hr (p (by rw [h]; decide))
+  | a2 h => exact .go hr (p (by rw [h]; decide))
+  | a1 h => exact .go hr (p (by rw [h]; decide))
+  | a0 h => exact .go hr (p (by rw [h]; decide))
+theorem Vis.reach {g x} (h : Vis g x) : Reach g x.k := by
+  induction h with
+  | st h => exact h
+  | go _ s ih => exact s.reach ih
+theorem Sl.b_le {g x y u} (h : Sl g x y u) : x.b ≤ y.b := by cases h <;> simp
+theorem Alive.b_le {g x} (h : Alive g x) : x.b ≤ 1 := by
+  induction h with
+  | here _ h => exact h
+  | go s _ ih => exact Nat.le_trans s.b_le ih
+
+theorem Slow1.room {g B ψ} (K : Slow1 g B ψ) : Room g B fun x => ψ x.b x.k + x.j where
+  rs x _ _ := by have := K.le x.b x.k; exact ⟨by omega, fun h => by omega⟩
+  go x y u hv hs ha := by
+    have hr := hv.reach
+    have hb := Nat.le_trans hs.b_le ha.b_le
+    have K' := fun f h1 h2 => K.go x.b x.k f hr h1 h2 hb
+    cases hs with
+    | st h =>
+      rcases h with h | h | h <;>
+      · have := K' true (by rw [h]; decide) (fun h => nomatch h) ⟨_, _, by simpa [h] using ha⟩; simp [h] at this; simp only; omega
+    | br h => have := K' _ (by rw [h]; decide) (fun _ => h) ⟨_, _, by simpa [h] using ha⟩; simp [h] at this; simp only; omega
+    | b0 h => have := K' _ (by rw [h]; decide) (fun _ => h) ⟨_, _, by simpa [h] using ha⟩; simp [h] at this; simp only; omega
+    | du h => have := K' true (by rw [h]; decide) (fun h => nomatch h) ⟨_, _, by simpa [h] using ha⟩; simp [h] at this; simp only; omega
+    | po h => have := K' true (by rw [h]; decide) (fun h => nomatch h) ⟨_, _, by simpa [h] using ha⟩; simp [h] at this; simp only; omega
+    | p0 h => have := K' true (by rw [h]; decide) (fun h => nomatch h) ⟨_, _, by simpa [h] using ha⟩; simp [h] at this; simp only; omega
+    | pr h => have := K' true (by rw [h]; decide) (fun h => nomatch h) ⟨_, _, by simpa [h] using ha⟩; simp [h] at this; simp only; omega
+    | r0 h => have := K' true (by rw [h]; decide) (fun h => nomatch h) ⟨_, _, by simpa [h] using ha⟩; simp [h] at this; simp only; omega
+    | a2 h => have := K' true (by rw [h]; decide) (fun h => nomatch h) ⟨_, _, by simpa [h] using ha⟩; simp [h] at this; simp only; omega
+    | a1 h => have := K' true (by rw [h]; decide) (fun h => nomatch h) ⟨_, _, by simpa [h] using ha⟩; simp [h] at this; simp only; omega
+    | a0 h => have := K' true (by rw [h]; decide) (fun h => nomatch h) ⟨_, _, by simpa [h] using ha⟩; simp [h] at this; simp only; omega
+
+/-- **산술이 `타` 뿐이고 큐가 읽은 글자 수보다 빨리 자라지 않으면 풀이가 없다.** -/
+theorem no_slow (h : Solves wrap64 src) (hc : hangulCount src ≤ 2^20) (hok : ∀ k, Okay [.sub] (fetch (rows src) k)) {B ψ} (K : Slow1 (rows src) B ψ) (hB : B ≤ 100) : False :=
+  no_room h hc hok K.room hB
 
 end Aheui.Wall
 #print axioms Aheui.Wall.no_room
+#print axioms Aheui.Wall.no_slow

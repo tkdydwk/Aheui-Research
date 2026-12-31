@@ -280,7 +280,7 @@ theorem ph1 (hok : ∀ k, Okay [.sub] (fetch g k)) {B : Int} {Φ} (K : Room g B 
           have short : j' = 0 → L'.length ≤ 1 → Vis g ⟨(P ++ q).length, next g k f, j', hc L'⟩ ∧ (Alive g ⟨(P ++ q).length, next g k f, j', hc L'⟩ → (L'.length : Int) + Φ ⟨(P ++ q).length, next g k f, j', hc L'⟩ ≤ i' + B + 1) := fun h0 hl => by
             subst h0
             have v : Vis g ⟨(P ++ q).length, next g k f, 0, hc L'⟩ := .st hr'
-            exact ⟨v, fun ha => by have := (K.rs _ v ha).2; omega⟩
+            exact ⟨v, fun ha => by have := (K.rs _ v ha).2 rfl; omega⟩
           by_cases hL : L = []
           · subst hL
             have hj := I.h0 rfl; subst hj
