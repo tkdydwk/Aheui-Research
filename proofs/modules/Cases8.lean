@@ -1,6 +1,6 @@
 import Carry
 import Tape
-import Quot
+import Pas
 import Still
 import Even
 import Sieve
@@ -213,10 +213,10 @@ def CaseC (src : List Char) : Prop :=
 def CaseD (src : List Char) : Prop := ∃ o ∈ [Op.add, .sub, .mul], ∃ o' ∈ arith, o' ≠ o ∧ Exactly src (o' :: L7 o)
 
 /-- 산술 o 와 새 명령 x 하나로 남는 짝. `따` 는 무엇과도 남지 않는다(`no_mul_any`).
-  상수와 방 과 파 는 `다`·`타` 와, 망 은 `다`·`나`·`라` 와, 다른 저장 공간을 고르는 `ㅅ` 은 `다`·`타` 와(통로를 고르는 것은 `나` 와도), 기본 스택으로 옮기는 `ㅆ`(싸)은 `다` 와만 남는다. 쌍 은 `따` 말고는 모두와 남는다. -/
+  상수와 방 과 파 는 `다`·`타` 와, 망 은 `다`·`나`·`라` 와, 다른 저장 공간을 고르는 `ㅅ` 도 `다`·`타` 와, 기본 스택으로 옮기는 `ㅆ`(싸)은 `다` 와만 남는다. 쌍 은 `따` 말고는 모두와 남는다. -/
 def Left8 (o x : Op) : Prop :=
   (∃ n ∈ [0,2,3,4,5,6,7,8,9], x = .push n ∧ (o = .add ∨ o = .sub)) ∨ (x = .swap ∧ (o = .add ∨ o = .sub)) ∨ (x = .readNum ∧ (o = .add ∨ o = .sub)) ∨
-    (x = .printNum ∧ (o = .add ∨ o = .div ∨ o = .mod)) ∨ (∃ j, j ≠ 21 ∧ x = .sel j ∧ (o = .add ∨ o = .sub ∨ o = .div ∧ j = 27)) ∨ (x = .mov 0 ∧ o = .add) ∨ (x = .mov 21 ∧ o ≠ .mul)
+    (x = .printNum ∧ (o = .add ∨ o = .div ∨ o = .mod)) ∨ (∃ j, j ≠ 21 ∧ x = .sel j ∧ (o = .add ∨ o = .sub)) ∨ (x = .mov 0 ∧ o = .add) ∨ (x = .mov 21 ∧ o ≠ .mul)
 /-- `밯` 과 `상` 이 있고 산술이 하나이고, 다른 명령이 하나 더 있다. -/
 def CaseE (src : List Char) : Prop := ∃ o ∈ arith, ∃ x, Left8 o x ∧ Exactly src (x :: L7 o)
 
@@ -554,9 +554,7 @@ theorem case_cde (h : Solves wrap64 src) (h8 : hangulCount src ≤ 8) (hr : Uses
             · simp
             · exact absurd rfl nm
             · simp
-            · by_cases h27 : j = 27
-              · simp [h27]
-              · exact (no_div_shelf (j := j) nice_wrap64.small h27 (us _ (by simp [Quot.Osd]) (by simp [Quot.Osd]) (by simp [Quot.Osd, L7])) h).elim
+            · exact (no_div_store (j := j) nice_wrap64.small (us _ (by simp [Quot.Osd]) (by simp [Quot.Osd]) (by simp [Quot.Osd, L7])) h).elim
             · exact (no_mod_shelf (j := j) nice_wrap64.small (us _ (by simp [Osm]) (by simp [Osm]) (by simp [Osm, L7])) h).elim
             · exact (no_cmp_shelf (j := j) (us _ (by simp [Osh]) (by simp [Osh]) (by simp [Osh, L7])) h).elim
           | mov j =>
