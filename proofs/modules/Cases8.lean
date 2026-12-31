@@ -1,6 +1,8 @@
 import Carry
 import Tape
 import Hold
+import Still
+import Twos
 import Sieve
 import Trash
 import EightTa
@@ -100,71 +102,24 @@ theorem no_made_small (h : Solves wrap64 src) (hr : ¬ Uses src .readChr) (hm : 
     show (0:Int) ≤ n ∧ (n:Int) ≤ 9
     omega
 
-/-- 4의 배수는 `다`·`타`·`따`·`라` 와 4의 배수인 상수로 벗어날 수 없다. -/
-theorem no_made_four (h : Solves wrap64 src) (hr : ¬ Uses src .readChr) (hm : Made src fun x => x = .add ∨ x = .sub ∨ x = .mul ∨ x = .mod ∨ ∃ n, x = .push n ∧ 4 ∣ n) : False := by
-  refine closed_absurd h hr (fun v => 4 ∣ v) [8,12,16,20] R4 (by unfold Valid; decide) (by decide) (by simp [R4])
-    (r4_ok _ (by decide) (by decide) (by decide) (by decide) (by decide)) (by decide) (by decide) ?_ ?_
-  · intro x f hx hf b a v hb ha hv
-    have W := nice_wrap64
-    rcases hm x (.inl (binFun_arith hf)) hx with e | e | e | e | ⟨n, e, _⟩ <;> subst e <;> cases hf <;> simp only at hv
-    · cases hv; exact W.four _ (Int.dvd_add hb ha)
-    · cases hv; exact W.four _ (Int.dvd_sub hb ha)
-    · cases hv; exact W.four _ (Int.dvd_mul_of_dvd_left hb)
-    · split at hv
-      · cases hv
-      · cases hv
-        refine W.four _ ?_
-        rw [Int.fmod_def]
-        exact Int.dvd_sub hb (Int.dvd_mul_of_dvd_left ha)
-  · intro n hn
-    rcases hm _ (.inr ⟨n, rfl⟩) hn with e | e | e | e | ⟨m, e, h4⟩ <;> cases e
-    exact Int.natCast_dvd_natCast.2 h4
+/-- 짝수는 `다`·`타`·`따`·`라` 와 짝수인 상수로 벗어날 수 없고, 홀수 글자를 찍어야 한다. -/
+theorem no_made_even (h : Solves wrap64 src) (hr : ¬ Uses src .readChr) (hp : ¬ Uses src .printNum) (hm : Made src fun x => x = .add ∨ x = .sub ∨ x = .mul ∨ x = .mod ∨ ∃ n, x = .push n ∧ n % 2 = 0) : False := by
+  refine no_even (fun k => ?_) h
+  rcases fetch_uses src k with e | e
+  · rw [e]; exact ⟨by decide, by decide, by decide, by decide, fun n h => by cases h⟩
+  · refine ⟨fun q => hr (q ▸ e), fun q => hp (q ▸ e), fun q => ?_, fun q => ?_, fun n q => ?_⟩ <;> rw [q] at e
+    · have := hm _ (.inl (by decide)) e; simp at this
+    · have := hm _ (.inl (by decide)) e; simp at this
+    · have := hm _ (.inr ⟨n, rfl⟩) e; simpa using this
 
-/-- `따` 와, 다른 것 하나: `자` 또는 상수 n. 값은 4의 배수이거나 홀수이거나 n 이다. -/
-theorem no_made_mul (h : Solves wrap64 src) (hr : ¬ Uses src .readChr) (hm : (Made src fun x => x = .mul ∨ x = .cmp) ∨ ∃ n, Made src fun x => x = .mul ∨ x = .push n) : False := by
-  have go : ∀ P : Int → Prop, P 4 → P 8 → P 12 → P 16 → P 20 → P 0 → ¬ P 10 → (∀ b a, P b → P a → P (wrap64 (b * a))) →
-      (Uses src .cmp → P 1) → (∀ n, Uses src (.push n) → P n) → (Made src fun x => x = .mul ∨ x = .cmp ∨ ∃ n, x = .push n) → False := by
-    intro P p4 p8 p12 p16 p20 p0 p10 pm pc pn hM
-    refine closed_absurd h hr P [8,12,16,20] R4 (by unfold Valid; decide) (by decide) (by simp [R4]) (r4_ok _ p4 p8 p12 p16 p20) p0 p10 ?_ pn
-    intro x f hx hf b a v hb ha hv
-    rcases hM x (.inl (binFun_arith hf)) hx with e | e | ⟨n, e⟩ <;> subst e <;> cases hf <;> simp only at hv <;> cases hv
-    · exact pm b a hb ha
-    · split
-      · exact pc hx
-      · exact p0
-  have odd : ∀ b a : Int, b % 2 = 1 → a % 2 = 1 → wrap64 (b * a) % 2 = 1 := fun b a h1 h2 => by
-    have : (b * a) % 2 = 1 := by rw [Int.mul_emod, h1, h2]; rfl
-    unfold wrap64; omega
-  have hodd : (Uses src .cmp → True) → (∀ n, Uses src (.push n) → n % 2 = 1) → (Made src fun x => x = .mul ∨ x = .cmp ∨ ∃ n, x = .push n) → False := by
-    intro _ hn hM
-    refine go (fun v => 4 ∣ v ∨ v % 2 = 1) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) ?_ (fun _ => by decide) (fun n h => .inr (by have := hn n h; omega)) hM
-    rintro b a (hb | hb) (ha | ha)
-    · exact .inl (nice_wrap64.four _ (Int.dvd_mul_of_dvd_left hb))
-    · exact .inl (nice_wrap64.four _ (Int.dvd_mul_of_dvd_left hb))
-    · exact .inl (nice_wrap64.four _ (Int.dvd_mul_of_dvd_right ha))
-    · exact .inr (odd b a hb ha)
-  rcases hm with hm | ⟨n, hm⟩
-  · refine hodd (fun _ => trivial) (fun n hn => ?_) (fun x h1 h2 => (hm x h1 h2).imp id .inl)
-    rcases hm _ (.inr ⟨n, rfl⟩) hn with e | e <;> cases e
-  · have hM : Made src fun x => x = .mul ∨ x = .cmp ∨ ∃ n, x = .push n := fun x h1 h2 => (hm x h1 h2).imp id fun e => .inr ⟨n, e⟩
-    have hn : ∀ m, Uses src (.push m) → m = n := fun m hu => by
-      rcases hm _ (.inr ⟨m, rfl⟩) hu with e | e <;> cases e; rfl
-    by_cases h2 : n % 2 = 1
-    · exact hodd (fun _ => trivial) (fun m hu => hn m hu ▸ h2) hM
-    by_cases h10 : (n : Int) = 10
-    · by_cases hu : Uses src (.push n)
-      · have := push_range hu; simp at this; omega
-      · refine hodd (fun _ => trivial) (fun m hm => absurd (hn m hm ▸ hm) hu) hM
-    · refine go (fun v => 4 ∣ v ∨ v = n) (by omega) (by omega) (by omega) (by omega) (by omega) (by omega) (by omega) ?_ (fun hu => ?_) (fun m hu => .inr (by rw [hn m hu])) hM
-      · rintro b a (hb | hb) (ha | ha)
-        · exact .inl (nice_wrap64.four _ (Int.dvd_mul_of_dvd_left hb))
-        · exact .inl (nice_wrap64.four _ (Int.dvd_mul_of_dvd_left hb))
-        · exact .inl (nice_wrap64.four _ (Int.dvd_mul_of_dvd_right ha))
-        · refine .inl (nice_wrap64.four _ ?_)
-          subst hb ha
-          obtain ⟨m, rfl⟩ : ∃ m, n = 2 * m := ⟨n / 2, by omega⟩
-          exact ⟨(m : Int) * m, by push_cast; simp only [Int.mul_assoc, Int.mul_left_comm (m:Int) 2 m]; omega⟩
-      · rcases hm _ (.inl (by decide)) hu with e | e <;> cases e
+/-- 산술이 `따` 뿐이면 풀이가 아니다. -/
+theorem only_mul (h : Solves wrap64 src) (hm : ∀ x ∈ arith, Uses src x → x = .mul) : False := by
+  refine no_mul_any (fun k => ?_) h
+  have : ∀ x ∈ arith, x ≠ .mul → fetch (rows src) k ≠ x := fun x hx hn e => by
+    rcases fetch_uses src k with e' | e'
+    · rw [e'] at e; subst e; simp [arith] at hx
+    · exact hn (hm x hx (e ▸ e'))
+  exact ⟨this _ (by decide) (by decide), this _ (by decide) (by decide), this _ (by decide) (by decide), this _ (by decide) (by decide), this _ (by decide) (by decide)⟩
 
 def Pow2 (v : Int) : Prop := v = 0 ∨ ∃ k : Nat, k < 64 ∧ (v = 2^k ∨ v = -2^k)
 
@@ -239,12 +194,12 @@ theorem no_made_pow (h : Solves wrap64 src) (hr : ¬ Uses src .readChr) (hm : Ma
 
 /-! ### 나누기 -/
 
-/-- `밯` 이 없는 8자: `방` 으로 읽고, 값을 만드는 것은 `다`·`타` 하나(o)와, `나`·`자`·상수 가운데 하나(c)이다. -/
-def CaseA (src : List Char) : Prop := ∃ o c, (o = .add ∨ o = .sub) ∧ (c = .div ∨ c = .cmp ∨ ∃ n ∈ [2,3,5,6,7,9], c = .push n) ∧
+/-- `밯` 이 없는 8자: `방` 으로 읽고, 값을 만드는 것은 `다`·`타` 하나(o)와, `나`·`자`·홀수 상수 가운데 하나(c)이다. -/
+def CaseA (src : List Char) : Prop := ∃ o c, (o = .add ∨ o = .sub) ∧ (c = .div ∨ c = .cmp ∨ ∃ n ∈ [3,5,7,9], c = .push n) ∧
   Exactly src [o, c, .sel 21, .readNum, .halt, .printChr, .br, .dup]
 
-/-- `밯` 은 있고 `상` 이 없는 8자: 큐가 아닌 두 곳을 번갈아 고르거나(산술은 `다`·`타`·`따`), 한 곳으로 옮기고 그곳을 고른다(산술은 `다`·`타`·`따`·`라`). -/
-def CaseB (src : List Char) : Prop := ∃ o ∈ arith, ∃ i y, i ≠ 21 ∧ ((∃ j, j ≠ i ∧ j ≠ 21 ∧ y = .sel j ∧ o ∈ [Op.add, .sub, .mul]) ∨ (i ≠ 0 ∧ y = .mov i ∧ o ∈ [Op.add, .sub, .mul, .mod])) ∧
+/-- `밯` 은 있고 `상` 이 없는 8자: 큐가 아닌 두 곳을 번갈아 고르거나(산술은 `다`·`타`), 한 곳으로 옮기고 그곳을 고른다(산술은 `다`·`타`·`라`). -/
+def CaseB (src : List Char) : Prop := ∃ o ∈ arith, ∃ i y, i ≠ 21 ∧ ((∃ j, j ≠ i ∧ j ≠ 21 ∧ y = .sel j ∧ o ∈ [Op.add, .sub]) ∨ (i ≠ 0 ∧ y = .mov i ∧ o ∈ [Op.add, .sub, .mod])) ∧
   Exactly src [.sel i, y, o, .readChr, .halt, .printChr, .br, .dup]
 
 /-- 7자의 명령 (산술은 o) -/
@@ -257,22 +212,25 @@ def CaseC (src : List Char) : Prop :=
 /-- `밯` 과 `상` 이 있고 산술이 두 가지이다. `나`·`라`·`자` 끼리는 아니다. -/
 def CaseD (src : List Char) : Prop := ∃ o ∈ [Op.add, .sub, .mul], ∃ o' ∈ arith, o' ≠ o ∧ Exactly src (o' :: L7 o)
 
-/-- 산술 o 와 새 명령 x 하나로 남는 짝.
-  상수와 방 은 `다`·`타` 와 함께일 때만 남는다. `따` 는 홀수인 상수와도 남는다. 망 은 `타`·`자` 와는, `파` 와 다른 저장 공간을 고르는 `ㅅ` 은 `라`·`자` 와는 남지 않는다. 기본 스택으로 옮기는 `ㅆ`(싸)은 `다` 와만 남는다. 파, 다른 곳을 고르는 `ㅅ`, 쌍 은 무엇과도 남는다. -/
+/-- 산술 o 와 새 명령 x 하나로 남는 짝. `따` 는 무엇과도 남지 않는다(`no_mul_any`).
+  상수와 방 은 `다`·`타` 와, 망 은 `다`·`나`·`라` 와, `파` 와 다른 저장 공간을 고르는 `ㅅ` 은 `다`·`타`·`나` 와, 기본 스택으로 옮기는 `ㅆ`(싸)은 `다` 와만 남는다. 쌍 은 `따` 말고는 모두와 남는다. -/
 def Left8 (o x : Op) : Prop :=
-  (∃ n ∈ [0,2,3,4,5,6,7,8,9], x = .push n ∧ (o = .add ∨ o = .sub ∨ o = .mul ∧ n ∈ [3,5,7,9])) ∨ (x = .swap ∧ o ≠ .cmp ∧ o ≠ .mod) ∨ (x = .readNum ∧ (o = .add ∨ o = .sub)) ∨
-    (x = .printNum ∧ o ≠ .cmp ∧ o ≠ .sub) ∨ (∃ j, j ≠ 21 ∧ x = .sel j ∧ o ≠ .cmp ∧ o ≠ .mod) ∨ (x = .mov 0 ∧ o = .add) ∨ x = .mov 21
+  (∃ n ∈ [0,2,3,4,5,6,7,8,9], x = .push n ∧ (o = .add ∨ o = .sub)) ∨ (x = .swap ∧ (o = .add ∨ o = .sub ∨ o = .div)) ∨ (x = .readNum ∧ (o = .add ∨ o = .sub)) ∨
+    (x = .printNum ∧ (o = .add ∨ o = .div ∨ o = .mod)) ∨ (∃ j, j ≠ 21 ∧ x = .sel j ∧ (o = .add ∨ o = .sub ∨ o = .div)) ∨ (x = .mov 0 ∧ o = .add) ∨ (x = .mov 21 ∧ o ≠ .mul)
 /-- `밯` 과 `상` 이 있고 산술이 하나이고, 다른 명령이 하나 더 있다. -/
 def CaseE (src : List Char) : Prop := ∃ o ∈ arith, ∃ x, Left8 o x ∧ Exactly src (x :: L7 o)
+
+theorem Exactly.no_mul {L : List Op} (h : Solves wrap64 src) (ex : Exactly src L) (hL : ∀ x ∈ L, x ∈ arith → x = .mul) : False :=
+  only_mul h fun x hx hu => (ex.2 x hu).elim (fun e => by subst e; simp [arith] at hx) fun e => hL x e hx
 
 theorem Exactly.perm {L L' : List Op} (h : Exactly src L) (e : ∀ x, x ∈ L ↔ x ∈ L') : Exactly src L' :=
   ⟨fun x hx => h.1 x ((e x).2 hx), fun x hx => (h.2 x hx).imp id (e x).1⟩
 
 /-- `다`·`타` 하나가 든 짝 -/
-theorem pairA (h : Solves wrap64 src) (hr : ¬ Uses src .readChr) {a b : Op} (ha : a = .add ∨ a = .sub) (mb : Maker b) (ub : Uses src b)
-    (hm : ∀ x, Maker x → Uses src x → x = a ∨ x = b) : b = .div ∨ b = .cmp ∨ ∃ n ∈ [2,3,5,6,7,9], b = .push n := by
-  have four : (b = .add ∨ b = .sub ∨ b = .mul ∨ b = .mod ∨ ∃ n, b = .push n ∧ 4 ∣ n) → False := fun hb =>
-    no_made_four h hr fun x h1 h2 => by
+theorem pairA (h : Solves wrap64 src) (hr : ¬ Uses src .readChr) (hp : ¬ Uses src .printNum) {a b : Op} (ha : a = .add ∨ a = .sub) (mb : Maker b) (ub : Uses src b)
+    (hm : ∀ x, Maker x → Uses src x → x = a ∨ x = b) : b = .div ∨ b = .cmp ∨ ∃ n ∈ [3,5,7,9], b = .push n := by
+  have four : (b = .add ∨ b = .sub ∨ b = .mul ∨ b = .mod ∨ ∃ n, b = .push n ∧ n % 2 = 0) → False := fun hb =>
+    no_made_even h hr hp fun x h1 h2 => by
       rcases hm x h1 h2 with e | e <;> subst e
       · rcases ha with e | e <;> simp [e]
       · exact hb
@@ -287,13 +245,13 @@ theorem pairA (h : Solves wrap64 src) (hr : ¬ Uses src .readChr) {a b : Op} (ha
     · simp
   · subst e
     have := push_range ub
-    by_cases h4 : 4 ∣ n
+    by_cases h4 : n % 2 = 0
     · exact (four (by simp [h4])).elim
     · refine .inr (.inr ⟨n, ?_, rfl⟩)
       simp only [List.mem_cons, List.not_mem_nil, or_false] at this ⊢; omega
 
 /-- `다`·`타` 가 없으면 안 된다. -/
-theorem need_as (h : Solves wrap64 src) (hr : ¬ Uses src .readChr) {a b : Op} (ma : Maker a) (mb : Maker b) (hab : a ≠ b)
+theorem need_as (h : Solves wrap64 src) (hr : ¬ Uses src .readChr) (hp : ¬ Uses src .printNum) {a b : Op} (ma : Maker a) (mb : Maker b) (hab : a ≠ b)
     (hm : ∀ x, Maker x → Uses src x → x = a ∨ x = b) : (a = .add ∨ a = .sub) ∨ (b = .add ∨ b = .sub) := by
   apply Classical.byContradiction
   intro hn
@@ -308,9 +266,9 @@ theorem need_as (h : Solves wrap64 src) (hr : ¬ Uses src .readChr) {a b : Op} (
     intro c hc h1
     rcases h1 with e | e | e | ⟨n, e⟩ <;> subst e
     · exact no_made_pow h hr fun x h1 h2 => by rcases hc x h1 h2 with e | e <;> simp [e]
-    · exact no_made_four h hr fun x h1 h2 => by rcases hc x h1 h2 with e | e <;> simp [e]
-    · exact no_made_mul h hr (.inl hc)
-    · exact no_made_mul h hr (.inr ⟨n, hc⟩)
+    · exact no_made_even h hr hp fun x h1 h2 => by rcases hc x h1 h2 with e | e <;> simp [e]
+    · exact no_made_pow h hr fun x h1 h2 => (hc x h1 h2).imp id .inr
+    · exact only_mul h fun x hx hu => (hc x (.inl hx) hu).resolve_right fun e => by subst e; simp [arith] at hx
   rcases small a ma (fun e => hn (.inl e)) with e | e
   · subst e
     exact wm b hm ((small b mb (fun e => hn (.inr e))).resolve_left hab.symm)
@@ -342,9 +300,15 @@ theorem case_a (h : Solves wrap64 src) (h8 : hangulCount src ≤ 8) (hr : ¬ Use
     have := ex.2 x ux
     simpa [nx, ns] using this
   have ua := ex.1 a (by simp); have ub := ex.1 b (by simp)
-  rcases need_as h hr ma mb hab hm with e | e
-  · exact ⟨a, b, e, pairA h hr e mb ub hm, ex.perm fun x => by simp only [List.mem_cons, List.not_mem_nil, or_false]; constructor <;> rintro (h | h | h | h) <;> simp [h]⟩
-  · exact ⟨b, a, e, pairA h hr e ma ua fun x h1 h2 => (hm x h1 h2).symm, ex.perm fun x => by simp only [List.mem_cons, List.not_mem_nil, or_false]; constructor <;> rintro (h | h | h | h) <;> simp [h]⟩
+  have hp : ¬ Uses src .printNum := fun u => by
+    have := ex.2 _ u
+    simp only [reduceCtorEq, false_or, List.mem_cons, List.not_mem_nil, or_false] at this
+    rcases this with e | e
+    · rw [← e] at ma; exact absurd ma (by simp [Maker, arith])
+    · rw [← e] at mb; exact absurd mb (by simp [Maker, arith])
+  rcases need_as h hr hp ma mb hab hm with e | e
+  · exact ⟨a, b, e, pairA h hr hp e mb ub hm, ex.perm fun x => by simp only [List.mem_cons, List.not_mem_nil, or_false]; constructor <;> rintro (h | h | h | h) <;> simp [h]⟩
+  · exact ⟨b, a, e, pairA h hr hp e ma ua fun x h1 h2 => (hm x h1 h2).symm, ex.perm fun x => by simp only [List.mem_cons, List.not_mem_nil, or_false]; constructor <;> rintro (h | h | h | h) <;> simp [h]⟩
 
 theorem not_mem_six' {o x : Op} (ho : o ∈ arith) (hx : Mover x) : x ∉ [o, .readChr, .halt, .printChr, .br, .dup] := by
   have n := mover_ne hx
@@ -396,7 +360,7 @@ theorem case_b (h : Solves wrap64 src) (h8 : hangulCount src ≤ 8) (hr : Uses s
     rcases Trash.uses_tr h2 with e | ⟨e, u⟩
     · subst e; exact absurd h1 (by rintro (⟨_, e⟩ | ⟨_, e⟩) <;> cases e)
     · exact .inl ((hz z h1 u).resolve_right e)
-  have tp : ∀ i, i ≠ 0 ∧ i ≠ 21 → Exactly src [.sel i, .mov i, o, .readChr, .halt, .printChr, .br, .dup] → o ∈ [Op.add, .sub, .mul, .mod] := fun i hi ex => by
+  have tp : ∀ i, i ≠ 0 ∧ i ≠ 21 → Exactly src [.sel i, .mov i, o, .readChr, .halt, .printChr, .br, .dup] → o ∈ [Op.add, .sub, .mod] := fun i hi ex => by
     have hok : ∀ k, Otp o i (fetch (rows src) k) := fun k => by
       rcases fetch_uses src k with e | e
       · exact .inl e
@@ -409,6 +373,7 @@ theorem case_b (h : Solves wrap64 src) (h8 : hangulCount src ≤ 8) (hr : Uses s
       | (simp; done)
       | exact (tape_cmp hi hok h).elim
       | exact (tape_div nice_wrap64.small hi hok h).elim
+      | exact (ex.no_mul h (by simp [arith])).elim
   rcases hx with ⟨i, e⟩ | ⟨i, e⟩ <;> rcases hy with ⟨j, e'⟩ | ⟨j, e'⟩ <;> subst e e'
   · refine ⟨o, ho, i, .sel j, fun e => hq (e ▸ ux), .inl ⟨j, fun e => hxy (e ▸ rfl), fun e => hq (e ▸ uy), rfl, ?_⟩, ex⟩
     have hok : ∀ k, Osr o i j (fetch (rows src) k) := fun k => by
@@ -426,6 +391,7 @@ theorem case_b (h : Solves wrap64 src) (h8 : hangulCount src ≤ 8) (hr : Uses s
       | exact (rack_cmp i21 j21 hok h).elim
       | exact (rack_div nice_wrap64.small i21 j21 hok h).elim
       | exact (rack_mod nice_wrap64.small i21 j21 hok h).elim
+      | exact (ex.no_mul h (by simp [arith])).elim
   · obtain ⟨h0, e⟩ := sm i j mv ux
     exact ⟨o, ho, i, .mov j, fun e => hq (e ▸ ux), .inr ⟨h0, by rw [e], tp i ⟨h0, fun e => hq (e ▸ ux)⟩ (e ▸ ex)⟩, ex⟩
   · obtain ⟨h0, e⟩ := sm j i (fun z h1 h2 => (mv z h1 h2).symm) uy
@@ -517,6 +483,21 @@ theorem case_cde (h : Solves wrap64 src) (h8 : hangulCount src ≤ 8) (hr : Uses
                   · exact .inr (.inr (.inl ⟨e.trans h3, by rw [e]; exact h2⟩))
                   · exact .inr (.inr (.inr ⟨e.trans h3, by rw [e]; exact h2⟩))
                 · exact .inl (okL A h1 _ e)
+          -- x 는 산술이 아니므로 산술이 `따` 이면 끝이다
+          have nm : o ≠ .mul := fun e => ex.no_mul h fun y hy hy' => by
+            rcases List.mem_cons.1 hy with q | q
+            · exact absurd (q ▸ hy') ha
+            · subst e; revert hy'; simp only [L7, List.mem_cons, List.not_mem_nil, or_false] at q
+              rcases q with q | q | q | q | q | q | q <;> subst q <;> simp [arith]
+          -- 쓰는 명령은 x 와 일곱 가지뿐이다
+          have us : ∀ P : Op → Prop, P .nop → P x → (∀ y ∈ L7 o, P y) → ∀ k, P (fetch (rows src) k) := fun P h1 h2 h3 k => by
+            rcases fetch_uses src k with e | e
+            · rw [e]; exact h1
+            · rcases ex.2 _ e with e | e
+              · rw [e]; exact h1
+              · rcases List.mem_cons.1 e with e | e
+                · rw [e]; exact h2
+                · exact h3 _ e
           cases x with
           | push n =>
             have hn := push_range h3
@@ -524,64 +505,51 @@ theorem case_cde (h : Solves wrap64 src) (h8 : hangulCount src ≤ 8) (hr : Uses
             simp only [arith, List.mem_cons, List.not_mem_nil, or_false] at ho hn
             rcases ho with e | e | e | e | e | e <;> subst e
             · exact .inl rfl
-            · refine .inr (.inr ⟨rfl, ?_⟩)
-              rcases hn with e | e | e | e | e | e | e | e | e <;> subst e <;> first
-                | (simp; done)
-                | exact absurd h (no_mul nice_wrap64.small nice_wrap64.four src (okx _ (by simp) (by simp) (.inl ⟨_, rfl⟩)))
-            · exact .inr (.inl rfl)
+            · exact absurd rfl nm
+            · exact .inr rfl
             all_goals exact absurd h (no_shrink nice_wrap64.small src (okx _ (by simp) (by rcases hn with e | e | e | e | e | e | e | e | e <;> subst e <;> simp) (.inl ⟨_, rfl⟩)))
           | readNum =>
             refine .inr (.inr (.inl ⟨rfl, ?_⟩))
             simp only [arith, List.mem_cons, List.not_mem_nil, or_false] at ho
             rcases ho with e | e | e | e | e | e <;> subst e
             · exact .inl rfl
-            · exact absurd h (no_mul nice_wrap64.small nice_wrap64.four src (okx _ (by simp) (by simp) (.inr (.inl rfl))))
+            · exact absurd rfl nm
             · exact .inr rfl
             all_goals exact absurd h (no_shrink nice_wrap64.small src (okx _ (by simp) (by simp) (.inr (.inl rfl))))
           | printNum =>
-            refine .inr (.inr (.inr (.inl ⟨rfl, fun e => ?_, fun e => ?_⟩)))
-            · subst e; exact absurd h (no_cmp_num src (okx _ (by simp) (by simp) (.inr (.inr rfl))))
-            · subst e
-              refine not_twice (L := .printNum :: L7 .sub) (by decide) (fun y hy => ⟨fun e => by subst e; revert hy; decide, ex.1 y hy⟩) h8 (by decide) (sub_twice h h8 fun k => ?_)
-              rcases fetch_uses src k with e | e
-              · exact .inl (.inl e)
-              · rcases ex.2 _ e with e | e
-                · exact .inl (.inl e)
-                · rcases List.mem_cons.1 e with e | e
-                  · exact .inr e
-                  · exact .inl (okL _ (by simp) _ e)
+            refine .inr (.inr (.inr (.inl ⟨rfl, ?_⟩)))
+            have ns : o ≠ .sub := fun e => by
+              subst e
+              refine not_twice (L := .printNum :: L7 .sub) (by decide) (fun y hy => ⟨fun e => by subst e; revert hy; decide, ex.1 y hy⟩) h8 (by decide) (sub_twice h h8 (us _ ?_ ?_ ?_))
+              · exact .inl (.inl rfl)
+              · exact .inr rfl
+              · exact fun y hy => .inl (okL _ (by simp) _ hy)
+            simp only [arith, List.mem_cons, List.not_mem_nil, or_false] at ho
+            rcases ho with e | e | e | e | e | e <;> subst e <;> first
+              | (simp; done)
+              | exact absurd rfl nm
+              | exact absurd rfl ns
+              | exact absurd h (no_cmp_num src (okx _ (by simp) (by simp) (.inr (.inr rfl))))
           | swap =>
-            refine .inr (.inl ⟨rfl, fun e => ?_, fun e => ?_⟩) <;> subst e
-            · refine no_cmp_swap h (Nat.le_trans h8 (by decide)) fun k => ?_
-              rcases fetch_uses src k with e | e
-              · exact .inl e
-              · rcases ex.2 _ e with e | e
-                · exact .inl e
-                · simp only [L7, List.mem_cons, List.not_mem_nil, or_false] at e
-                  unfold Ocw; rcases e with e | e | e | e | e | e | e | e <;> simp [e]
-            · refine no_mod_swap h (Nat.le_trans h8 (by decide)) fun k => ?_
-              rcases fetch_uses src k with e | e
-              · exact .inl e
-              · rcases ex.2 _ e with e | e
-                · exact .inl e
-                · simp only [L7, List.mem_cons, List.not_mem_nil, or_false] at e
-                  unfold Omw; rcases e with e | e | e | e | e | e | e | e <;> simp [e]
+            refine .inr (.inl ⟨rfl, ?_⟩)
+            simp only [arith, List.mem_cons, List.not_mem_nil, or_false] at ho
+            rcases ho with e | e | e | e | e | e <;> subst e
+            · simp
+            · exact absurd rfl nm
+            · simp
+            · simp
+            · exact (no_mod_swap h (Nat.le_trans h8 (by decide)) (us _ (by simp [Omw]) (by simp [Omw]) (by simp [Omw, L7]))).elim
+            · exact (no_cmp_swap (us _ (by simp [Ost]) (by simp [Ost]) (by simp [Ost, L7])) h).elim
           | sel j =>
-            refine .inr (.inr (.inr (.inr (.inl ⟨j, fun e => h2 (by simp [L7, e]), rfl, fun e => ?_, fun e => ?_⟩)))) <;> subst e
-            · refine no_cmp_shelf (j := j) (fun k => ?_) h
-              rcases fetch_uses src k with e | e
-              · exact .inl e
-              · rcases ex.2 _ e with e | e
-                · exact .inl e
-                · simp only [L7, List.mem_cons, List.not_mem_nil, or_false] at e
-                  unfold Osh; rcases e with e | e | e | e | e | e | e | e <;> simp [e]
-            · refine no_mod_shelf (j := j) nice_wrap64.small (fun k => ?_) h
-              rcases fetch_uses src k with e | e
-              · exact .inl e
-              · rcases ex.2 _ e with e | e
-                · exact .inl e
-                · simp only [L7, List.mem_cons, List.not_mem_nil, or_false] at e
-                  unfold Osm; rcases e with e | e | e | e | e | e | e | e <;> simp [e]
+            refine .inr (.inr (.inr (.inr (.inl ⟨j, fun e => h2 (by simp [L7, e]), rfl, ?_⟩))))
+            simp only [arith, List.mem_cons, List.not_mem_nil, or_false] at ho
+            rcases ho with e | e | e | e | e | e <;> subst e
+            · simp
+            · exact absurd rfl nm
+            · simp
+            · simp
+            · exact (no_mod_shelf (j := j) nice_wrap64.small (us _ (by simp [Osm]) (by simp [Osm]) (by simp [Osm, L7])) h).elim
+            · exact (no_cmp_shelf (j := j) (us _ (by simp [Osh]) (by simp [Osh]) (by simp [Osh, L7])) h).elim
           | mov j =>
             by_cases h0 : j = 0
             · subst h0
@@ -589,7 +557,7 @@ theorem case_cde (h : Solves wrap64 src) (h8 : hangulCount src ≤ 8) (hr : Uses
               · exact .inr (.inr (.inr (.inr (.inr (.inl ⟨rfl, rfl⟩)))))
               · exact (not_twice (L := .mov 0 :: L7 .sub) (by decide) (fun y hy => ⟨fun e => by subst e; revert hy; decide, ex.1 y hy⟩) h8 (by decide) tw).elim
             · by_cases h21 : j = 21
-              · subst h21; exact .inr (.inr (.inr (.inr (.inr (.inr rfl)))))
+              · subst h21; exact .inr (.inr (.inr (.inr (.inr (.inr ⟨rfl, nm⟩)))))
               · exact absurd ⟨j, h0, h21, rfl⟩ hj
           | _ => first | (simp; done) | exact absurd rfl hp | exact absurd rfl h1 | exact absurd (by decide) ha | exact absurd (by simp [L7]) h2
   · have ex : Exactly src (L7 o) := ⟨fun y hy => (hL.2 y hy).2, fun y uy => by
