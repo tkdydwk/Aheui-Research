@@ -170,6 +170,61 @@ theorem chr_nat {v : Int} (h : 49 ≤ v ∧ v ≤ 56) : ((chr v).toNat : Int) = 
   have : v = 49 ∨ v = 50 ∨ v = 51 ∨ v = 52 ∨ v = 53 ∨ v = 54 ∨ v = 55 ∨ v = 56 := by omega
   rcases this with h | h | h | h | h | h | h | h <;> subst h <;> decide
 
+/-- 막고 있는 것은 한 걸음 뒤에도 그대로이다. -/
+theorem Blk.step {x y : Int} {m o m' t} (B : Blk x y m t) (hx : 49 ≤ x) (hy : 49 ≤ y) (hxy : x ≠ y) (hm : Mv j m o m') : Blk x y m' t := by
+  have lo : ∀ s v, v ∈ m'.sto s → v = x ∨ v = y → s = t := fun s v hv hq => by
+    rcases hm.mem hv with q | ⟨_, q | q | q | ⟨c, r, q1, _, q⟩ | ⟨_, q⟩⟩
+    · exact B.lo s v q hq
+    · omega
+    · omega
+    · omega
+    · have := B.ip c (by rw [q1]; simp); omega
+    · have := B.la; omega
+  have la : m'.last ≠ x ∧ m'.last ≠ y := by
+    rcases hm.last with q | q | ⟨_, c, r, q1, _, q⟩
+    · rw [q]; exact B.la
+    · rw [q]; omega
+    · rw [q]; exact B.ip c (by rw [q1]; simp)
+  have ip : ∀ c ∈ m'.inp, (c.toNat : Int) ≠ x ∧ (c.toNat : Int) ≠ y := fun c hc => by
+    rcases hm.inp with q | ⟨d, q⟩
+    · exact B.ip c (q ▸ hc)
+    · exact B.ip c (by rw [q]; simp [hc])
+  have psh : ∀ {v l}, l.Pairwise (fun a b => ¬ (a = x ∧ b = y)) → v ≠ x → v ≠ y → (ins m.sel v l).Pairwise (fun a b => ¬ (a = x ∧ b = y)) := fun {v l} h1 h2 h3 => by
+    unfold ins; split
+    · refine List.pairwise_append.2 ⟨h1, by simp, fun a _ b hb e => ?_⟩
+      rw [List.mem_singleton.1 hb] at e; exact h3 e.2
+    · exact List.pairwise_cons.2 ⟨fun a _ e => h2 e.1, h1⟩
+  have pw : (m'.sto t).Pairwise fun a b => ¬ (a = x ∧ b = y) := by
+    have p := B.pw
+    cases hm with
+    | id => exact p
+    | sel => exact p
+    | pop e => rw [set_at]; split
+               · rename_i h; subst h; rw [e] at p; exact (List.pairwise_cons.1 p).2
+               · exact p
+    | pr e => rw [set_at]; split
+              · rename_i h; subst h; rw [e] at p; exact (List.pairwise_cons.1 p).2
+              · exact p
+    | rd e => rw [push_at]; split
+              · rename_i h; subst h; have := B.ip _ (by rw [e]; exact List.mem_cons_self ..); exact psh p this.1 this.2
+              · exact p
+    | eof e => rw [push_at]; split
+               · rename_i h; subst h; exact psh p (by omega) (by omega)
+               · exact p
+    | @dup a l e => rw [set_at]; split
+                    · rename_i h; subst h; rw [e] at p
+                      refine List.pairwise_cons.2 ⟨fun b hb q => ?_, p⟩
+                      split at q
+                      · exact B.la.1 q.1
+                      · rcases List.mem_cons.1 hb with r | r
+                        · exact hxy (q.1.symm.trans (r.symm.trans q.2))
+                        · exact (List.pairwise_cons.1 p).1 b r q
+                    · exact p
+    | cmp e hz => rw [set_at]; split
+                  · rename_i h; subst h; rw [e] at p
+                    exact psh (List.pairwise_cons.1 (List.pairwise_cons.1 p).2).2 (by omega) (by omega)
+                  · exact p
+  exact ⟨lo, pw, la, ip⟩
 theorem blk_no (hok : ∀ k, Osh j (fetch g k)) {x y : Int} (hx : 49 ≤ x ∧ x ≤ 56) (hy : 49 ≤ y ∧ y ≤ 56) (hxy : x ≠ y) :
     ∀ n k m T t, Blk x y m t → Bfr x y T = true → eval w g n k m = some T → False := by
   intro n; induction n with
@@ -178,59 +233,8 @@ theorem blk_no (hok : ∀ k, Osh j (fetch g k)) {x y : Int} (hx : 49 ≤ x ∧ x
     intro k m T t B hT h
     rcases mv_of hok h with rfl | ⟨o, m', k', T', hm, ev, rfl⟩
     · cases hT
-    have lo : ∀ s v, v ∈ m'.sto s → v = x ∨ v = y → s = t := fun s v hv hq => by
-      rcases hm.mem hv with q | ⟨_, q | q | q | ⟨c, r, q1, _, q⟩ | ⟨_, q⟩⟩
-      · exact B.lo s v q hq
-      · omega
-      · omega
-      · omega
-      · have := B.ip c (by rw [q1]; simp); omega
-      · have := B.la; omega
-    have la : m'.last ≠ x ∧ m'.last ≠ y := by
-      rcases hm.last with q | q | ⟨_, c, r, q1, _, q⟩
-      · rw [q]; exact B.la
-      · rw [q]; omega
-      · rw [q]; exact B.ip c (by rw [q1]; simp)
-    have ip : ∀ c ∈ m'.inp, (c.toNat : Int) ≠ x ∧ (c.toNat : Int) ≠ y := fun c hc => by
-      rcases hm.inp with q | ⟨d, q⟩
-      · exact B.ip c (q ▸ hc)
-      · exact B.ip c (by rw [q]; simp [hc])
-    have psh : ∀ {v l}, l.Pairwise (fun a b => ¬ (a = x ∧ b = y)) → v ≠ x → v ≠ y → (ins m.sel v l).Pairwise (fun a b => ¬ (a = x ∧ b = y)) := fun {v l} h1 h2 h3 => by
-      unfold ins; split
-      · refine List.pairwise_append.2 ⟨h1, by simp, fun a _ b hb e => ?_⟩
-        rw [List.mem_singleton.1 hb] at e; exact h3 e.2
-      · exact List.pairwise_cons.2 ⟨fun a _ e => h2 e.1, h1⟩
-    have pw : (m'.sto t).Pairwise fun a b => ¬ (a = x ∧ b = y) := by
-      have p := B.pw
-      cases hm with
-      | id => exact p
-      | sel => exact p
-      | pop e => rw [set_at]; split
-                 · rename_i h; subst h; rw [e] at p; exact (List.pairwise_cons.1 p).2
-                 · exact p
-      | pr e => rw [set_at]; split
-                · rename_i h; subst h; rw [e] at p; exact (List.pairwise_cons.1 p).2
-                · exact p
-      | rd e => rw [push_at]; split
-                · rename_i h; subst h; have := B.ip _ (by rw [e]; exact List.mem_cons_self ..); exact psh p this.1 this.2
-                · exact p
-      | eof e => rw [push_at]; split
-                 · rename_i h; subst h; exact psh p (by omega) (by omega)
-                 · exact p
-      | @dup a l e => rw [set_at]; split
-                      · rename_i h; subst h; rw [e] at p
-                        refine List.pairwise_cons.2 ⟨fun b hb q => ?_, p⟩
-                        split at q
-                        · exact B.la.1 q.1
-                        · rcases List.mem_cons.1 hb with r | r
-                          · exact hxy (q.1.symm.trans (r.symm.trans q.2))
-                          · exact (List.pairwise_cons.1 p).1 b r q
-                      · exact p
-      | cmp e hz => rw [set_at]; split
-                    · rename_i h; subst h; rw [e] at p
-                      exact psh (List.pairwise_cons.1 (List.pairwise_cons.1 p).2).2 (by omega) (by omega)
-                    · exact p
-    have B' : Blk x y m' t := ⟨lo, pw, la, ip⟩
+    have B' : Blk x y m' t := B.step hx.1 hy.1 hxy hm
+    obtain ⟨lo, _, la, ip⟩ := id B'
     cases hm with
     | @pr a l e1 =>
       show False
@@ -261,26 +265,26 @@ theorem blk_no (hok : ∀ k, Osh j (fetch g k)) {x y : Int} (hx : 49 ≤ x ∧ x
 
 /-! ### `0` 을 읽을 때까지 -/
 
-/-- 1~8 이 입력에서 몇 번째인가 (5 6 7 8 1 2 3 4) -/
-def ix (v : Int) : Int := if v ≤ 52 then v + 8 else v
-abbrev sp (v : Int) : Prop := 49 ≤ v ∧ v ≤ 56
+/-- 여덟 글자 49+e ~ 56+e 가 입력에서 몇 번째인가. 뒤의 넷(5 6 7 8)을 먼저, 앞의 넷(1 2 3 4)을 나중에 읽는다. -/
+def ix (e v : Int) : Int := if v ≤ 52 + e then v + 8 else v
+abbrev sp (e v : Int) : Prop := 49 + e ≤ v ∧ v ≤ 56 + e
 
 /-- 저장 공간 s 에서 a 가 b 보다 앞에 있을 때 -/
-def Rl (s : Nat) (a b : Int) : Prop := sp a → sp b → if s = 21 then ix a ≤ ix b else ix b ≤ ix a
+def Rl (e : Int) (s : Nat) (a b : Int) : Prop := sp e a → sp e b → if s = 21 then ix e a ≤ ix e b else ix e b ≤ ix e a
 
 /-- i 는 남은 입력이다. 저장 공간마다 읽은 차례대로 놓여 있다. -/
-structure Ord (j : Nat) (m : Mem) (i : List Char) : Prop where
+structure Ord (e : Int) (j : Nat) (m : Mem) (i : List Char) : Prop where
   sl : m.sel = 0 ∨ m.sel = 21 ∨ m.sel = j
   em : ∀ s v, v ∈ m.sto s → s = 0 ∨ s = 21 ∨ s = j
-  uq : ∀ s s' v, v ∈ m.sto s → v ∈ m.sto s' → sp v → s = s'
-  pw : ∀ s, (m.sto s).Pairwise (Rl s)
-  la : sp m.last → (∀ v ∈ m.sto 27, sp v → ix v ≤ ix m.last) ∧ ∀ s, m.last ∈ m.sto s → s = 27
-  nw : ∀ c ∈ i, sp c.toNat → (∀ s v, v ∈ m.sto s → sp v → ix v < ix c.toNat) ∧ (sp m.last → ix m.last < ix c.toNat)
-  io : i.Pairwise fun a b => sp a.toNat → sp b.toNat → ix a.toNat < ix b.toNat
+  uq : ∀ s s' v, v ∈ m.sto s → v ∈ m.sto s' → sp e v → s = s'
+  pw : ∀ s, (m.sto s).Pairwise (Rl e s)
+  la : sp e m.last → (∀ v ∈ m.sto 27, sp e v → ix e v ≤ ix e m.last) ∧ ∀ s, m.last ∈ m.sto s → s = 27
+  nw : ∀ c ∈ i, sp e c.toNat → (∀ s v, v ∈ m.sto s → sp e v → ix e v < ix e c.toNat) ∧ (sp e m.last → ix e m.last < ix e c.toNat)
+  io : i.Pairwise fun a b => sp e a.toNat → sp e b.toNat → ix e a.toNat < ix e b.toNat
 
 /-- 표를 넣는 걸음은 차례를 지킨다. -/
-theorem Ord.put {m i v} (O : Ord j m i) (hv : ¬ sp v) : Ord j (m.set m.sel (ins m.sel v (m.sto m.sel))) i := by
-  have mm : ∀ {s u}, u ∈ (m.set m.sel (ins m.sel v (m.sto m.sel))).sto s → sp u → u ∈ m.sto s := fun {s u} h hu => by
+theorem Ord.put {e : Int} {m i v} (O : Ord e j m i) (hv : ¬ sp e v) : Ord e j (m.set m.sel (ins m.sel v (m.sto m.sel))) i := by
+  have mm : ∀ {s u}, u ∈ (m.set m.sel (ins m.sel v (m.sto m.sel))).sto s → sp e u → u ∈ m.sto s := fun {s u} h hu => by
     rw [set_at] at h; split at h
     · rename_i h'; subst h'
       rcases in_ins.1 h with q | q
@@ -301,14 +305,14 @@ theorem Ord.put {m i v} (O : Ord j m i) (hv : ¬ sp v) : Ord j (m.set m.sel (ins
       · rename_i h
         exact List.pairwise_cons.2 ⟨fun a _ h => absurd h hv, p⟩
     · exact O.pw s
-theorem Ord.lst {m i z} (O : Ord j m i) (hz : ¬ sp z ∨ z = m.last) : Ord j { m with last := z } i := by
-  have q : sp z → z = m.last := fun h => hz.resolve_left fun h' => h' h
+theorem Ord.lst {e : Int} {m i z} (O : Ord e j m i) (hz : ¬ sp e z ∨ z = m.last) : Ord e j { m with last := z } i := by
+  have q : sp e z → z = m.last := fun h => hz.resolve_left fun h' => h' h
   exact ⟨O.sl, O.em, O.uq, O.pw, fun h => by have e := q h; subst e; exact O.la h, fun c hc hs => ⟨(O.nw c hc hs).1, fun h => by have e := q h; subst e; exact (O.nw c hc hs).2 h⟩, O.io⟩
-theorem Ord.push {m i v} (O : Ord j m i) (hv : ¬ sp v) : Ord j (m.push m.sel v) i :=
+theorem Ord.push {e : Int} {m i v} (O : Ord e j m i) (hv : ¬ sp e v) : Ord e j (m.push m.sel v) i :=
   (O.put hv).lst (by split; exact .inl hv; exact .inr rfl)
 
 /-- 부분만 남기는 걸음 -/
-theorem Ord.sub {m i l} (O : Ord j m i) (h : l.Sublist (m.sto m.sel)) : Ord j (m.set m.sel l) i := by
+theorem Ord.sub {e : Int} {m i l} (O : Ord e j m i) (h : l.Sublist (m.sto m.sel)) : Ord e j (m.set m.sel l) i := by
   have mm : ∀ {s u}, u ∈ (m.set m.sel l).sto s → u ∈ m.sto s := fun {s u} hu => by
     rw [set_at] at hu; split at hu
     · rename_i h'; subst h'; exact h.subset hu
@@ -319,9 +323,9 @@ theorem Ord.sub {m i l} (O : Ord j m i) (h : l.Sublist (m.sto m.sel)) : Ord j (m
   · exact O.pw s
 
 /-- 다음 글자를 읽는다. -/
-theorem Ord.read {m c i r} (O : Ord j m (c :: i)) : Ord j ({ m with inp := r }.push m.sel (c.toNat : Int)) i := by
-  have O' : Ord j { m with inp := r } i := ⟨O.sl, O.em, O.uq, O.pw, O.la, fun d hd => O.nw d (by simp [hd]), (List.pairwise_cons.1 O.io).2⟩
-  by_cases hv : sp c.toNat
+theorem Ord.read {e : Int} {m c i r} (O : Ord e j m (c :: i)) : Ord e j ({ m with inp := r }.push m.sel (c.toNat : Int)) i := by
+  have O' : Ord e j { m with inp := r } i := ⟨O.sl, O.em, O.uq, O.pw, O.la, fun d hd => O.nw d (by simp [hd]), (List.pairwise_cons.1 O.io).2⟩
+  by_cases hv : sp e c.toNat
   · obtain ⟨n1, n2⟩ := O.nw c (by simp) hv
     have mm : ∀ {s u}, u ∈ ({ m with inp := r }.push m.sel (c.toNat : Int)).sto s → u ∈ m.sto s ∨ s = m.sel ∧ u = c.toNat := fun {s u} h => by
       rw [push_at] at h; split at h
@@ -340,7 +344,7 @@ theorem Ord.read {m c i r} (O : Ord j m (c :: i)) : Ord j ({ m with inp := r }.p
     · rw [push_at]; split
       · rename_i h; subst h
         have p := O.pw m.sel
-        show (ins m.sel (c.toNat : Int) (m.sto m.sel)).Pairwise (Rl m.sel)
+        show (ins m.sel (c.toNat : Int) (m.sto m.sel)).Pairwise (Rl e m.sel)
         unfold ins; split
         · rename_i h
           refine List.pairwise_append.2 ⟨p, by simp, fun a ha b hb h1 _ => ?_⟩
@@ -377,15 +381,15 @@ theorem Ord.read {m c i r} (O : Ord j m (c :: i)) : Ord j ({ m with inp := r }.p
   · exact O'.push hv
 
 /-- 맨 앞을 한 벌 더 -/
-theorem Ord.dup {m i a l} (O : Ord j m i) (e : m.sto m.sel = a :: l) : Ord j (m.set m.sel ((if m.sel = 27 then m.last else a) :: a :: l)) i := by
+theorem Ord.dup {e : Int} {m i a l} (O : Ord e j m i) (hs : m.sto m.sel = a :: l) : Ord e j (m.set m.sel ((if m.sel = 27 then m.last else a) :: a :: l)) i := by
   have mm : ∀ {s u}, u ∈ (m.set m.sel ((if m.sel = 27 then m.last else a) :: a :: l)).sto s → u ∈ m.sto s ∨ s = 27 ∧ m.sel = 27 ∧ u = m.last := fun {s u} hu => by
     rw [set_at] at hu; split at hu
     · rename_i h'; subst h'
       rcases List.mem_cons.1 hu with q | q
       · split at q
         · exact .inr ⟨‹_›, ‹_›, q⟩
-        · exact .inl (by rw [e, q]; simp)
-      · exact .inl (by rw [e]; exact q)
+        · exact .inl (by rw [hs, q]; simp)
+      · exact .inl (by rw [hs]; exact q)
     · exact .inl hu
   refine ⟨O.sl, fun s u h => ?_, fun s s' u h h' hu => ?_, fun s => ?_, fun h => ⟨fun u hu hs => ?_, fun s hu => ?_⟩, fun c hc hs => ⟨fun s u hu hu' => ?_, (O.nw c hc hs).2⟩, O.io⟩
   · rcases mm h with q | ⟨rfl, q, _⟩
@@ -399,12 +403,12 @@ theorem Ord.dup {m i a l} (O : Ord j m i) (e : m.sto m.sel = a :: l) : Ord j (m.
   · rw [set_at]; split
     · rename_i h; subst h
       have p := O.pw m.sel
-      rw [e] at p
+      rw [hs] at p
       refine List.pairwise_cons.2 ⟨fun b hb h1 h2 => ?_, p⟩
       split at h1
       · rename_i h27
         rw [if_pos h27, if_neg (by omega)]
-        exact (O.la h1).1 b (by rw [← h27, e]; exact hb) h2
+        exact (O.la h1).1 b (by rw [← h27, hs]; exact hb) h2
       · rename_i h27
         rw [if_neg h27]
         rcases List.mem_cons.1 hb with r | r
@@ -465,7 +469,7 @@ theorem four_in {P Q : Int → Prop} {b z : Int} (h : ∀ v, b ≤ v → v ≤ b
 def inp9 : List Char := "9\n5\n6\n7\n8\n1\n2\n3\n4\n".toList
 
 /-- `0` 까지 읽은 뒤에는 이미 늦었다. -/
-theorem fin_no (hok : ∀ k, Osh j (fetch g k)) {n k m T} (O : Ord j m ['\n']) (hi : m.inp = ['\n'])
+theorem fin_no (hok : ∀ k, Osh j (fetch g k)) {n k m T} (O : Ord 0 j m ['\n']) (hi : m.inp = ['\n'])
     (hT : ∀ x y : Int, 49 ≤ x → x < y → y ≤ 56 → Bfr x y T = true) (h : eval w g n k m = some T) : False := by
   have pres : ∀ v : Int, 49 ≤ v → v ≤ 56 → (∃ s, v ∈ m.sto s) ∨ v = m.last := fun v h1 h2 => by
     apply Classical.byContradiction; intro hn
@@ -476,7 +480,7 @@ theorem fin_no (hok : ∀ k, Osh j (fetch g k)) {n k m T} (O : Ord j m ['\n']) (
     refine gone_m hok (p := d) (by omega) n k m T (fun s hs => hn (.inl ⟨s, e ▸ hs⟩)) (fun q => hn (.inr (by omega))) (fun q => ?_) h hd
     rw [hi, List.mem_singleton] at q; subst q; have : ('\n' : Char).toNat = 10 := by decide
     omega
-  have fin : ∀ x y s, 49 ≤ x → x < y → y ≤ 56 → x ∈ m.sto s → y ∈ m.sto s → m.last ≠ x → m.last ≠ y → (if s = 21 then ix y < ix x else ix x < ix y) → False := fun x y s h1 h2 h3 h4 h5 h6 h7 h8 =>
+  have fin : ∀ x y s, 49 ≤ x → x < y → y ≤ 56 → x ∈ m.sto s → y ∈ m.sto s → m.last ≠ x → m.last ≠ y → (if s = 21 then ix 0 y < ix 0 x else ix 0 x < ix 0 y) → False := fun x y s h1 h2 h3 h4 h5 h6 h7 h8 =>
     blk_no hok (x := x) (y := y) (by omega) (by omega) (by omega) n k m T s
       ⟨fun s' v hv hq => by
         rcases hq with rfl | rfl
@@ -495,7 +499,7 @@ theorem fin_no (hok : ∀ k, Osh j (fetch g k)) {n k m T} (O : Ord j m ['\n']) (
         · exact absurd hs (hq v h1 h2)
         · exact .inr (.inl hs)
       · exact .inr (.inr q)
-    have hx : ix x < ix y := by unfold ix; split <;> split <;> omega
+    have hx : ix 0 x < ix 0 y := by unfold ix; split <;> split <;> omega
     rcases h6 with ⟨p, q⟩ | ⟨p, q⟩
     · exact fin x y 0 (by omega) h2 (by omega) p q h4.symm h5.symm (by rw [if_neg (by decide)]; exact hx)
     · have : j ≠ 21 := fun e => hq x h1 (by omega) (e ▸ p)
@@ -513,7 +517,7 @@ theorem fin_no (hok : ∀ k, Osh j (fetch g k)) {n k m T} (O : Ord j m ['\n']) (
 
 /-- `0` 을 읽기 전에는 아무것도 찍을 수 없다. -/
 theorem wait_no (hok : ∀ k, Osh j (fetch g k)) {T0} (hT : ∀ x y : Int, 49 ≤ x → x < y → y ≤ 56 → Bfr x y ('0' :: T0) = true) :
-    ∀ n k m i, Ord j m (i ++ ['0', '\n']) → m.inp = i ++ ['0', '\n'] → '0' ∉ i → (∀ s v, v ∈ m.sto s → v ≠ 48) → m.last ≠ 48 → eval w g n k m = some ('0' :: T0) → False := by
+    ∀ n k m i, Ord 0 j m (i ++ ['0', '\n']) → m.inp = i ++ ['0', '\n'] → '0' ∉ i → (∀ s v, v ∈ m.sto s → v ≠ 48) → m.last ≠ 48 → eval w g n k m = some ('0' :: T0) → False := by
   intro n; induction n with
   | zero => intro k m i _ _ _ _ _ h; cases h
   | succ n ih =>
@@ -562,11 +566,11 @@ theorem wait_no (hok : ∀ k, Osh j (fetch g k)) {T0} (hT : ∀ x y : Int, 49 �
         · exact h48 m.sel v (by rw [q]; exact r)
       · exact h48 s v hv
     | @cmp a b l z q hz =>
-      have O1 : Ord j (m.set m.sel l) (i ++ ['0', '\n']) := O.sub (by rw [q]; exact (List.sublist_cons_self ..).trans (List.sublist_cons_self ..))
+      have O1 : Ord 0 j (m.set m.sel l) (i ++ ['0', '\n']) := O.sub (by rw [q]; exact (List.sublist_cons_self ..).trans (List.sublist_cons_self ..))
       have O2 := O1.put (v := z) (by omega)
       have e2 : (m.set m.sel l).set m.sel (ins m.sel z ((m.set m.sel l).sto m.sel)) = m.set m.sel (ins m.sel z l) := by
         simp only [Mem.set, if_true]; congr 1; funext s; split <;> rfl
-      have O2 : Ord j (m.set m.sel (ins m.sel z l)) (i ++ ['0', '\n']) := e2 ▸ O2
+      have O2 : Ord 0 j (m.set m.sel (ins m.sel z l)) (i ++ ['0', '\n']) := e2 ▸ O2
       refine ih k' _ i O2 hi h0 (fun s v hv => ?_) hl (ev.trans (by rw [he]; rfl))
       rw [set_at] at hv; split at hv
       · rcases in_ins.1 hv with r | r
