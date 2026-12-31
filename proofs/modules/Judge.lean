@@ -5,7 +5,7 @@ import ThreeWay
   번호로 부른 자리와 명령을 실제 자리로 읽는다(`Sat`). `judge` 가 참이면 값을 차례로 다루는 동안 느는 양의 합은 늘 G 이하이다(`judge_ok`).
   배치에 대해 쓰는 것은 되짚기(`retrace`) 하나와, `ㅃ` 의 출구가 무엇인지(`EnvS`)뿐이다. -/
 namespace Aheui.Wall.Judge
-variable {g : List (List Char)} {E : Env} {xp ρ τ : Nat → Ctl} {c0 : Bool} {K : List Ctl} {S : St}
+variable {g : List (List Char)} {E : Env} {xp ρ τ : Nat → Ctl} {c0 : Bool} {K : List Ctl} {S : St} {A : Ctl → Prop}
 
 theorem beq_eq {a b : Nat} (h : Nat.beq a b = true) : a = b := Nat.eq_of_beq_eq_true h
 theorem bne_ne {a b : Nat} (h : Nat.beq a b = false) : a ≠ b := Nat.ne_of_beq_eq_false h
@@ -39,10 +39,10 @@ def EvS (g : List (List Char)) (ne : Nat) (ρ τ : Nat → Ctl) (c0 : Bool) (x :
   | .p t a b => Pr g x (τ t) ∧ ρ a = ex g c0 (τ t) ∧ ρ b = ex g (!c0) (τ t)
 
 /-- `ㅃ` 의 출구 xp. 출구는 서로 다르고 빠짐이 없으며, 되짚을 수 있는 것과 반대쪽이 E 에 적힌 대로이다. -/
-structure EnvS (g : List (List Char)) (E : Env) (xp : Nat → Ctl) : Prop where
+structure EnvS (g : List (List Char)) (A : Ctl → Prop) (E : Env) (xp : Nat → Ctl) : Prop where
   inj : ∀ f f', f < E.ne → f' < E.ne → xp f = xp f' → f = f'
-  ex : ∀ k c j m z, Wall.S g c (next g k true) j m z → fetch g k = .dup → ∃ f, f < E.ne ∧ next g k true = xp f
-  gd : ∀ f u, look f E.gd = some u → u < E.ne ∧ ∃ A, Gt g A (xp u) ∧ ∀ A', fetch g A' = .dup → next g A' true = xp f → A' = A
+  ex : ∀ k c j m z, Wall.S g c (next g k true) j m z → fetch g k = .dup → A (next g k true) → ∃ f, f < E.ne ∧ next g k true = xp f
+  gd : ∀ f u, look f E.gd = some u → u < E.ne ∧ ∃ B, Gt g B (xp u) ∧ ∀ A', fetch g A' = .dup → next g A' true = xp f → A' = B
   op : ∀ f, f < E.ne → ∃ r c d s, Hg g r c ∧ xp f = leave g r c d s ∧ (s = 1 → ∃ f', look f E.op = some f' ∧ f' < E.ne ∧ fetch g ⟨r, c, d.rev, 1⟩ = .dup ∧ next g ⟨r, c, d.rev, 1⟩ true = xp f')
 
 /-- 아는 것이 실제로 맞는다. K 는 지금 자리와 되풀이의 자리들이다. -/
@@ -117,7 +117,7 @@ def EqE (ρ τ : Nat → Ctl) : Ev → Ev → Prop
   | .p t a b, .p t' a' b' => τ t = τ t' ∧ ρ a = ρ a' ∧ ρ b = ρ b'
   | _, _ => False
 theorem pl_ne {k} (h : Pl g k) : fetch g k ≠ .dup ∧ fetch g k ≠ .sub := by rcases h with h | h | h <;> rw [h] <;> decide
-theorem same_ev (hE : EnvS g E xp) (hx : ∀ f, f < E.ne → ρ f = xp f) {x e e'} (h : EvS g E.ne ρ τ c0 x e) (h' : EvS g E.ne ρ τ c0 x e') : EqE ρ τ e e' := by
+theorem same_ev (hE : EnvS g A E xp) (hx : ∀ f, f < E.ne → ρ f = xp f) {x e e'} (h : EvS g E.ne ρ τ c0 x e) (h' : EvS g E.ne ρ τ c0 x e') : EqE ρ τ e e' := by
   cases e with
   | d f =>
     obtain ⟨h1, t, a, b, c⟩ := h
@@ -141,7 +141,7 @@ theorem same_ev (hE : EnvS g E xp) (hx : ∀ f, f < E.ne → ρ f = xp f) {x e e
     | o t' q' => have := a.det h'.1.1 (idle_pl b) (idle_sub h'.1.2); rw [this] at b; exact (pl_ne b).2 h'.1.2
     | p t' q' r' => have := a.det h'.1.1 (idle_pl b) (idle_pl h'.1.2); exact ⟨this, by rw [c, h'.2.1, this], by rw [d, h'.2.2, this]⟩
 
-theorem unify_ok (hE : EnvS g E xp) : ∀ n l S, Sat g E xp c0 K ρ τ S → (∀ x ∈ l, ρ x.1 = ρ x.2) → ∃ S', unify E.ne n l S = some S' ∧ Sat g E xp c0 K ρ τ S' := by
+theorem unify_ok (hE : EnvS g A E xp) : ∀ n l S, Sat g E xp c0 K ρ τ S → (∀ x ∈ l, ρ x.1 = ρ x.2) → ∃ S', unify E.ne n l S = some S' ∧ Sat g E xp c0 K ρ τ S' := by
   intro n; induction n with
   | zero => intro l S h _; exact ⟨S, by unfold unify; rfl, h⟩
   | succ n ih =>
@@ -194,7 +194,7 @@ theorem unify_ok (hE : EnvS g E xp) : ∀ n l S, Sat g E xp c0 K ρ τ S → (�
           have := hE.inj hi lo hlt (by omega) (by rw [← h.xp _ hlt, ← h.xp lo (by omega)]; exact hm)
           exact bne_ne hb (by omega)
       · exact ih _ _ h hr
-theorem uni_ok (hE : EnvS g E xp) {l} (h : Sat g E xp c0 K ρ τ S) (hl : ∀ x ∈ l, ρ x.1 = ρ x.2) : ∃ S' ∈ uni E l S, Sat g E xp c0 K ρ τ S' := by
+theorem uni_ok (hE : EnvS g A E xp) {l} (h : Sat g E xp c0 K ρ τ S) (hl : ∀ x ∈ l, ρ x.1 = ρ x.2) : ∃ S' ∈ uni E l S, Sat g E xp c0 K ρ τ S' := by
   obtain ⟨S', h1, h2⟩ := unify_ok hE 40 l S h hl
   exact ⟨S', by unfold uni; rw [h1]; exact List.mem_singleton.2 rfl, h2⟩
 
@@ -324,7 +324,7 @@ theorem turn_p {t : Ctl} (h : Pl g t) (c : Bool) : ∃ d s, ex g c t = leave g t
 /-! ### 되짚기 -/
 
 /-- 자리의 사건이 e 이면, 그 사건의 명령 A 에 깨끗하게 이른다. -/
-theorem EvS.gate (hE : EnvS g E xp) (h : Sat g E xp c0 K ρ τ S) {p e u} (he : (p, e) ∈ S.ev) (hg : gate E S e = some u) :
+theorem EvS.gate (hE : EnvS g A E xp) (h : Sat g E xp c0 K ρ τ S) {p e u} (he : (p, e) ∈ S.ev) (hg : gate E S e = some u) :
     ∃ A, Clean g (ρ p) A ∧ Gt g A (ρ u) ∧ ∀ x, Clean g x A → EvS g E.ne ρ τ c0 x e := by
   have h1 := h.ev _ _ he
   cases e with
@@ -336,9 +336,9 @@ theorem EvS.gate (hE : EnvS g E xp) (h : Sat g E xp c0 K ρ τ S) {p e u} (he : 
   | o t q => exact ⟨_, h1.1.1, h.gt _ _ (look_mem hg), fun x hx => ⟨⟨hx, h1.1.2⟩, h1.2⟩⟩
   | p t q r => exact ⟨_, h1.1.1, h.gt _ _ (look_mem hg), fun x hx => ⟨⟨hx, h1.1.2⟩, h1.2⟩⟩
 
-theorem uni_eq (hE : EnvS g E xp) (h : Sat g E xp c0 K ρ τ S) {x e e'} (h1 : EvS g E.ne ρ τ c0 x e) (h2 : EvS g E.ne ρ τ c0 x e') : EqE ρ τ e e' := same_ev hE h.xp h1 h2
+theorem uni_eq (hE : EnvS g A E xp) (h : Sat g E xp c0 K ρ τ S) {x e e'} (h1 : EvS g E.ne ρ τ c0 x e) (h2 : EvS g E.ne ρ τ c0 x e') : EqE ρ τ e e' := same_ev hE h.xp h1 h2
 
-theorem altA_ok (hE : EnvS g E xp) (h : Sat g E xp c0 K ρ τ S) {u e} (he : EvS g E.ne ρ τ c0 (ρ u) e) : ∀ o, (∀ e', o = some e' → EvS g E.ne ρ τ c0 (ρ u) e') → ∃ S' ∈ altA E S u e o, Sat g E xp c0 K ρ τ S'
+theorem altA_ok (hE : EnvS g A E xp) (h : Sat g E xp c0 K ρ τ S) {u e} (he : EvS g E.ne ρ τ c0 (ρ u) e) : ∀ o, (∀ e', o = some e' → EvS g E.ne ρ τ c0 (ρ u) e') → ∃ S' ∈ altA E S u e o, Sat g E xp c0 K ρ τ S'
   | none, _ => ⟨_, List.mem_singleton.2 rfl, h.put he⟩
   | some e', ho => by
     have q := uni_eq hE h (ho _ rfl) he
@@ -389,7 +389,7 @@ def Back (g : List (List Char)) (s : Src) (E : Env) (xp ρ τ : Nat → Ctl) (c0
   | .o t => fetch g Z = .sub ∧ (ρ p = next g Z true ∨ (τ t ≠ Z ∧ Gt g (τ t) (next g Z true) ∧ Gt g Z (ρ p)))
   | .p t a b => Pl g Z ∧ ((ρ a = ex g c0 Z ∧ ρ b = ex g (!c0) Z) ∨ (τ t ≠ Z ∧ ρ a = ex g (!c0) Z ∧ ρ b = ex g c0 Z) ∨
       (τ t ≠ Z ∧ ρ a = ρ b ∧ ex g c0 Z = ex g (!c0) Z ∧ Gt g (τ t) (ex g c0 Z) ∧ Gt g Z (ρ a)))
-theorem back (hE : EnvS g E xp) (h : Sat g E xp c0 K ρ τ S) {p s} (hs : SrcS E ρ τ c0 g p s) :
+theorem back (hE : EnvS g A E xp) (h : Sat g E xp c0 K ρ τ S) {p s} (hs : SrcS E ρ τ c0 g p s) :
     ∃ r c d s', Hg g r c ∧ ρ p = leave g r c d s' ∧ (s' = 1 → Back g s E xp ρ τ c0 p ⟨r, c, d.rev, 1⟩) := by
   cases s with
   | x f =>
@@ -430,7 +430,7 @@ def Src.lt (n : Nat) : Src → Prop
   | .x _ => True
   | .o t => t < n
   | .p t a b => t < n ∧ a < n ∧ b < n
-theorem altB_ok (hE : EnvS g E xp) (h : Sat g E xp c0 K ρ τ S) {p u s Z} (hf : S.free S.nx = true) (hn : E.ne ≤ S.nx)
+theorem altB_ok (hE : EnvS g A E xp) (h : Sat g E xp c0 K ρ τ S) {p u s Z} (hf : S.free S.nx = true) (hn : E.ne ≤ S.nx)
     (hpn : p < S.nx) (hun : u < S.nx) (hs : s.lt S.nx)
     (hB : Back g s E xp ρ τ c0 p Z) (hc : Clean g (ρ u) Z) : ∀ o, (∀ e', o = some e' → EvS g E.ne ρ τ c0 (ρ u) e') →
     ∃ S' ∈ altB E S p u s o, ∃ ρ' τ', Sat g E xp c0 K ρ' τ' S' := by
@@ -498,7 +498,7 @@ theorem altB_ok (hE : EnvS g E xp) (h : Sat g E xp c0 K ρ τ S) {p u s Z} (hf :
       | o t' a => have := he.1.1.det hc (idle_sub he.1.2) (idle_pl h1); rw [← this] at h1; exact absurd he.1.2 (pl_ne h1).2
       | p z q r => have := he.1.1.det hc (idle_pl he.1.2) (idle_pl h1); exact key h this (by rw [← this]; exact he.2.1) (by rw [← this]; exact he.2.2) h2
 
-theorem rev_ok (hE : EnvS g E xp) (h : Sat g E xp c0 K ρ τ S) (hF : fresh E S = true)
+theorem rev_ok (hE : EnvS g A E xp) (h : Sat g E xp c0 K ρ τ S) (hF : fresh E S = true)
     {p e s u} (he : (p, e) ∈ S.ev) (hg : gate E S e = some u) (hs : src E S p = some s) : ∃ S' ∈ rev E ⟨S.ev, S.gt, p :: S.dn, S.cx, S.nx⟩ p e s u, ∃ ρ' τ', Sat g E xp c0 K ρ' τ' S' := by
   obtain ⟨hn, hf⟩ := an_i hF
   have hn := ble hn
@@ -549,7 +549,7 @@ theorem bad_ok {p e s u} : ∀ {l}, bad E S l = some (p, e, s, u) → (p, e) ∈
           exact ⟨List.mem_cons_self .., h1, h2⟩
     · exact hd h
 
-theorem settle_ok (hE : EnvS g E xp) {k} : ∀ n S ρ τ, settle E k n S = true → Sat g E xp c0 K ρ τ S → ∃ S' ρ' τ', Sat g E xp c0 K ρ' τ' S' ∧ k S' = true
+theorem settle_ok (hE : EnvS g A E xp) {k} : ∀ n S ρ τ, settle E k n S = true → Sat g E xp c0 K ρ τ S → ∃ S' ρ' τ', Sat g E xp c0 K ρ' τ' S' ∧ k S' = true
   | 0, _, _, _, h, _ => by cases h
   | n+1, S, ρ, τ, h, hS => by
     change settle1 E k (settle E k n) S (bad E S S.ev) = true at h
@@ -628,14 +628,14 @@ theorem seen_ok {f j} : ∀ {l : List (Nat × Nat)}, seen f j l = true → ∃ i
     · obtain ⟨i, a, b⟩ := seen_ok h; exact ⟨i, List.mem_cons_of_mem _ a, b⟩
 def vw (xp : Nat → Ctl) (vis : List (Nat × Nat)) : List (Ctl × Nat) := vis.map fun e => (xp e.1, e.2)
 /-- 되풀이의 자리에 대한 가정 -/
-def Hs (g : List (List Char)) (w : Nat) : List Ctl → List Nat → Prop
-  | z :: zs, b :: bs => (∀ w' t, w' ≤ w → Wk g w' z t → t + 4 ≤ b) ∧ Hs g w zs bs
+def Hs (g : List (List Char)) (A : Ctl → Prop) (w : Nat) : List Ctl → List Nat → Prop
+  | z :: zs, b :: bs => (∀ w' t, w' ≤ w → WkA g A w' z t → t + 4 ≤ b) ∧ Hs g A w zs bs
   | _, _ => True
-theorem Hs.mono {w w'} (hw : w' ≤ w) : ∀ {zs bs}, Hs g w zs bs → Hs g w' zs bs
+theorem Hs.mono {w w'} (hw : w' ≤ w) : ∀ {zs bs}, Hs g A w zs bs → Hs g A w' zs bs
   | [], _, _ => trivial
   | _ :: _, [], _ => trivial
   | _ :: _, _ :: _, h => ⟨fun a t ha => h.1 a t (by omega), h.2.mono hw⟩
-theorem hyp_ok {q a w} : ∀ {zs bs}, hyp q a zs bs = true → Hs g w (zs.map ρ) bs → ∀ w' t, w' ≤ w → Wk g w' (ρ q) t → t + 4 ≤ a
+theorem hyp_ok {q a w} : ∀ {zs bs}, hyp q a zs bs = true → Hs g A w (zs.map ρ) bs → ∀ w' t, w' ≤ w → WkA g A w' (ρ q) t → t + 4 ≤ a
   | z :: zs, b :: bs, h, hs, w', t, hw, wk => by
     unfold hyp at h
     rcases or_i h with h | h
@@ -652,12 +652,12 @@ theorem exB_i {k : Nat → Bool} : ∀ {n}, exB k n = true → ∀ f, f < n → 
     · exact exB_i h1 f hf
     · exact h2
 
-theorem run_ok (hE : EnvS g E xp) {G : Nat} : ∀ n S j c vis a bs ρ τ k zs m z t w, run E (G+4) n S j c vis a bs = true → Sat g E xp c0 (k :: zs) ρ τ S →
-    Wall.S g (act c0 c) k j m z → V g (act c0 c) (vw xp vis) k j → Wk g w z t → (∀ w' ≤ w, ∀ z t, Wk g w' z t → t ≤ G) → Hs g w zs bs → m + t + 4 ≤ a := by
+theorem run_ok (hE : EnvS g A E xp) {G : Nat} : ∀ n S j c vis a bs ρ τ k zs m z t w, run E (G+4) n S j c vis a bs = true → Sat g E xp c0 (k :: zs) ρ τ S →
+    Wall.S g (act c0 c) k j m z → Only g A (act c0 c) k j → V g (act c0 c) (vw xp vis) k j → WkA g A w z t → (∀ w' ≤ w, ∀ z t, WkA g A w' z t → t ≤ G) → Hs g A w zs bs → m + t + 4 ≤ a := by
   intro n; induction n with
   | zero => intro S j c vis a bs ρ τ k zs m z t w h; cases h
   | succ n ih =>
-    intro S j c vis a bs ρ τ k zs m z t w h hS hs hv hw H Hz
+    intro S j c vis a bs ρ τ k zs m z t w h hS hs hO hv hw H Hz
     change step E (G+4) (run E (G+4) n) S j c vis a bs S.cx = true at h
     have hcx := hS.cx
     cases hc : S.cx with
@@ -679,17 +679,17 @@ theorem run_ok (hE : EnvS g E xp) {G : Nat} : ∀ n S j c vis a bs ρ τ k zs m 
         · exact hyp_ok h (hz ▸ Hz) w t (Nat.le_refl _) (hq ▸ hw)
         have h := an_i h
         have hS' : Sat g E xp c0 (ρ q :: ρ q :: zs) ρ τ (S.wc (q :: q :: zn)) := ⟨hS.xp, hS.ev, hS.gt, by simp [St.wc, hz]⟩
-        have : ∀ w', w' ≤ w → ∀ t, Wk g w' (ρ q) t → t + 4 ≤ a := by
+        have : ∀ w', w' ≤ w → ∀ t, WkA g A w' (ρ q) t → t + 4 ≤ a := by
           intro w'
           induction w' using Nat.strongRecOn with
           | _ w' ih' =>
             intro hw' t ht
             cases ht with
             | z => omega
-            | @s w1 cv _ m' z' t' s1 wk =>
+            | @s w1 cv _ m' z' t' s1 o1 wk =>
               obtain ⟨cr, rfl⟩ := act_eq c0 cv
               have hh : run E (G+4) n (S.wc (q :: q :: zn)) 0 cr [] a (a :: bs) = true := by cases cr; exact h.1; exact h.2
-              exact ih _ _ _ _ _ _ _ _ _ _ _ _ _ w1 hh hS' s1 (fun _ _ h => nomatch h) wk (fun w'' h'' => H w'' (by omega))
+              exact ih _ _ _ _ _ _ _ _ _ _ _ _ _ w1 hh hS' s1 o1 (fun _ _ h => nomatch h) wk (fun w'' h'' => H w'' (by omega))
                 ⟨fun w'' t'' h1 h2 => ih' w'' (by omega) (by omega) t'' h2, Hz.mono (by omega)⟩
         exact this w (Nat.le_refl _) t (hq ▸ hw)
       cases hl : look p S.ev with
@@ -706,7 +706,7 @@ theorem run_ok (hE : EnvS g E xp) {G : Nat} : ∀ n S j c vis a bs ρ τ k zs m 
             have := no i (List.mem_map.2 ⟨(f, i), h1, by rw [hS.xp _ hf]⟩); omega
           · rcases or_i h with h | h
             · exact (ring_ok hS hs hp h).elim
-            exact ih _ _ _ _ _ _ _ _ _ _ _ _ _ w h (hat f) s' (by unfold vw at v' ⊢; rw [List.map_cons, ← hS.xp _ hf]; exact v') hw H Hz
+            exact ih _ _ _ _ _ _ _ _ _ _ _ _ _ w h (hat f) s' (hO.dd hd).2 (by unfold vw at v' ⊢; rw [List.map_cons, ← hS.xp _ hf]; exact v') hw H Hz
         | o t' q =>
           obtain ⟨o, hq⟩ := ev
           rcases j with _ | _ | j
@@ -718,7 +718,7 @@ theorem run_ok (hE : EnvS g E xp) {G : Nat} : ∀ n S j c vis a bs ρ τ k zs m 
             cases a with
             | zero => cases h
             | succ a =>
-              have := ih _ _ _ _ _ _ _ _ _ _ _ _ _ w h (hat q) (hq ▸ s') (hq ▸ v') hw H Hz
+              have := ih _ _ _ _ _ _ _ _ _ _ _ _ _ w h (hat q) (hq ▸ s') (hq ▸ hO.oo o) (hq ▸ v') hw H Hz
               omega
         | p t' q0 q1 =>
           obtain ⟨o, h0, h1⟩ := ev
@@ -729,11 +729,11 @@ theorem run_ok (hE : EnvS g E xp) {G : Nat} : ∀ n S j c vis a bs ρ τ k zs m 
             have := fin _ (a+1) (hz'.trans hq.symm) h; omega
           | succ j =>
             obtain ⟨s', v'⟩ := hs.p1 hv o
-            exact ih _ _ _ _ _ _ _ _ _ _ _ _ _ w h (hat _) (hq ▸ s') (hq ▸ v') hw H Hz
+            exact ih _ _ _ _ _ _ _ _ _ _ _ _ _ w h (hat _) (hq ▸ s') (hq ▸ hO.pp o) (hq ▸ v') hw H Hz
       | none =>
         rw [hl] at h
         obtain ⟨hF, h⟩ := an_i h
-        obtain ⟨hO, h⟩ := an_i h
+        obtain ⟨hO', h⟩ := an_i h
         obtain ⟨hP, hD⟩ := an_i h
         obtain ⟨f2, f0⟩ := an_i hF
         have f2 := ble f2
@@ -741,35 +741,35 @@ theorem run_ok (hE : EnvS g E xp) {G : Nat} : ∀ n S j c vis a bs ρ τ k zs m 
         have e : ∀ {ρ : Nat → Ctl} {v w}, upd (upd ρ S.nx v) (S.nx + 1) w p = ρ p := by intros; rw [upd_ne (by omega), upd_ne (by omega)]
         have e0 : ∀ {ρ : Nat → Ctl} {v w}, upd (upd ρ S.nx v) (S.nx + 1) w S.nx = v := by intros; rw [upd_ne (by omega), upd_at]
         obtain ⟨t', c1, c2 | c2 | c2⟩ := hs.ev
-        · obtain ⟨f, hf, hx⟩ := hE.ex _ _ _ _ _ (hs.dup c1 c2).1 c2
+        · obtain ⟨f, hf, hx⟩ := hE.ex _ _ _ _ _ (hs.dup c1 c2).1 c2 (hO.dd ⟨t', c1, c2, rfl⟩).1
           have hd : Dr g k (ρ f) := ⟨t', c1, c2, by rw [hx, hS.xp _ hf]⟩
           rcases or_i (exB_i hD f hf) with h | h
           · obtain ⟨i, h1, h2⟩ := seen_ok h
             have := (hs.dd hv hd).2.2 i (List.mem_map.2 ⟨(f, i), h1, by rw [hS.xp _ hf]⟩); omega
           · obtain ⟨S', ρ', τ', x, y⟩ := settle_ok hE _ _ ρ τ h (hS.put (p := p) (e := .d f) (by rw [hp]; exact ⟨hf, hd⟩))
-            exact ih _ _ _ _ _ _ _ _ _ _ _ _ _ w y x hs hv hw H Hz
+            exact ih _ _ _ _ _ _ _ _ _ _ _ _ _ w y x hs hO hv hw H Hz
         · have h' := hS.up f0 (Nat.le_refl _) f2 (next g t' true) t'
-          obtain ⟨S', ρ', τ', x, y⟩ := settle_ok hE _ _ _ _ hO (h'.put (p := p) (e := .o S.nx S.nx) (by
+          obtain ⟨S', ρ', τ', x, y⟩ := settle_ok hE _ _ _ _ hO' (h'.put (p := p) (e := .o S.nx S.nx) (by
             rw [upd_ne (by omega), hp]; simp only [EvS, upd_at]; exact ⟨⟨c1, c2⟩, trivial⟩))
-          exact ih _ _ _ _ _ _ _ _ _ _ _ _ _ w y x hs hv hw H Hz
+          exact ih _ _ _ _ _ _ _ _ _ _ _ _ _ w y x hs hO hv hw H Hz
         · have h' := (hS.up f0 (Nat.le_refl _) f2 (ex g c0 t') t').up (n := S.nx + 1) f0 (by omega) (by omega) (ex g (!c0) t') t'
           obtain ⟨S', ρ', τ', x, y⟩ := settle_ok hE _ _ _ _ hP (h'.put (p := p) (e := .p S.nx S.nx (S.nx + 1)) (by
             rw [e, hp]; simp only [EvS, upd_at, e0]; exact ⟨⟨c1, c2⟩, trivial, trivial⟩))
-          exact ih _ _ _ _ _ _ _ _ _ _ _ _ _ w y x hs hv hw H Hz
+          exact ih _ _ _ _ _ _ _ _ _ _ _ _ _ w y x hs hO hv hw H Hz
 
-/-- 탐색이 참이면, 값을 차례로 다루는 동안 느는 양의 합은 늘 G 이하이다. -/
-theorem judge_ok (hE : EnvS g E xp) {G n : Nat} (h : judge E G n = true) : ∀ w k t, Wk g w k t → t ≤ G := by
+/-- 탐색이 참이면, 값을 차례로 다루는 동안 늘 A 로만 나가면 느는 양의 합은 G 이하이다. -/
+theorem judge_ok (hE : EnvS g A E xp) {G n : Nat} (h : judge E G n = true) : ∀ w k t, WkA g A w k t → t ≤ G := by
   intro w
   induction w using Nat.strongRecOn with
   | _ w ihw =>
     intro k t hw
     cases hw with
     | z => omega
-    | @s w cv _ m z t s1 wk =>
+    | @s w cv _ m z t s1 o1 wk =>
       let ρ : Nat → Ctl := fun i => if i < E.ne then xp i else k
       have hS : Sat g E xp cv [k] ρ ρ (ini E) := ⟨fun f hf => if_pos hf, fun _ _ h => (nomatch h), fun _ _ h => (nomatch h), by
         show [ρ E.ne] = [k]; simp [ρ]⟩
-      have := run_ok (c0 := cv) hE n _ 0 false _ _ _ ρ ρ k [] m z t w h hS s1 (fun _ _ h => nomatch h) wk (fun w' hw' => ihw w' (by omega)) trivial
+      have := run_ok (c0 := cv) hE n _ 0 false _ _ _ ρ ρ k [] m z t w h hS s1 o1 (fun _ _ h => nomatch h) wk (fun w' hw' => ihw w' (by omega)) trivial
       omega
 
 end Aheui.Wall.Judge

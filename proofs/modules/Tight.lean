@@ -225,7 +225,7 @@ theorem dat_nV {i} (h : i < W.i1) : nV [W.dat i] + cf W i = cf W (i+1) ∧ Ps [W
     simp [hf, h, nV_cons, nV_nil, Da.id, Ps, Da.mag, Da.old]; omega
 
 /-- 자유로운 글자가 있는 곳을 읽는 동안 -/
-theorem ph1 (hok : ∀ k, Okay [.sub] (fetch g k)) {B : Int} {Φ} (K : Room g B Φ) (hB : B ≤ 100) (h1 : W.i1 ≤ 405) (h2 : cf W W.i1 = 300) (h3 : ∀ i, i ≤ W.i1 → ms W i ≤ 1285) :
+theorem ph1 (hok : ∀ k, Okay [.sub] (fetch g k)) {B : Int} {Φ} (K : Room g B Φ) (hB : B ≤ 130) (h1 : W.i1 ≤ 405) (h2 : cf W W.i1 = 300) (h3 : ∀ i, i ≤ W.i1 → ms W i ≤ 1285) :
     ∀ u n F k j L i0 P y e T0 β, β + u = 1000 → i0 ≤ W.i1 → Reach g k → Inv W F j L i0 → Runs W g F k j L i0 P → P.length ≤ 1 → (∀ d ∈ L, d.old) → 47 * β + Ps L ≤ ms W i0 → nV L + β = cf W i0 →
     Vis g ⟨P.length, k, j, hc L⟩ → (Alive g ⟨P.length, k, j, hc L⟩ → (L.length : Int) + Φ ⟨P.length, k, j, hc L⟩ ≤ i0 + B + 1) → U F y →
     veval wrap64 g n k 21 (Qv W y e j L) ((W.inp y e).drop i0) = some T0 → False := by

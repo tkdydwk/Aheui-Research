@@ -70,6 +70,28 @@ theorem S.p1 (h : S g c k (i+1) m z) (v : V g c L k (i+1)) (o : Pr g k t) : S g 
   · obtain rfl : i = i' := by omega
     exact ⟨d, v.hop e⟩
 
+/-! ### 출구가 A 뿐인 길 -/
+
+/-- k 에서 값 하나를 다루는 동안 지나는 `ㅃ` 의 출구는 모두 A 이다. -/
+def Only (g : List (List Char)) (A : Ctl → Prop) (c : Bool) (k : Ctl) (j : Nat) : Prop := ∀ n k' j', Kp g c n k j k' j' → fetch g k' = .dup → A (next g k' true)
+variable {A : Ctl → Prop}
+theorem Only.kp {n k' j'} (o : Only g A c k j) (h : Kp g c n k j k' j') : Only g A c k' j' := fun _ _ _ a b => o _ _ _ (kp_trans h a) b
+theorem Only.dd (o : Only g A c k j) (d : Dr g k f) : A f ∧ Only g A c f (j+1) := by
+  obtain ⟨t, a, b, rfl⟩ := d
+  obtain ⟨n, h⟩ := a.kp (c := c) (j := j)
+  exact ⟨o _ _ _ h b, o.kp (.s h (by simp [ke, b]))⟩
+theorem Only.oo (o : Only g A c k (i+2)) (h : Or' g k t) : Only g A c (next g t true) i := by
+  obtain ⟨n, a⟩ := h.1.kp (c := c) (j := i+2)
+  exact o.kp (.s a (by simp [ke, h.2]))
+theorem Only.pp (o : Only g A c k (i+1)) (h : Pr g k t) : Only g A c (ex g c t) i := by
+  obtain ⟨n, a⟩ := h.1.kp (c := c) (j := i+1)
+  refine o.kp (.s a ?_)
+  rcases h.2 with e | e | e <;> simp [ke, ex, e]
+/-- 값 n 개를 차례로 다루는 동안 늘 A 로만 나갈 때 느는 양의 합 -/
+inductive WkA (g : List (List Char)) (A : Ctl → Prop) : Nat → Ctl → Int → Prop where
+  | z {k} : WkA g A 0 k 0
+  | s {n c k m z t} : S g c k 0 m z → Only g A c k 0 → WkA g A n z t → WkA g A (n+1) k (m + t)
+
 /-- `ㅃ` 과 `타` 만 되풀이하는 바퀴 -/
 theorem S.oloop (h : S g c b 1 m z) (o : Or' g b t) (d : Dr g (next g t true) b) : False := by
   obtain ⟨tb, d1, d2, d3⟩ := d

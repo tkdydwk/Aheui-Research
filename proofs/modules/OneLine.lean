@@ -1,7 +1,7 @@
 import Judge
 import JudgeR
 import JudgeP
-/-! # `ㅃ` 이 한 칸이고 한 축으로만 나가면 풀이가 없다
+/-! # `ㅃ` 이 한 칸이고 한 축으로만 나갈 때
   `ㅃ` 을 지나 나가는 길은 방향 둘과 걸음 둘로 많아야 넷이다. 넷일 때를 `judge` 로 끝낸다. -/
 namespace Aheui.Wall.Judge
 variable {g : List (List Char)} {r c : Nat} {ch : Char} {v : Bool} {w : Bool → Bool}
@@ -35,9 +35,6 @@ theorem xq_ex {d s} (hd : d.vert = v) (hs : s = 1 ∨ s = 2) : ∃ f, f < 4 ∧ 
   obtain ⟨f, h1, h2, h3⟩ := this
   exact ⟨f, h1, by unfold xq; rw [← h2, ← h3]⟩
 
-/-- 살아 있는 채로 `ㅃ` 을 지나 나가는 방향은 축 v 이다. -/
-def Ax (g : List (List Char)) (v : Bool) : Prop := ∀ k c j m z, Wall.S g c (next g k true) j m z → fetch g k = .dup → (next g k true).d.vert = v
-
 theorem nx_slide (hch : cellAt g r c = some ch) (hS : Slide ch w) (d s) : next g ⟨r, c, d, s⟩ true = leave g r c (if w d.vert then d.rev else d) s := by
   have := next_leave (g := g) (k := ⟨r, c, d, s⟩) hch true
   simp only [if_true] at this; rw [this, hS]
@@ -46,9 +43,9 @@ theorem dr_op {f f'} (h : f' % 2 = 1 - f % 2) : (dr v f).rev = dr v f' := by
   unfold dr; have : f % 2 = 0 ∨ f % 2 = 1 := by omega
   rcases this with a | a <;> rw [a] at h <;> rw [a, h] <;> cases v <;> rfl
 
-theorem env_ok {gd op : List (Nat × Nat)} (h1 : ∀ k, fetch g k = .dup → k.r = r ∧ k.c = c) (hd : fetch g ⟨r, c, .up, 1⟩ = .dup) (hch : cellAt g r c = some ch) (hh : isHangul ch = true) (hS : Slide ch w) (hA : Ax g v)
+theorem env_ok {gd op : List (Nat × Nat)} (h1 : ∀ k, fetch g k = .dup → k.r = r ∧ k.c = c) (hd : fetch g ⟨r, c, .up, 1⟩ = .dup) (hch : cellAt g r c = some ch) (hh : isHangul ch = true) (hS : Slide ch w)
     (e : (w v = false ∧ gd = [(0, 1), (1, 0)] ∧ op = [(0, 1), (1, 0)]) ∨ (w v = true ∧ gd = [(0, 0), (1, 1)] ∧ op = [(0, 0), (1, 1)])) :
-    EnvS g ⟨4, gd, op⟩ (xq g r c v) := by
+    EnvS g (fun k => k.d.vert = v) ⟨4, gd, op⟩ (xq g r c v) := by
   have hg : Hg g r c := ⟨ch, hch, hh⟩
   have hf : ∀ d s, fetch g ⟨r, c, d, s⟩ = .dup := fun d s => hd
   -- 출구 f 로 나가는 명령
@@ -68,10 +65,10 @@ theorem env_ok {gd op : List (Nat × Nat)} (h1 : ∀ k, fetch g k = .dup → k.r
     cases w v <;> simp [Echo.rev_rev]
   constructor
   · exact fun f f' a b h => xq_inj a b h
-  · intro k c' j m z hs hk
+  · intro k c' j m z hs hk hv
     have hr := hs.r
     obtain ⟨a1, a2⟩ := h1 k hk
-    have hv := hA _ _ _ _ _ hs hk
+    simp only at hv
     obtain ⟨r', c', d, s⟩ := k
     simp only at a1 a2; subst a1; subst a2
     rw [nx_slide hch hS] at hv hr ⊢
@@ -102,21 +99,15 @@ theorem env_ok {gd op : List (Nat × Nat)} (h1 : ∀ k, fetch g k = .dup → k.r
       · rw [dr_op (f' := 1 - f) (by omega), if_pos (by omega)]
       · rw [Echo.rev_rev, if_pos a]
 
-variable {src : List Char}
-
-/-- **산술이 `타` 뿐이고, `ㅃ` 이 한 칸이며 살아 있는 채로는 한 축으로만 나가면 풀이가 없다.** `ㅊ` 의 수와 모음, `ㅃ` 의 모음, 배치에 조건이 없고, 한글은 2^20 자까지 된다. -/
-theorem no_line (h : Solves wrap64 src) (hc : hangulCount src ≤ 2^20) (hok : ∀ k, Okay [.sub] (fetch (rows src) k)) (h1 : ∀ k, fetch (rows src) k = .dup → k.r = r ∧ k.c = c) (hA : Ax (rows src) v) : False := by
-  have go : (∀ w k t, Wk (rows src) w k t → t ≤ 2) → False := fun H => no_room h hc hok (room_of_walk (G := 2) fun n k t _ w => H n k t w) (by decide)
-  by_cases hd : fetch (rows src) ⟨r, c, .up, 1⟩ = .dup
-  · obtain ⟨ch, hch, hh⟩ := hg_op (g := rows src) (k := ⟨r, c, .up, 1⟩) (by rw [hd]; decide)
-    rcases vowel ch with ⟨d, s, _, hF⟩ | ⟨w, hS⟩
-    · exact no_dup_dir h hc hok h1 hch hF
-    · cases hw : w v
-      · exact go (judge_ok (G := 2) (env_ok h1 hd hch hh hS hA (.inl ⟨hw, rfl, rfl⟩)) kP)
-      · exact go (judge_ok (G := 2) (env_ok h1 hd hch hh hS hA (.inr ⟨hw, rfl, rfl⟩)) kR)
-  · refine no_two (a := start) (b' := start) h hc hok fun k _ hk _ => absurd ?_ hd
-    obtain ⟨rfl, rfl⟩ := h1 k hk
-    exact hk
+/-- **`ㅃ` 이 한 칸이고 방향이 없으면, 한 축으로만 나가는 동안 느는 양의 합은 2 이하이다.** -/
+theorem line2 (h1 : ∀ k, fetch g k = .dup → k.r = r ∧ k.c = c) (hd : fetch g ⟨r, c, .up, 1⟩ = .dup) (hch : cellAt g r c = some ch) (hS : Slide ch w) (v : Bool) {n k t}
+    (h : WkA g (fun k => k.d.vert = v) n k t) : t ≤ 2 := by
+  have hh : isHangul ch = true := by
+    obtain ⟨ch', a, b⟩ := hg_op (g := g) (k := ⟨r, c, .up, 1⟩) (by rw [hd]; decide)
+    rw [show cellAt g r c = some ch' from a] at hch; cases hch; exact b
+  cases hw : w v
+  · exact judge_ok (G := 2) (env_ok h1 hd hch hh hS (.inl ⟨hw, rfl, rfl⟩)) kP _ _ _ h
+  · exact judge_ok (G := 2) (env_ok h1 hd hch hh hS (.inr ⟨hw, rfl, rfl⟩)) kR _ _ _ h
 
 end Aheui.Wall.Judge
-#print axioms Aheui.Wall.Judge.no_line
+#print axioms Aheui.Wall.Judge.line2

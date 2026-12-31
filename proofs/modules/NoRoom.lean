@@ -251,7 +251,7 @@ theorem head_cut {c r : List Char} {L} (hv : ∀ v ∈ L, -999 ≤ v ∧ v ≤ -
 variable {src : List Char}
 
 /-- **산술이 `타` 뿐이고, 큐에 있는 서로 다른 값이 읽은 글자보다 많아지지 않으면 풀이가 없다.** `ㅊ` 의 수와 모음, 배치에 조건이 없고, 한글은 2^20 자까지 된다. -/
-theorem no_room (h : Solves wrap64 src) (hc : hangulCount src ≤ 2^20) (hok : ∀ k, Okay [.sub] (fetch (rows src) k)) {B Φ} (K : Room (rows src) B Φ) (hB : B ≤ 100) : False := by
+theorem no_room (h : Solves wrap64 src) (hc : hangulCount src ≤ 2^20) (hok : ∀ k, Okay [.sub] (fetch (rows src) k)) {B Φ} (K : Room (rows src) B Φ) (hB : B ≤ 130) : False := by
   obtain ⟨a, c, o, k, r, _, hcr, _, hrk, hcut⟩ := near_sel h hc hok
   have hv : ∀ v ∈ bl 20 0 a, -999 ≤ v ∧ v ≤ -919 := fun v hv => by
     have a1 := (bl_mem 20 0 a (by omega) v hv).1; have b := bl_up 20 0 a v hv
@@ -355,7 +355,7 @@ theorem Slow1.room {g B ψ} (K : Slow1 g B ψ) : Room g B fun x => ψ x.b x.k + 
     | a0 h => have := K' true (by rw [h]; decide) (fun h => nomatch h) ⟨_, _, by simpa [h] using ha⟩; simp [h] at this; simp only; omega
 
 /-- **산술이 `타` 뿐이고 큐가 읽은 글자 수보다 빨리 자라지 않으면 풀이가 없다.** -/
-theorem no_slow (h : Solves wrap64 src) (hc : hangulCount src ≤ 2^20) (hok : ∀ k, Okay [.sub] (fetch (rows src) k)) {B ψ} (K : Slow1 (rows src) B ψ) (hB : B ≤ 100) : False :=
+theorem no_slow (h : Solves wrap64 src) (hc : hangulCount src ≤ 2^20) (hok : ∀ k, Okay [.sub] (fetch (rows src) k)) {B ψ} (K : Slow1 (rows src) B ψ) (hB : B ≤ 130) : False :=
   no_room h hc hok K.room hB
 
 end Aheui.Wall
