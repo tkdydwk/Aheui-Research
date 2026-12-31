@@ -13,6 +13,50 @@ theorem sub_twice (h : Solves wrap64 src) (h8 : hangulCount src ≤ 8) (hok : �
   apply Classical.byContradiction; intro hn
   refine Wall.no_sub_one h h8 hok fun k k' hk hk' => Classical.byContradiction fun e => hn ⟨_, _, e, hasop_fetch (by decide) hk, hasop_fetch (by decide) hk'⟩
 
+/-- 나머지 여섯 명령을 모두 쓰는 8자에서 `ㅃ` 은 두 칸을 넘지 않는다. -/
+theorem dup_two {p p' q} (h8 : hangulCount src ≤ 8) (hu : ∀ o ∈ [Op.sub, .sel 21, .readChr, .halt, .printChr, .br], Uses src o)
+    (e : p ≠ p') (a : HasOp (rows src) .dup p) (b : HasOp (rows src) .dup p') (c : HasOp (rows src) .dup q) : q = p ∨ q = p' := by
+  apply Classical.byContradiction; intro hn; rw [not_or] at hn
+  obtain ⟨P, hP, hin⟩ := positions src
+  have ne' : ∀ {o o' r r'}, HasOp (rows src) o r → HasOp (rows src) o' r' → o ≠ o' → r ≠ r' := by
+    rintro o o' r r' ⟨ch, a, b⟩ ⟨ch', a', b'⟩ hn rfl
+    rw [a] at a'; cases a'; exact hn (b.symm.trans b')
+  obtain ⟨x1, h1⟩ := hasop_of_uses (by decide) (hu .sub (by simp))
+  obtain ⟨x2, h2⟩ := hasop_of_uses (by decide) (hu (.sel 21) (by simp))
+  obtain ⟨x3, h3⟩ := hasop_of_uses (by decide) (hu .readChr (by simp))
+  obtain ⟨x4, h4⟩ := hasop_of_uses (by decide) (hu .halt (by simp))
+  obtain ⟨x5, h5⟩ := hasop_of_uses (by decide) (hu .printChr (by simp))
+  obtain ⟨x6, h6⟩ := hasop_of_uses (by decide) (hu .br (by simp))
+  have := (Card.list P).len _ (show [q, p, p', x1, x2, x3, x4, x5, x6].Nodup by
+    simp only [List.nodup_cons, List.mem_cons, List.not_mem_nil, or_false, not_or, List.nodup_nil, not_false_eq_true, and_true]
+    refine ⟨⟨hn.1, hn.2, ?_⟩, ⟨e, ?_⟩, ?_, ?_, ?_, ?_, ?_, ?_⟩
+    all_goals (repeat' constructor) <;> (apply ne' <;> first | assumption | decide)) (by
+    have o : ∀ {o a}, HasOp (rows src) o a → o ≠ .nop → a ∈ P := fun h hn => by obtain ⟨ch, a, b⟩ := h; exact hin _ _ ch a (isHangul_of_op (by rw [b]; exact hn))
+    intro y hy
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at hy
+    rcases hy with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> (refine o (by assumption) (by decide)))
+  simp at this; omega
+
+/-- 명령 o 가운데 모음에 방향이 없는 것이 있다. -/
+def Slides (src : List Char) (o : Op) : Prop := ∃ p ch w, HasOp (rows src) o p ∧ cellAt (rows src) p.1 p.2 = some ch ∧ Slide ch w
+/-- **그 두 칸 가운데 하나는 모음에 방향이 없다.** -/
+theorem sub_slide (h : Solves wrap64 src) (h8 : hangulCount src ≤ 8) (hok : ∀ k, Okay [.sub] (fetch (rows src) k)) (hu : ∀ o ∈ [Op.sub, .sel 21, .readChr, .halt, .printChr, .br], Uses src o) :
+    Slides src .dup := by
+  apply Classical.byContradiction; intro hn
+  obtain ⟨p, p', e, a, b⟩ := sub_twice h h8 hok
+  have firm : ∀ {p}, HasOp (rows src) .dup p → ∃ x, ∀ k, (k.r, k.c) = p → next (rows src) k true = x := by
+    rintro p ⟨ch, h1, h2⟩
+    rcases vowel ch with ⟨d, s, _, hF⟩ | ⟨w, hS⟩
+    · refine ⟨leave (rows src) p.1 p.2 d s, fun k hk => ?_⟩
+      subst hk
+      rw [next_leave (k := k) h1, hF]; rfl
+    · exact absurd ⟨p, ch, w, ⟨ch, h1, h2⟩, h1, hS⟩ hn
+  obtain ⟨x, hx⟩ := firm a; obtain ⟨y, hy⟩ := firm b
+  refine Wall.no_two (a := x) (b' := y) h (by omega) hok fun k _ hk _ => ?_
+  rcases dup_two h8 hu e a b (hasop_fetch (by decide) hk) with q | q
+  · exact .inl (hx k q)
+  · exact .inr (hy k q)
+
 /-- 서로 다른 명령이 글자 수만큼 있으면 두 칸에 있는 명령은 없다. -/
 theorem not_twice {L : List Op} (hL : L.Nodup) (hu : ∀ o ∈ L, o ≠ .nop ∧ Uses src o) (hc : hangulCount src ≤ L.length) {o} (ho : o ∈ L) : ¬ Twice src o :=
   fun ⟨_, _, e, a, b⟩ => e (cell_uniq hL hu hc ho a b)

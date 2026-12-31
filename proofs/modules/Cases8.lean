@@ -246,9 +246,9 @@ def CaseB (src : List Char) : Prop := ∃ o ∈ arith, ∃ i y, i ≠ 21 ∧ ((�
 /-- 7자의 명령 (산술은 o) -/
 def L7 (o : Op) : List Op := [o, .sel 21, .readChr, .halt, .printChr, .br, .dup]
 
-/-- `밯` 과 `상` 이 있고 새 명령이 없거나 `마` 이거나, 값을 버리는 `ㅆ` 이다: 산술은 `다` 이거나, `타` 이고 `ㅃ` 이 두 칸이다. -/
+/-- `밯` 과 `상` 이 있고 새 명령이 없거나 `마` 이거나, 값을 버리는 `ㅆ` 이다: 산술은 `다` 이거나, `타` 이고 `ㅃ` 이 두 칸이며 그 가운데 하나는 모음에 방향이 없다. -/
 def CaseC (src : List Char) : Prop :=
-  (Exactly src (L7 .add) ∨ Exactly src (.pop :: L7 .add) ∨ ∃ j, j ≠ 0 ∧ j ≠ 21 ∧ Exactly src (.mov j :: L7 .add)) ∨ Exactly src (L7 .sub) ∧ Twice src .dup
+  (Exactly src (L7 .add) ∨ Exactly src (.pop :: L7 .add) ∨ ∃ j, j ≠ 0 ∧ j ≠ 21 ∧ Exactly src (.mov j :: L7 .add)) ∨ Exactly src (L7 .sub) ∧ Twice src .dup ∧ Slides src .dup
 
 /-- `밯` 과 `상` 이 있고 산술이 두 가지이다. `나`·`라`·`자` 끼리는 아니다. -/
 def CaseD (src : List Char) : Prop := ∃ o ∈ [Op.add, .sub, .mul], ∃ o' ∈ arith, o' ≠ o ∧ Exactly src (o' :: L7 o)
@@ -491,7 +491,9 @@ theorem case_cde (h : Solves wrap64 src) (h8 : hangulCount src ≤ 8) (hr : Uses
     left
     rcases one src h h8 fun y uy => (ex.2 y uy).imp id .inl with rfl | ⟨rfl, tw⟩
     · exact .inl (.inl ex)
-    · exact .inr ⟨ex, tw⟩
+    · refine .inr ⟨ex, tw, sub_slide h h8 (okA src _ (fun _ => False) (fun y uy => (ex.2 y uy).imp id .inl) (by simp) fun _ e => e.elim) fun y hy => ex.1 y ?_⟩
+      revert hy; simp only [L7, List.mem_cons, List.not_mem_nil, or_false]
+      rintro (e | e | e | e | e | e) <;> simp [e]
 
 /-- **8자 이하의 풀이가 있다면 다섯 가지 가운데 하나이다.** -/
 theorem eight_cases (h : Solves wrap64 src) (h8 : hangulCount src ≤ 8) : CaseA src ∨ CaseB src ∨ CaseC src ∨ CaseD src ∨ CaseE src := by
