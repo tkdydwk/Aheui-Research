@@ -1,6 +1,5 @@
 import Trash
-import NoOne
-import Lower64
+import EightTa
 /-! # 8자 풀이가 있다면 어떤 꼴인가
   지금까지의 정리를 모두 써서, 한글 8자 이하의 풀이가 있을 수 있는 경우를 빠짐없이 적는다(`eight_cases`). -/
 namespace Aheui
@@ -247,9 +246,9 @@ def CaseB (src : List Char) : Prop := ∃ o ∈ arith, ∃ i y, i ≠ 21 ∧ ((�
 /-- 7자의 명령 (산술은 o) -/
 def L7 (o : Op) : List Op := [o, .sel 21, .readChr, .halt, .printChr, .br, .dup]
 
-/-- `밯` 과 `상` 이 있고 새 명령이 없거나 `마` 이거나, 값을 버리는 `ㅆ` 이다: 산술은 `다`·`타` 이고, `타` 이면 `ㅊ` 이 두 칸이거나 두 칸 걸음으로 `ㅊ` 에 들어간다. -/
-def CaseC (src : List Char) : Prop := ∃ o, (o = .add ∨ o = .sub ∧ ¬ (Echo.One (rows src) ∧ Echo.Slow (rows src))) ∧
-  (Exactly src (L7 o) ∨ Exactly src (.pop :: L7 o) ∨ ∃ j, j ≠ 0 ∧ j ≠ 21 ∧ Exactly src (.mov j :: L7 o))
+/-- `밯` 과 `상` 이 있고 새 명령이 없거나 `마` 이거나, 값을 버리는 `ㅆ` 이다: 산술은 `다` 이거나, `타` 이고 `ㅃ` 이 두 칸이다. -/
+def CaseC (src : List Char) : Prop :=
+  (Exactly src (L7 .add) ∨ Exactly src (.pop :: L7 .add) ∨ ∃ j, j ≠ 0 ∧ j ≠ 21 ∧ Exactly src (.mov j :: L7 .add)) ∨ Exactly src (L7 .sub) ∧ Twice src .dup
 
 /-- `밯` 과 `상` 이 있고 산술이 두 가지이다. `나`·`라`·`자` 끼리는 아니다. -/
 def CaseD (src : List Char) : Prop := ∃ o ∈ [Op.add, .sub, .mul], ∃ o' ∈ arith, o' ≠ o ∧ Exactly src (o' :: L7 o)
@@ -398,6 +397,17 @@ theorem case_b (h : Solves wrap64 src) (h8 : hangulCount src ≤ 8) (hr : Uses s
     · refine ⟨fun m hm => ?_, fun _ _ => rfl⟩
       rcases mv _ (.inl ⟨m, rfl⟩) (hm ▸ e) with e | e <;> cases e
 
+/-- 값을 버리는 `ㅆ` 을 `마` 로 바꾸어도 `ㅃ` 의 칸은 그대로이다. -/
+theorem twice_tr {j} (h : Twice (src.map (Trash.tr j)) .dup) : Twice src .dup := by
+  have key : ∀ {p}, HasOp (rows (src.map (Trash.tr j))) .dup p → HasOp (rows src) .dup p := by
+    rintro p ⟨ch, a, b⟩
+    rw [Trash.rows_map fun c => Trash.tr_nl j c, Trash.cell_map] at a
+    obtain ⟨c, h1, rfl⟩ := Option.map_eq_some_iff.1 a
+    rw [Trash.tr_op] at b; split at b
+    · cases b
+    · exact ⟨c, h1, b⟩
+  obtain ⟨p, p', e, a, b⟩ := h; exact ⟨p, p', e, key a, key b⟩
+
 theorem case_cde (h : Solves wrap64 src) (h8 : hangulCount src ≤ 8) (hr : Uses src .readChr) (hq : Uses src (.sel 21)) : CaseC src ∨ CaseD src ∨ CaseE src := by
   have hc : hangulCount src ≤ 2^20 := Nat.le_trans h8 (by decide)
   obtain ⟨o, ho, uo⟩ := need_arith h
@@ -418,8 +428,8 @@ theorem case_cde (h : Solves wrap64 src) (h8 : hangulCount src ≤ 8) (hr : Uses
       · exact okL A hA _ e
       · exact hx _ e
   -- 산술이 o 하나뿐이고 나머지가 단순할 때
-  have one : ∀ src : List Char, Solves wrap64 src → hangulCount src ≤ 2^20 → (∀ x, Uses src x → x = .nop ∨ x ∈ L7 o ∨ x = .pop) →
-      o = .add ∨ o = .sub ∧ ¬ (Echo.One (rows src) ∧ Echo.Slow (rows src)) := by
+  have one : ∀ src : List Char, Solves wrap64 src → hangulCount src ≤ 8 → (∀ x, Uses src x → x = .nop ∨ x ∈ L7 o ∨ x = .pop) →
+      o = .add ∨ o = .sub ∧ Twice src .dup := by
     intro src h hc hP
     have ok := fun A hA => okA src A (· = .pop) hP hA fun x e => .inr (.inr (.inr (.inl e)))
     have ho' := ho
@@ -427,7 +437,7 @@ theorem case_cde (h : Solves wrap64 src) (h8 : hangulCount src ≤ 8) (hr : Uses
     rcases ho' with e | e | e | e | e | e <;> subst e
     · exact .inl rfl
     · exact absurd h (no_mul nice_wrap64.small nice_wrap64.four src (ok _ (by simp)))
-    · exact .inr ⟨rfl, fun hw => no_one h hc (ok _ (by simp)) hw.1 hw.2⟩
+    · exact .inr ⟨rfl, sub_twice h hc (ok _ (by simp))⟩
     all_goals exact absurd h (no_shrink nice_wrap64.small src (ok _ (by simp)))
   by_cases hx : ∃ x, x ≠ .nop ∧ x ∉ L7 o ∧ Uses src x
   · obtain ⟨x, h1, h2, h3⟩ := hx
@@ -446,7 +456,10 @@ theorem case_cde (h : Solves wrap64 src) (h8 : hangulCount src ≤ 8) (hr : Uses
           fun y e => by subst e; unfold Okay; simp only [sh _ ha h5, ha, true_and, or_true]) h
     · by_cases hp : x = .pop
       · subst hp
-        exact .inl ⟨o, one src h hc fun y uy => (ex.2 y uy).imp id fun e => (List.mem_cons.1 e).symm, .inr (.inl ex)⟩
+        left
+        rcases one src h h8 fun y uy => (ex.2 y uy).imp id fun e => (List.mem_cons.1 e).symm with rfl | ⟨rfl, tw⟩
+        · exact .inl (.inr (.inl ex))
+        · exact (not_twice (L := .pop :: L7 .sub) (by decide) (fun y hy => ⟨fun e => by subst e; revert hy; decide, ex.1 y hy⟩) h8 (by decide) tw).elim
       · by_cases hj : ∃ j, j ≠ 0 ∧ j ≠ 21 ∧ x = .mov j
         · obtain ⟨j, h0, h21, rfl⟩ := hj
           have us : ¬ Uses src (.sel j) := fun u => by
@@ -454,10 +467,14 @@ theorem case_cde (h : Solves wrap64 src) (h8 : hangulCount src ≤ 8) (hr : Uses
             · cases e
             · have : Op.sel j ≠ o := fun e => by subst e; simp [arith] at ho
               simp [L7, this, h21] at e
-          refine .inl ⟨o, (one _ (Trash.solves_tr h h0 us) (by rw [Trash.count_tr]; exact hc) fun y uy => ?_).imp id fun e => ⟨e.1, fun hw => e.2 ⟨Trash.one_tr hw.1, Trash.slow_tr hw.2⟩⟩, .inr (.inr ⟨j, h0, h21, ex⟩)⟩
-          rcases Trash.uses_tr uy with e | ⟨e, u⟩
-          · exact .inr (.inr e)
-          · exact (ex.2 y u).imp id fun e' => .inl ((List.mem_cons.1 e').resolve_left e)
+          have := one _ (Trash.solves_tr h h0 us) (by rw [Trash.count_tr]; exact h8) fun y uy => by
+            rcases Trash.uses_tr uy with e | ⟨e, u⟩
+            · exact .inr (.inr e)
+            · exact (ex.2 y u).imp id fun e' => .inl ((List.mem_cons.1 e').resolve_left e)
+          left
+          rcases this with rfl | ⟨rfl, tw⟩
+          · exact .inl (.inr (.inr ⟨j, h0, h21, ex⟩))
+          · exact (not_twice (L := .mov j :: L7 .sub) (by simp [L7]) (fun y hy => ⟨fun e => by subst e; simp [L7] at hy, ex.1 y hy⟩) h8 (by simp [L7]) (twice_tr tw)).elim
         · refine .inr (.inr ⟨o, ho, x, ?_, ex⟩)
           cases x with
           | push n => exact .inl ⟨n, push_range h3, rfl⟩
@@ -471,7 +488,10 @@ theorem case_cde (h : Solves wrap64 src) (h8 : hangulCount src ≤ 8) (hr : Uses
           | _ => first | (simp; done) | exact absurd rfl hp | exact absurd rfl h1 | exact absurd (by decide) ha | exact absurd (by simp [L7]) h2
   · have ex : Exactly src (L7 o) := ⟨fun y hy => (hL.2 y hy).2, fun y uy => by
       apply Classical.byContradiction; intro hn; exact hx ⟨y, fun e => hn (.inl e), fun e => hn (.inr e), uy⟩⟩
-    exact .inl ⟨o, one src h hc fun y uy => (ex.2 y uy).imp id .inl, .inl ex⟩
+    left
+    rcases one src h h8 fun y uy => (ex.2 y uy).imp id .inl with rfl | ⟨rfl, tw⟩
+    · exact .inl (.inl ex)
+    · exact .inr ⟨ex, tw⟩
 
 /-- **8자 이하의 풀이가 있다면 다섯 가지 가운데 하나이다.** -/
 theorem eight_cases (h : Solves wrap64 src) (h8 : hangulCount src ≤ 8) : CaseA src ∨ CaseB src ∨ CaseC src ∨ CaseD src ∨ CaseE src := by

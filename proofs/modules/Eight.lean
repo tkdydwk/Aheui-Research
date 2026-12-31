@@ -1,4 +1,4 @@
-import Seven7
+import EightTa
 import LastTab
 /-! # 64비트에서 한글 7자로는 풀 수 없다
   7자 이하의 풀이가 있다면 `다` 를 쓰는데(`seven_uses_add`), `다` 를 쓰는 7자 이하의 풀이도 없다(`no_add`).

@@ -14,7 +14,7 @@
 | `kinds_exact6` `kinds_exact7` | 필요한 명령 종류의 최솟값 |
 | `flow_exact` | 코드 1의 흐름도 안에서 25자가 최소 |
 
-64비트에서는 **모든 풀이의 한글이 8자 이상이다**(`lower8_all`). 걸음 수, 메모리, 배치, 넘침에 조건이 없다. 이 증명은 `modules`에만 있고 합친 파일에는 넣지 않았다. 목록과 설명은 `docs/lower_bound_64bit.md` 8절에 있다. 마지막 파일은 `Eight.lean`이다. `타`를 쓰는 코드를 없앤 `Seven7.lean`과 `다`를 쓰는 코드를 없앤 `LastTab.lean`을 합친다. 큰 표는 `gen*.py`가 만드는 파일로 확인한다. 한꺼번에 확인하려면 다음을 실행한다.
+64비트에서는 **모든 풀이의 한글이 8자 이상이다**(`lower8_all`). 걸음 수, 메모리, 배치, 넘침에 조건이 없다. 이 증명은 `modules`에만 있고 합친 파일에는 넣지 않았다. 목록과 설명은 `docs/lower_bound_64bit.md` 8절에 있다. 마지막 파일은 `Eight.lean`이다. `타`를 쓰는 코드를 없앤 `EightTa.lean`과 `다`를 쓰는 코드를 없앤 `LastTab.lean`을 합친다. 8자에서 남는 경우를 적은 정리는 `Cases8.lean`의 `eight_cases`이다. 큰 표는 `gen*.py`가 만드는 파일로 확인한다. 한꺼번에 확인하려면 다음을 실행한다.
 
 ```bash
 python3 modules/build.py -j 3 만들폴더
