@@ -1,5 +1,5 @@
 import Carry
-import Rack
+import Tape
 import Trash
 import EightTa
 /-! # 8자 풀이가 있다면 어떤 꼴인가
@@ -241,8 +241,8 @@ theorem no_made_pow (h : Solves wrap64 src) (hr : ¬ Uses src .readChr) (hm : Ma
 def CaseA (src : List Char) : Prop := ∃ o c, (o = .add ∨ o = .sub) ∧ (c = .div ∨ c = .cmp ∨ ∃ n ∈ [2,3,5,6,7,9], c = .push n) ∧
   Exactly src [o, c, .sel 21, .readNum, .halt, .printChr, .br, .dup]
 
-/-- `밯` 은 있고 `상` 이 없는 8자: 큐가 아닌 두 곳을 번갈아 고르거나(산술은 `다`·`타`·`따`), 한 곳으로 옮기고 그곳을 고른다. -/
-def CaseB (src : List Char) : Prop := ∃ o ∈ arith, ∃ i y, i ≠ 21 ∧ ((∃ j, j ≠ i ∧ j ≠ 21 ∧ y = .sel j ∧ o ∈ [Op.add, .sub, .mul]) ∨ (i ≠ 0 ∧ y = .mov i)) ∧
+/-- `밯` 은 있고 `상` 이 없는 8자: 큐가 아닌 두 곳을 번갈아 고르거나(산술은 `다`·`타`·`따`), 한 곳으로 옮기고 그곳을 고른다(산술은 `다`·`타`·`따`·`라`). -/
+def CaseB (src : List Char) : Prop := ∃ o ∈ arith, ∃ i y, i ≠ 21 ∧ ((∃ j, j ≠ i ∧ j ≠ 21 ∧ y = .sel j ∧ o ∈ [Op.add, .sub, .mul]) ∨ (i ≠ 0 ∧ y = .mov i ∧ o ∈ [Op.add, .sub, .mul, .mod])) ∧
   Exactly src [.sel i, y, o, .readChr, .halt, .printChr, .br, .dup]
 
 /-- 7자의 명령 (산술은 o) -/
@@ -394,6 +394,19 @@ theorem case_b (h : Solves wrap64 src) (h8 : hangulCount src ≤ 8) (hr : Uses s
     rcases Trash.uses_tr h2 with e | ⟨e, u⟩
     · subst e; exact absurd h1 (by rintro (⟨_, e⟩ | ⟨_, e⟩) <;> cases e)
     · exact .inl ((hz z h1 u).resolve_right e)
+  have tp : ∀ i, i ≠ 0 ∧ i ≠ 21 → Exactly src [.sel i, .mov i, o, .readChr, .halt, .printChr, .br, .dup] → o ∈ [Op.add, .sub, .mul, .mod] := fun i hi ex => by
+    have hok : ∀ k, Otp o i (fetch (rows src) k) := fun k => by
+      rcases fetch_uses src k with e | e
+      · exact .inl e
+      · rcases ex.2 _ e with e | e
+        · exact .inl e
+        · simp only [List.mem_cons, List.not_mem_nil, or_false] at e
+          unfold Otp; rcases e with e | e | e | e | e | e | e | e <;> simp [e]
+    simp only [arith, List.mem_cons, List.not_mem_nil, or_false] at ho
+    rcases ho with e | e | e | e | e | e <;> subst e <;> first
+      | (simp; done)
+      | exact (tape_cmp hi hok h).elim
+      | exact (tape_div nice_wrap64.small hi hok h).elim
   rcases hx with ⟨i, e⟩ | ⟨i, e⟩ <;> rcases hy with ⟨j, e'⟩ | ⟨j, e'⟩ <;> subst e e'
   · refine ⟨o, ho, i, .sel j, fun e => hq (e ▸ ux), .inl ⟨j, fun e => hxy (e ▸ rfl), fun e => hq (e ▸ uy), rfl, ?_⟩, ex⟩
     have hok : ∀ k, Osr o i j (fetch (rows src) k) := fun k => by
@@ -412,9 +425,9 @@ theorem case_b (h : Solves wrap64 src) (h8 : hangulCount src ≤ 8) (hr : Uses s
       | exact (rack_div nice_wrap64.small i21 j21 hok h).elim
       | exact (rack_mod nice_wrap64.small i21 j21 hok h).elim
   · obtain ⟨h0, e⟩ := sm i j mv ux
-    exact ⟨o, ho, i, .mov j, fun e => hq (e ▸ ux), .inr ⟨h0, by rw [e]⟩, ex⟩
+    exact ⟨o, ho, i, .mov j, fun e => hq (e ▸ ux), .inr ⟨h0, by rw [e], tp i ⟨h0, fun e => hq (e ▸ ux)⟩ (e ▸ ex)⟩, ex⟩
   · obtain ⟨h0, e⟩ := sm j i (fun z h1 h2 => (mv z h1 h2).symm) uy
-    exact ⟨o, ho, j, .mov i, fun e => hq (e ▸ uy), .inr ⟨h0, by rw [e]⟩, swap⟩
+    exact ⟨o, ho, j, .mov i, fun e => hq (e ▸ uy), .inr ⟨h0, by rw [e], tp j ⟨h0, fun e => hq (e ▸ uy)⟩ (e ▸ swap)⟩, swap⟩
   · refine (theorem_S (t := 0) (by decide) (fun k => ?_) hc h).elim
     rcases fetch_uses src k with e | e
     · rw [e]; exact ⟨fun _ h => (by cases h), fun _ h => (by cases h)⟩

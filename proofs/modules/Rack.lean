@@ -550,10 +550,9 @@ structure Keep (w : Int → Int) (f : Int → Int → Option Int) (I : Mem → P
   eof : ∀ m, I m → m.inp = [] → I (m.push m.sel (-1))
   dup : ∀ m a l, I m → m.sto m.sel = a :: l → I (m.set m.sel ((if m.sel = 27 then m.last else a) :: a :: l))
   op : ∀ m a b l v, I m → m.sto m.sel = a :: b :: l → f b a = some v → I (m.set m.sel (ins m.sel v l))
-theorem Keep.st {f : Int → Int → Option Int} {I : Mem → Prop} (K : Keep w f I) (hf : binFun w A = some f) (hi : i ≠ 21) (hj : j ≠ 21) (hok : ∀ k, Osr A i j (fetch g k)) :
-    ∀ k m b o m', I m → exec w (fetch g k) m = .ok b o m' → I m' := by
-  intro k m b o m' h e
-  rcases hok k with q | q | q | q | q | q | q | q | q | q <;> rw [q] at e
+theorem Keep.st1 {f : Int → Int → Option Int} {I : Mem → Prop} (K : Keep w f I) (hf : binFun w A = some f) (hi : i ≠ 21) (hj : j ≠ 21) {p : Op} (hp : Osr A i j p)
+    {m b o m'} (h : I m) (e : exec w p m = .ok b o m') : I m' := by
+  rcases hp with q | q | q | q | q | q | q | q | q | q <;> rw [q] at e
   · cases e; exact h
   · cases e
   · simp only [exec] at e; split at e <;> cases e
@@ -576,6 +575,8 @@ theorem Keep.st {f : Int → Int → Option Int} {I : Mem → Prop} (K : Keep w 
   · rw [exec_bin hf] at e; simp only [bin] at e; split at e
     · split at e <;> cases e; exact K.op _ _ _ _ _ h ‹_› ‹_›
     · cases e; exact h
+theorem Keep.st {f : Int → Int → Option Int} {I : Mem → Prop} (K : Keep w f I) (hf : binFun w A = some f) (hi : i ≠ 21) (hj : j ≠ 21) (hok : ∀ k, Osr A i j (fetch g k)) :
+    ∀ k m b o m', I m → exec w (fetch g k) m = .ok b o m' → I m' := fun k _ _ _ _ h e => K.st1 hf hi hj (hok k) h e
 
 theorem div_tab : ∀ a < 115, ∀ b < 115, a ≠ 57 → ((((b : Nat) : Int) - 57).fdiv (((a : Nat) : Int) - 57)).natAbs ≤ 57 ∧
     (((((b : Nat) : Int) - 57).fdiv (((a : Nat) : Int) - 57)).natAbs = (((b : Nat) : Int) - 57).natAbs ∨ ((((b : Nat) : Int) - 57).fdiv (((a : Nat) : Int) - 57)).natAbs < 48) := by decide +kernel
@@ -592,36 +593,36 @@ theorem Ib.put {m : Mem} {l} (h : Ib m) (hl : ∀ v ∈ l, v.natAbs ≤ 57) : Ib
   rw [set_at] at hv; split at hv
   · exact hl v hv
   · exact h.2.1 s v hv
+theorem ib_op (hw : ∀ v, -1000 ≤ v → v ≤ 1000 → w v = v) : ∀ m a b l v, Ib m → m.sto m.sel = a :: b :: l → (if a = 0 then none else some (w (b.fdiv a))) = some v → v.natAbs ≤ 57 ∧ (v.natAbs = b.natAbs ∨ v.natAbs < 48) := fun m a b l v h hl hv => by
+  split at hv
+  · cases hv
+  · rename_i h0
+    have := div_small (h.2.1 _ a (by rw [hl]; simp)) (h.2.1 _ b (by rw [hl]; simp)) h0
+    rw [hw _ (by omega) (by omega)] at hv; cases hv; exact this
+theorem ib_keep (hw : ∀ v, -1000 ≤ v → v ≤ 1000 → w v = v) : Keep w (fun b a => if a = 0 then none else some (w (b.fdiv a))) Ib := by
+  refine ⟨fun m s h hs => ⟨hs, h.2⟩, fun m a l h e => h.put fun v hv => h.2.1 _ v (by rw [e]; simp [hv]), fun m c r h e => ?_, fun m h e => ?_, fun m a l h e => h.put fun v hv => ?_, fun m a b l v h e hv => h.put fun u hu => ?_⟩
+  · have hc := h.2.2.2 c (by rw [e]; simp)
+    have h' : Ib { m with inp := r } := ⟨h.1, h.2.1, h.2.2.1, fun d hd => h.2.2.2 d (by rw [e]; simp [hd])⟩
+    have q := h'.put (l := ins m.sel (c.toNat : Int) (m.sto m.sel)) fun v hv => by
+      rcases in_ins.1 hv with q | q
+      · rw [q]; omega
+      · exact h.2.1 _ v q
+    exact ⟨q.1, q.2.1, by show (if m.sel = 27 then (c.toNat : Int) else m.last).natAbs ≤ 57; split; omega; exact h.2.2.1, q.2.2.2⟩
+  · have q := h.put (l := ins m.sel (-1) (m.sto m.sel)) fun v hv => by
+      rcases in_ins.1 hv with q | q
+      · rw [q]; decide
+      · exact h.2.1 _ v q
+    exact ⟨q.1, q.2.1, by show (if m.sel = 27 then (-1 : Int) else m.last).natAbs ≤ 57; split; decide; exact h.2.2.1, q.2.2.2⟩
+  · rcases List.mem_cons.1 hv with q | q
+    · split at q
+      · rw [q]; exact h.2.2.1
+      · rw [q]; exact h.2.1 _ a (by rw [e]; simp)
+    · exact h.2.1 _ v (by rw [e]; exact q)
+  · rcases in_ins.1 hu with q | q
+    · rw [q]; exact (ib_op hw m a b l v h e hv).1
+    · exact h.2.1 _ u (by rw [e]; simp [q])
 theorem rack_div {src : List Char} (hw : ∀ v, -1000 ≤ v → v ≤ 1000 → w v = v) (hi : i ≠ 21) (hj : j ≠ 21) (hok : ∀ k, Osr .div i j (fetch (rows src) k)) : ¬ Solves w src := by
-  have opv : ∀ m a b l v, Ib m → m.sto m.sel = a :: b :: l → (if a = 0 then none else some (w (b.fdiv a))) = some v → v.natAbs ≤ 57 ∧ (v.natAbs = b.natAbs ∨ v.natAbs < 48) := fun m a b l v h hl hv => by
-    split at hv
-    · cases hv
-    · rename_i h0
-      have := div_small (h.2.1 _ a (by rw [hl]; simp)) (h.2.1 _ b (by rw [hl]; simp)) h0
-      rw [hw _ (by omega) (by omega)] at hv; cases hv; exact this
-  have K : Keep w (fun b a => if a = 0 then none else some (w (b.fdiv a))) Ib := by
-    refine ⟨fun m s h hs => ⟨hs, h.2⟩, fun m a l h e => h.put fun v hv => h.2.1 _ v (by rw [e]; simp [hv]), fun m c r h e => ?_, fun m h e => ?_, fun m a l h e => h.put fun v hv => ?_, fun m a b l v h e hv => h.put fun u hu => ?_⟩
-    · have hc := h.2.2.2 c (by rw [e]; simp)
-      have h' : Ib { m with inp := r } := ⟨h.1, h.2.1, h.2.2.1, fun d hd => h.2.2.2 d (by rw [e]; simp [hd])⟩
-      have q := h'.put (l := ins m.sel (c.toNat : Int) (m.sto m.sel)) fun v hv => by
-        rcases in_ins.1 hv with q | q
-        · rw [q]; omega
-        · exact h.2.1 _ v q
-      exact ⟨q.1, q.2.1, by show (if m.sel = 27 then (c.toNat : Int) else m.last).natAbs ≤ 57; split; omega; exact h.2.2.1, q.2.2.2⟩
-    · have q := h.put (l := ins m.sel (-1) (m.sto m.sel)) fun v hv => by
-        rcases in_ins.1 hv with q | q
-        · rw [q]; decide
-        · exact h.2.1 _ v q
-      exact ⟨q.1, q.2.1, by show (if m.sel = 27 then (-1 : Int) else m.last).natAbs ≤ 57; split; decide; exact h.2.2.1, q.2.2.2⟩
-    · rcases List.mem_cons.1 hv with q | q
-      · split at q
-        · rw [q]; exact h.2.2.1
-        · rw [q]; exact h.2.1 _ a (by rw [e]; simp)
-      · exact h.2.1 _ v (by rw [e]; exact q)
-    · rcases in_ins.1 hu with q | q
-      · rw [q]; exact (opv m a b l v h e hv).1
-      · exact h.2.1 _ u (by rw [e]; simp [q])
-  exact rack_no (A := .div) rfl hok Ib ⟨by decide, (fun s v h => by cases h), by decide, by decide⟩ (fun _ h => h.1) (K.st rfl hi hj hok) fun m a b l v h e hv => (opv m a b l v h e hv).2
+  exact rack_no (A := .div) rfl hok Ib ⟨by decide, (fun s v h => by cases h), by decide, by decide⟩ (fun _ h => h.1) ((ib_keep hw).st rfl hi hj hok) fun m a b l v h e hv => (ib_op hw m a b l v h e hv).2
 
 /-- 산술이 `라` 일 때: -1 은 입력이 끝난 뒤에만 나오고, 그 위에는 -1 과 0 만 쌓인다. -/
 structure Im (m : Mem) : Prop where
