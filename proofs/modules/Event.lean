@@ -1,7 +1,7 @@
 import TwoWay
 /-! # 값 하나를 다루는 일을 사건으로 나누기
   아무 일도 하지 않는 글자를 건너뛰고 `ㅃ`, `타`, 그리고 하나를 꺼내는 명령(`ㅊ` `마` `맣`)만 본다(`S.ev`).
-  맨 앞의 값이 바뀌면 다음 값을 다루기 시작한다. 그 되풀이가 `Wk` 이고, 한 번에 느는 양의 합이 늘 1 이하이면 `Room` 이다(`room_of_walk`).
+  맨 앞의 값이 바뀌면 다음 값을 다루기 시작한다. 그 되풀이가 `Wk` 이고, 느는 양의 합이 늘 정해진 수 이하이면 `Room` 이다(`room_of_walk`).
   몇 자리를 맴돌면서 `타` 에 여벌 없이 오지 않으면 글자가 지나가지 못한다(`ring`). -/
 namespace Aheui.Wall
 variable {g : List (List Char)}
@@ -199,13 +199,13 @@ theorem S.ev {c k j m z} (h : S g c k j m z) : ∃ t, Clean g k t ∧ (fetch g t
 
 /-! ### 맴돌기 -/
 
-/-- 자리의 목록 L 과 거기 올 때의 여벌 수의 하한. 어느 쪽으로 가도 목록의 다음 자리로 간다. `타` 에는 늘 여벌이 있다. -/
-def Ring (g : List (List Char)) (L : List (Ctl × Nat)) : Prop := ∀ t μ, (t, μ) ∈ L →
-  (fetch g t = .dup ∧ ∃ t' μ', (t', μ') ∈ L ∧ Clean g (next g t true) t' ∧ μ' ≤ μ + 1) ∨
-  (fetch g t = .sub ∧ 1 ≤ μ ∧ ∃ t' μ', (t', μ') ∈ L ∧ Clean g (next g t true) t' ∧ μ' ≤ μ - 2) ∨
-  (Pl g t ∧ ∀ c, ∃ t' μ', (t', μ') ∈ L ∧ Clean g (ex g c t) t' ∧ μ' ≤ μ - 1)
+/-- 자리와 거기 올 때의 여벌 수의 하한(P). 어느 쪽으로 가도 다시 그런 자리로 간다. `타` 에는 늘 여벌이 있다. -/
+def RingP (g : List (List Char)) (P : Ctl → Nat → Prop) : Prop := ∀ t μ, P t μ →
+  (fetch g t = .dup ∧ ∃ t' μ', P t' μ' ∧ Clean g (next g t true) t' ∧ μ' ≤ μ + 1) ∨
+  (fetch g t = .sub ∧ 1 ≤ μ ∧ ∃ t' μ', P t' μ' ∧ Clean g (next g t true) t' ∧ μ' ≤ μ - 2) ∨
+  (Pl g t ∧ ∀ c, ∃ t' μ', P t' μ' ∧ Clean g (ex g c t) t' ∧ μ' ≤ μ - 1)
 
-theorem ring {L} (R : Ring g L) {x} (h : Alive g x) : ∀ t μ, (t, μ) ∈ L → Clean g x.k t → μ ≤ x.j → False := by
+theorem ring {P} (R : RingP g P) {x} (h : Alive g x) : ∀ t μ, P t μ → Clean g x.k t → μ ≤ x.j → False := by
   induction h with
   | @here b k c h _ =>
     intro t μ ht hc hj
@@ -245,8 +245,9 @@ theorem ring {L} (R : Ring g L) {x} (h : Alive g x) : ∀ t μ, (t, μ) ∈ L �
         | @br _ _ _ c0 h => obtain ⟨t', μ', a, b, c⟩ := q c0; exact ih t' μ' a (by simpa [ex, h] using b) (by simp at hj ⊢; omega)
         | @b0 _ _ c0 _ h => obtain ⟨t', μ', a, b, c⟩ := q c0; exact ih t' μ' a (by simpa [ex, h] using b) (by simp at hj ⊢; omega)
 /-- 맴도는 자리에서는 `S` 가 없다. -/
-theorem S.ring {L c k j m z t μ} (h : S g c k j m z) (R : Ring g L) (ht : (t, μ) ∈ L) (hc : Clean g k t) (hj : μ ≤ j) : False := by
+theorem S.ringP {P c k j m z t μ} (h : S g c k j m z) (R : RingP g P) (ht : P t μ) (hc : Clean g k t) (hj : μ ≤ j) : False := by
   obtain ⟨b, a, _⟩ := h.a; exact Wall.ring R a t μ ht hc hj
+theorem S.ring {L : List (Ctl × Nat)} {c k j m z t μ} (h : S g c k j m z) (R : RingP g fun t μ => (t, μ) ∈ L) (ht : (t, μ) ∈ L) (hc : Clean g k t) (hj : μ ≤ j) : False := h.ringP R ht hc hj
 
 /-! ### 값을 차례로 다루기 -/
 
@@ -256,50 +257,54 @@ inductive Wk (g : List (List Char)) : Nat → Ctl → Int → Prop where
   | s {n c k m z t} : S g c k 0 m z → Wk g n z t → Wk g (n+1) k (m + t)
 
 open Classical in
-/-- k 에서 다음 값을 다루기 시작할 때 더 늘 수 있는 양 -/
-noncomputable def fut (g : List (List Char)) (k : Ctl) : Int := if ∃ n t, Wk g n k t ∧ 1 ≤ t then 1 else 0
+/-- k 에서 다음 값을 다루기 시작할 때 더 늘 수 있는 양 (G 까지만 센다) -/
+noncomputable def fut (g : List (List Char)) (k : Ctl) : Nat → Int
+  | 0 => 0
+  | G+1 => if ∃ n t, Wk g n k t ∧ (G : Int) + 1 ≤ t then G + 1 else fut g k G
 open Classical in
-noncomputable def pot (g : List (List Char)) (x : Pt) : Int := if h : ∃ p : Int × Ctl, Slot g x p.1 p.2 then h.choose.1 + fut g h.choose.2 + 1 else 0
-theorem fut_rng (k) : 0 ≤ fut g k ∧ fut g k ≤ 1 := by unfold fut; split <;> omega
-theorem pot_eq {x m z} (h : Slot g x m z) : pot g x = m + fut g z + 1 := by
+noncomputable def pot (g : List (List Char)) (G : Nat) (x : Pt) : Int := if h : ∃ p : Int × Ctl, Slot g x p.1 p.2 then h.choose.1 + fut g h.choose.2 G + 1 else 0
+theorem fut_rng (k) : ∀ G : Nat, 0 ≤ fut g k G ∧ fut g k G ≤ G
+  | 0 => ⟨Int.le_refl _, Int.le_refl _⟩
+  | G+1 => by have := fut_rng k G; unfold fut; split <;> omega
+theorem fut_ex (k) : ∀ G : Nat, ∃ n t, Wk g n k t ∧ fut g k G ≤ t
+  | 0 => ⟨0, 0, .z, Int.le_refl _⟩
+  | G+1 => by
+    unfold fut; split
+    · assumption
+    · exact fut_ex k G
+theorem fut_le {k n t} (h : Wk g n k t) : ∀ G : Nat, t ≤ G → t ≤ fut g k G
+  | 0, h' => h'
+  | G+1, h' => by
+    unfold fut; split
+    · exact h'
+    · rename_i hn
+      exact fut_le h G (by have : ¬ (G : Int) + 1 ≤ t := fun q => hn ⟨n, t, h, q⟩; omega)
+theorem pot_eq {G x m z} (h : Slot g x m z) : pot g G x = m + fut g z G + 1 := by
   unfold pot
   have hx : ∃ p : Int × Ctl, Slot g x p.1 p.2 := ⟨(m, z), h⟩
   rw [dif_pos hx]
   obtain ⟨a, b⟩ := hx.choose_spec.det h
   rw [a, b]
 
-/-- 차례로 다루는 동안 느는 양의 합이 늘 1 이하이면 `Room` 이다. -/
-theorem room_of_walk (h : ∀ n k t, Reach g k → Wk g n k t → t ≤ 1) : Room g 3 (pot g) := by
+/-- 차례로 다루는 동안 느는 양의 합이 늘 G 이하이면 `Room` 이다. -/
+theorem room_of_walk {G : Nat} (h : ∀ n k t, Reach g k → Wk g n k t → t ≤ G) : Room g (G + 1) (pot g G) := by
   -- 시작하는 자리에서는 `pot` 이 `fut` + 1 이하이다
-  have key : ∀ {b k c}, Reach g k → Alive g ⟨b, k, 0, c⟩ → pot g ⟨b, k, 0, c⟩ ≤ fut g k + 1 := by
+  have key : ∀ {b k c}, Reach g k → Alive g ⟨b, k, 0, c⟩ → pot g G ⟨b, k, 0, c⟩ ≤ fut g k G + 1 := by
     intro b k c hr ha
     obtain ⟨m, z, hs⟩ := ha.slot
     rw [pot_eq hs]
-    have s : S g c k 0 m z := ⟨hr, b, ha, hs⟩
-    have f1 := fut_rng (g := g) k
-    by_cases hz : ∃ n t, Wk g n z t ∧ 1 ≤ t
-    · have e : fut g z = 1 := if_pos hz
-      obtain ⟨n, t, h1, h2⟩ := hz
-      have := h _ _ _ hr (.s s h1)
-      by_cases hm : m = 0
-      · have : fut g k = 1 := if_pos ⟨_, _, .s s h1, by omega⟩
-        omega
-      · omega
-    · have e : fut g z = 0 := if_neg hz
-      by_cases hm : 1 ≤ m
-      · have := h _ _ _ hr (.s s .z)
-        have : fut g k = 1 := if_pos ⟨_, _, .s s .z, by omega⟩
-        omega
-      · omega
+    obtain ⟨n, t, h1, h2⟩ := fut_ex (g := g) z G
+    have w := Wk.s ⟨hr, b, ha, hs⟩ h1
+    have := fut_le w G (h _ _ _ hr w); omega
   constructor
   · intro x hv ha
     obtain ⟨m, z, hs⟩ := ha.slot
-    have := hs.rem.lo; have f1 := fut_rng (g := g) z
+    have := hs.rem.lo; have f1 := fut_rng (g := g) z G
     refine ⟨by rw [pot_eq hs]; omega, fun hj => ?_⟩
     obtain ⟨b, k, j, c⟩ := x
     simp only at hj; subst hj
-    have h1 : pot g ⟨b, k, 0, c⟩ ≤ fut g k + 1 := key hv.reach ha
-    have := fut_rng (g := g) k; show pot g ⟨b, k, 0, c⟩ ≤ 3; omega
+    have h1 : pot g G ⟨b, k, 0, c⟩ ≤ fut g k G + 1 := key hv.reach ha
+    have := fut_rng (g := g) k G; show pot g G ⟨b, k, 0, c⟩ ≤ G + 1; omega
   · intro x y u hv s ha
     obtain ⟨m, z, hm⟩ := ha.slot
     rcases s.ke with ⟨a, b⟩ | ⟨a, b, _⟩
