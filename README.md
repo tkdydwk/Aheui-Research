@@ -38,7 +38,7 @@
 | --- | --- |
 | 한글 21자 코드 두 개, 22자 코드 하나, 23자 코드 두 개, 24자 코드 하나가 모든 유효한 입력을 정렬한다 | Lean 증명 |
 | 어떤 풀이든 한글이 6자 이상 필요하다. 밯을 쓰지 않으면 7자, 거기에 망까지 쓰면 8자 이상이다 | Lean 증명 |
-| 값을 64비트 정수로 저장하는 아희(백준이 그렇다)에서는 어떤 풀이든 한글이 8자 이상 필요하다. [설명](docs/lower_bound_64bit.md) | Lean 증명 |
+| 값을 64비트 정수로 저장하는 아희(백준이 그렇다)에서는 어떤 풀이든 한글이 8자 이상 필요하다. [논문](docs/lower_bound_paper.md), [작업 기록](docs/lower_bound_64bit.md) | Lean 증명 |
 | 필요한 명령의 종류는 정확히 6가지다. 밯을 쓰지 않으면 정확히 7가지다 | Lean 증명 |
 | 코드 1의 흐름도를 구현하고 한 글자에 한 역할만 맡기면 줄바꿈까지 세어 25자가 최소다 | Lean 증명 |
 | 한 글자가 여러 역할을 겸해도 그 흐름도로는 25자보다 짧아지지 않는다 | C++ 전수 계산 |
@@ -66,7 +66,7 @@
 
 | 폴더 | 내용 |
 | --- | --- |
-| [docs](docs) | [22자와 21자 코드를 찾은 과정](docs/search.md), 23자 코드까지의 [해설](docs/guide.md)과 [논문](docs/paper.md) |
+| [docs](docs) | [22자와 21자 코드를 찾은 과정](docs/search.md), 23자 코드까지의 [해설](docs/guide.md)과 [논문](docs/paper.md), [64비트 하한 논문](docs/lower_bound_paper.md) |
 | [programs](programs) | 모든 프로그램의 C++ 판과 파이썬 판, 아희 코드 여섯 개 |
 | [proofs](proofs) | Lean 증명. [AheuiSort.lean](proofs/AheuiSort.lean) 하나로 합친 것과 나뉜 원본 |
 | [search](search) | 전수 탐색 프로그램과 결과, 22자와 21자 코드를 찾은 프로그램([pack](search/pack)) |
